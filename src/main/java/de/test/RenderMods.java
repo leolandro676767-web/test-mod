@@ -688,7 +688,7 @@ public final class RenderMods {
      * Tracers, Nametags und ESP lassen ihn aus.
      */
     static boolean hologram(Entity e) {
-        return e.getType() == net.minecraft.world.entity.EntityType.ARMOR_STAND && e.isInvisible();
+        return e.getType() == net.minecraft.world.entity.EntityTypes.ARMOR_STAND && e.isInvisible();
     }
 
     /** Item Esp: lohnt es sich, das aufzuheben? */
