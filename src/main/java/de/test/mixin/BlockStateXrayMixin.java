@@ -24,7 +24,11 @@ public abstract class BlockStateXrayMixin {
 
     @Inject(method = "getRenderShape", at = @At("HEAD"), cancellable = true, require = 0)
     private void test$xrayShape(CallbackInfoReturnable<RenderShape> cir) {
-        if (test$hidden()) cir.setReturnValue(RenderShape.INVISIBLE);
+        if (!Xray.hooked) Xray.hooked = true;
+        if (test$hidden()) {
+            Xray.hiddenCount++;
+            cir.setReturnValue(RenderShape.INVISIBLE);
+        }
     }
 
     @Inject(method = "isSolidRender", at = @At("HEAD"), cancellable = true, require = 0)

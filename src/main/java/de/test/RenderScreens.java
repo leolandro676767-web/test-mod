@@ -306,6 +306,11 @@ final class RenderScreens {
                 });
                 f.toggle("Hell machen (Nachtsicht)", () -> xrayBright, v -> xrayBright = v, true);
                 f.toggle("Wasser ausblenden", () -> xrayHideWater, v -> xrayHideWater = v, true);
+                f.note(RenderMods::xrayStatus);
+                f.wideButton("Welt neu zeichnen", false, () -> {
+                    Minecraft mc = Minecraft.getInstance();
+                    if (mc.level != null) mc.levelExtractor.allChanged();
+                });
                 f.note("Standard: alle Erze, Antiker Schrott und Spawner. Truhen, Shulker-Kisten und Lava siehst du "
                         + "immer. Durch die unsichtbaren Blöcke laufen kannst du nicht. Auf Servern mit Anti-Xray "
                         + "tauchen Erze oft erst auf, wenn du nah dran bist.");

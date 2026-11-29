@@ -1558,3 +1558,84 @@
 1727	Sépare plusieurs noms par des virgules. Une partie du nom suffit, majuscules et minuscules n'importent pas. Les objets renommés et les noms anglais (p. ex. cobblestone) marchent aussi. Vaut aussi pour Tracers et les objets de l'ESP.
 1728	(spectateur)
 1729	Afficher les spectateurs
+1730	Définis ce qui va dans chaque case. Si tu appuies sur la touche « Trier l'inventaire »\nquand l'inventaire est ouvert, il le range exactement ainsi.\nPour les outils, il prend toujours le meilleur (p. ex. diamant avant fer).
+1731	Ouvrir l'inventaire et trier
+1732	 - appuie dessus quand l'inventaire est ouvert. Change-la dans le menu principal avec « Attribuer des touches ».
+1733	Ouvre d'abord ton inventaire
+1734	Puis appuie sur la touche. Inventaire : 
+1735	Tri annulé
+1736	L'inventaire a été fermé
+1737	Range ton inventaire selon ta disposition (menu 1912 : Trier l'inventaire).
+1738	Vérification : la technique X-Ray n'est pas chargée. Envoie le fichier latest.log.
+1739	Vérification : prêt.
+1740	Vérification : démarre dans un instant.
+1741	Vérification : actif, mais rien n'est encore masqué. Appuie sur « Redessiner le monde ».
+1742	Vérification : en marche.
+1743	Redessiner le monde
+1744	Build 
+1746	Recherche de boutiques
+1747	# pour %
+1748	# l'unité
+1749	1 boutique
+1750	# boutiques
+1752	il y a # min
+1753	il y a # h
+1754	il y a # jours
+1755	En attente du monde.
+1756	Premier passage : # chunks parcourus
+1757	Tout parcouru (# chunks), tour %
+1758	# boutiques trouvées
+1759	dont # sans objet reconnu
+1760	Achat le moins cher
+1761	Meilleure vente
+1762	Acheter
+1763	Vendre
+1764	Saisis un objet : Menu → Shop Scanner
+1765	Acheter : aucune boutique trouvée
+1766	Vendre : aucune boutique trouvée
+1767	Profit possible : +# l'unité
+1768	Lit les panneaux de boutique : propriétaire, quantité, prix (B = tu achètes, S = tu vends) et objet. Pour l'objet recherché, il montre la boutique la moins chère pour acheter et la plus chère pour vendre. Il compare toujours le prix à l'unité.
+1769	Chercher un objet
+1770	Vitesse (chunks par tick)
+1771	Seulement les panneaux sur coffres, tonneaux et boîtes de Shulker
+1772	Mémoriser les boutiques par serveur
+1773	Oublier les boutiques mémorisées de ce monde
+1774	Comparaison
+1775	Portée (blocs, 0 = toutes)
+1776	Compter les objets avec # (enchantés, renommés)
+1777	Cadres autour des meilleures boutiques
+1778	Boutiques à marquer par côté
+1779	Prix au-dessus des boutiques
+1780	Ligne vers la boutique la moins chère et la plus chère
+1781	Panneau avec les meilleurs prix
+1782	Vert = achète ici (la moins chère d'abord), jaune = vends ici (la plus chère d'abord). Rien n'est affiché tant que tu n'as pas choisi d'objet.
+1783	Le serveur n'envoie pas les panneaux au-delà de ta distance de vue. Les boutiques devant lesquelles tu es passé restent mémorisées, même après un redémarrage.
+1784	Acheter – la moins chère d'abord
+1785	Aucune boutique trouvée qui le vend
+1786	Vendre – la plus chère d'abord
+1787	Aucune boutique trouvée qui l'achète
+1788	Chercher un objet, ex. Diamond Boots
+1789	Paramètres
+1790	Objets trouvés
+1791	Résultats
+1792	Boutiques
+1793	aucune boutique
+1794	Aucun objet avec ce nom.
+1795	Le scanner est désactivé. Active-le en bas avec « Actif » ou choisis un objet en haut.
+1796	Aucune boutique trouvée. Passe devant des panneaux de boutique : tout ce qui est dans ta distance de vue est lu.
+1797	Choisis un objet à gauche ou tape son nom en haut. Ce n'est qu'alors que les boutiques sont marquées.
+1798	Sécurité et vitesse
+1799	Se défendre contre les monstres
+1800	Manger quand il a faim
+1801	Toujours actif : Il ne mine rien qui ait de la lave derrière, jamais le sol sous lui (sauf s'il y a un sol solide juste en dessous) et rien au-dessus de sa tête avec du sable ou du gravier dessus. S'il tombe dans la lave, il saute en arrière ; sans air, il remonte. Si Auto Eat est actif, c'est Auto Eat qui mange.
+1802	 ignorés à côté de la lave)
+1803	Zone terminée
+1804	 – minage arrêté
+1805	Presque plus d'air – remonte
+1806	Dans la lave – saute en arrière
+1807	Minerais aussi en version ardoise des abîmes (et inversement)
+1808	Jeter la pierre quand l'inventaire est plein
+1809	Poser des torches dans le noir
+1810	Toujours actif : Il ne mine rien qui ait de la lave derrière, jamais le sol sous lui (sauf s'il y a un sol solide juste en dessous) et rien au-dessus de sa tête avec du sable ou du gravier dessus. S'il tombe dans la lave, il saute en arrière ; sans air, il remonte ; il recule devant les creepers qui sifflent. Si Auto Eat est actif, c'est Auto Eat qui mange. Il prend de meilleurs outils dans l'inventaire et n'utilise pas ceux presque cassés. Si l'inventaire est plein, il s'arrête.
+1811	Inventaire plein – minage arrêté
+1812	Plus d'outil adapté – minage arrêté

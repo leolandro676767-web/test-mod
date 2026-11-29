@@ -17,6 +17,11 @@ public final class Xray {
     public static volatile boolean active;
     /** Wasser nicht zeichnen. */
     public static volatile boolean hideWater;
+    /** Fuer die Pruefung im Einstellungs-Menue: wurde das X-Ray beim Zeichnen schon gefragt? */
+    public static boolean hooked;
+    /** ... und wie oft hat es seitdem einen Block ausgeblendet (ungefaehr, nur zur Anzeige)? */
+    public static long hiddenCount;
+
     /** Diese Bloecke bleiben sichtbar, alle anderen werden unsichtbar. */
     private static volatile Set<Block> shown = Set.of();
 

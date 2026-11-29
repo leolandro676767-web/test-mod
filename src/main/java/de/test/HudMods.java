@@ -62,7 +62,8 @@ public final class HudMods {
         LocalPlayer self = mc.player;
         List<Player> list = new ArrayList<>();
         for (Player pl : mc.level.players()) {
-            if (pl == self || pl.isSpectator() || PlayerMods.isFake(pl)) continue;
+            // NPCs und Bots (nicht in der Tab-Liste) zaehlen nicht als Spieler
+            if (pl == self || pl.isSpectator() || !PlayerMods.isRealPlayer(mc, pl)) continue;
             if (radarRange > 0 && self.distanceTo(pl) > radarRange) continue;
             list.add(pl);
         }

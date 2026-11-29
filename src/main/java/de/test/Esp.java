@@ -84,7 +84,6 @@ public final class Esp {
 
     private static final int MAX_TARGETS = 250;
     private static final int MAX_BLOCKS = 400;
-    private static final int SCAN_INTERVAL = 10;
 
     private static final List<BlockPos> foundBlocks = new ArrayList<>();
     private static final ChunkScan SCAN = new ChunkScan(MAX_BLOCKS);
@@ -169,6 +168,8 @@ public final class Esp {
                     } else if (e instanceof LivingEntity) {
                         if (!mobs) continue;
                         if (!mobTypes.isEmpty() && !mobTypes.contains(e.getType())) continue;
+                        // Hologramme (unsichtbare Ruestungsstaender) nur, wenn ausdruecklich gewaehlt
+                        if (RenderMods.hologram(e) && !mobTypes.contains(e.getType())) continue;
                         color = mobColor();
                         name = e.getName().getString();
                     } else {

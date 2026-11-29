@@ -13,14 +13,17 @@
     "ConnectionMixin",
     "EntityMixin",
     "FluidXrayMixin",
+    "FogRendererMixin",
     "GameRendererMixin",
     "HudMixin",
     "ItemEntityRendererMixin",
     "ItemInHandRendererMixin",
+    "LevelRendererMixin",
     "LocalPlayerMixin",
     "MinecraftMixin",
     "MouseHandlerMixin",
     "MultiPlayerGameModeMixin",
+    "ScreenEffectMixin",
     "SignEditAccessor"
   ],
   "injectors": {

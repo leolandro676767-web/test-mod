@@ -438,7 +438,21 @@ class BlockScreen extends Form {
         section("Suche");
         slider("Reichweite (Chunks)", 1, 12, () -> TestClient.searchChunks, v -> TestClient.searchChunks = v, 6);
         slider("H\u00f6he (Bl\u00f6cke)", 2, 20, () -> TestClient.searchHeight, v -> TestClient.searchHeight = v, 12);
+        toggle("Erze auch als Tiefenschiefer-Erz (und umgekehrt)", () -> TestClient.minerVariant,
+                v -> TestClient.minerVariant = v, true);
+        toggle("Gestein wegwerfen, wenn das Inventar voll wird", () -> TestClient.minerJunk,
+                v -> TestClient.minerJunk = v, true);
         start = wideButton(startLabel(), true, this::startOrStop);
+        section("Sicherheit und Tempo");
+        toggle("Bestes Werkzeug nehmen", () -> TestClient.minerTool, v -> TestClient.minerTool = v, true);
+        toggle("Gegen Monster wehren", () -> TestClient.minerDefend, v -> TestClient.minerDefend = v, true);
+        toggle("Essen, wenn er Hunger hat", () -> TestClient.minerEat, v -> TestClient.minerEat = v, true);
+        toggle("Im Dunkeln Fackeln setzen", () -> TestClient.minerTorches, v -> TestClient.minerTorches = v, true);
+        note("Immer an: Er baut nichts ab, hinter dem Lava ist, nicht den Boden unter sich (außer darunter ist "
+                + "gleich wieder fester Boden) und nichts über dem Kopf, auf dem Sand oder Kies liegt. Fällt er in "
+                + "Lava, springt er zurück, ohne Luft taucht er auf, vor zischenden Creepern weicht er zurück. "
+                + "Ist Auto Eat an, isst Auto Eat. Bessere Werkzeuge holt er aus dem Inventar, fast kaputte "
+                + "nimmt er nicht. Ist das Inventar voll, hält er an.");
         section("Einsammeln");
         toggle("Items einsammeln", () -> TestClient.blockCollect, v -> TestClient.blockCollect = v, true);
         toggle("Auch Items vom Weg dorthin", () -> TestClient.blockCollectAll, v -> TestClient.blockCollectAll = v,
@@ -507,6 +521,16 @@ class AreaScreen extends Form {
                     + " Bl\u00f6cke (max. 50000)";
         });
         start = wideButton(startLabel(), true, this::startOrStop);
+        section("Sicherheit und Tempo");
+        toggle("Bestes Werkzeug nehmen", () -> TestClient.minerTool, v -> TestClient.minerTool = v, true);
+        toggle("Gegen Monster wehren", () -> TestClient.minerDefend, v -> TestClient.minerDefend = v, true);
+        toggle("Essen, wenn er Hunger hat", () -> TestClient.minerEat, v -> TestClient.minerEat = v, true);
+        toggle("Im Dunkeln Fackeln setzen", () -> TestClient.minerTorches, v -> TestClient.minerTorches = v, true);
+        note("Immer an: Er baut nichts ab, hinter dem Lava ist, nicht den Boden unter sich (außer darunter ist "
+                + "gleich wieder fester Boden) und nichts über dem Kopf, auf dem Sand oder Kies liegt. Fällt er in "
+                + "Lava, springt er zurück, ohne Luft taucht er auf, vor zischenden Creepern weicht er zurück. "
+                + "Ist Auto Eat an, isst Auto Eat. Bessere Werkzeuge holt er aus dem Inventar, fast kaputte "
+                + "nimmt er nicht. Ist das Inventar voll, hält er an.");
         section("Einsammeln");
         toggle("Items einsammeln", () -> TestClient.areaCollect, v -> TestClient.areaCollect = v, true);
         slider("Umkreis (Blöcke)", 2, 16, () -> TestClient.areaCollectRadius,

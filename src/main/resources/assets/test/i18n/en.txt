@@ -1543,3 +1543,83 @@
 1727	Separate several names with commas. Part of the name is enough, upper and lower case don't matter. Renamed items and English names (e.g. cobblestone) work too. Also applies to Tracers and the items in the ESP.
 1728	(spectator)
 1729	Show spectators
+1730	Set what should go in which slot. If you press the "Sort Inventory"\nkey while your inventory is open, it arranges it exactly like that.\nFor tools it always takes the best one (e.g. diamond before iron).
+1731	Open inventory and sort
+1732	 - press it while the inventory is open. Change it in the main menu with "Assign keys".
+1733	Open your inventory first
+1734	Then press the key. Inventory: 
+1735	Sorting canceled
+1736	The inventory was closed
+1737	Arranges your inventory by your layout (1912 menu: Sort Inventory).
+1738	Check: the X-Ray technique isn't loaded. Please send the latest.log file.
+1739	Check: ready.
+1740	Check: starting in a moment.
+1741	Check: on, but nothing hidden yet. Press "Redraw world".
+1742	Check: running.
+1743	Redraw world
+1744	Build 
+1746	Shop Search
+1747	# for %
+1748	# each
+1749	1 shop
+1750	# shops
+1752	# min ago
+1753	# h ago
+1754	# days ago
+1755	Waiting for the world.
+1756	First pass: # chunks searched
+1757	Everything searched (# chunks), round %
+1758	# shops found
+1759	# of them without a known item
+1760	Cheapest buy
+1761	Best sell
+1762	Buy
+1763	Sell
+1764	Enter an item: Menu → Shop Scanner
+1765	Buy: no shop found
+1766	Sell: no shop found
+1767	Profit possible: +# each
+1768	Reads shop signs: owner, amount, price (B = you buy, S = you sell) and item. For the item you search for, it shows the cheapest shop to buy from and the most expensive one to sell to. It always compares the price per item.
+1769	Search item
+1770	Speed (chunks per tick)
+1771	Only signs on chests, barrels and shulker boxes
+1772	Remember found shops per server
+1773	Forget saved shops of this world
+1774	Comparison
+1775	Range (blocks, 0 = all found)
+1776	Count items with # (enchanted, renamed)
+1777	Boxes around the best shops
+1778	Shops to mark per side
+1779	Price above the shops
+1780	Line to the cheapest and the most expensive shop
+1781	Panel with the best prices
+1782	Green = buy here (cheapest first), yellow = sell here (most expensive first). Nothing is shown until you pick an item.
+1783	The server doesn't send signs beyond your view distance. Shops you have passed stay saved, even after a restart.
+1784	Buy – cheapest first
+1785	No shop found yet that sells it
+1786	Sell – most expensive first
+1787	No shop found yet that buys it
+1788	Search item, e.g. Diamond Boots
+1789	Settings
+1790	Found items
+1791	Results
+1793	no shop
+1794	No item with this name.
+1795	The scanner is off. Turn it on below with "Active" or pick an item above.
+1796	No shops found yet. Walk past shop signs: everything within your view distance is read.
+1797	Pick an item on the left or type its name above. Only then are shops marked.
+1798	Safety and speed
+1799	Fight back against monsters
+1800	Eat when hungry
+1801	Always on: It never mines anything with lava behind it, never the floor under itself (unless there is solid ground right below) and nothing above its head with sand or gravel on top. If it falls into lava, it jumps back; out of air, it swims up. If Auto Eat is on, Auto Eat does the eating.
+1802	 skipped next to lava)
+1803	Area done
+1804	 – mining stopped
+1805	Almost out of air – swimming up
+1806	In lava – jumping back
+1807	Ores also as deepslate ore (and the other way round)
+1808	Throw away stone when the inventory gets full
+1809	Place torches in the dark
+1810	Always on: It never mines anything with lava behind it, never the floor under itself (unless there is solid ground right below) and nothing above its head with sand or gravel on top. If it falls into lava, it jumps back; out of air, it swims up; it backs away from hissing creepers. If Auto Eat is on, Auto Eat does the eating. It fetches better tools from the inventory and doesn't use almost broken ones. If the inventory is full, it stops.
+1811	Inventory full – mining stopped
+1812	No suitable tool left – mining stopped

@@ -150,7 +150,10 @@ public final class Keybinds {
                 }
                 continue;
             }
-            if (!held.add(code) || !inGame) continue; // nur beim Herunterdruecken, nur im Spiel
+            if (!held.add(code)) continue; // nur beim Herunterdruecken
+            // nur im Spiel - ausser „Inventar sortieren“: das geht nur im geoeffneten Inventar
+            boolean sortHere = e.getKey().equals(SORT_NAME) && InvLayout.inInventory(mc);
+            if (!inGame && !sortHere) continue;
             if (ACTIONS.isEmpty()) TestScreen.registerActions();
             Action a = ACTIONS.get(e.getKey());
             if (a == null) continue;

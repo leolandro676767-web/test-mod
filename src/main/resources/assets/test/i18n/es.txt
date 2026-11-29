@@ -1562,3 +1562,84 @@
 1727	Separa varios nombres con comas. Basta con una parte del nombre, da igual mayúsculas o minúsculas. También funcionan objetos renombrados y nombres en inglés (p. ej. cobblestone). También vale para Tracers y los objetos del ESP.
 1728	(espectador)
 1729	Mostrar espectadores
+1730	Define qué va en cada casilla. Si pulsas la tecla de «Ordenar inventario»\ncon el inventario abierto, lo ordena exactamente así.\nCon las herramientas siempre toma la mejor (p. ej. diamante antes que hierro).
+1731	Abrir inventario y ordenar
+1732	 - púlsala con el inventario abierto. Cámbiala en el menú principal con «Asignar teclas».
+1733	Primero abre el inventario
+1734	Luego pulsa la tecla. Inventario: 
+1735	Ordenación cancelada
+1736	Se cerró el inventario
+1737	Ordena tu inventario según tu distribución (menú 1912: Ordenar inventario).
+1738	Comprobación: la técnica de X-Ray no está cargada. Envía el archivo latest.log.
+1739	Comprobación: listo.
+1740	Comprobación: empieza en un momento.
+1741	Comprobación: activo, pero aún no se ha ocultado nada. Pulsa «Redibujar mundo».
+1742	Comprobación: funcionando.
+1743	Redibujar mundo
+1744	Build 
+1746	Buscar tiendas
+1747	# por %
+1748	# por unidad
+1749	1 tienda
+1750	# tiendas
+1752	hace # min
+1753	hace # h
+1754	hace # días
+1755	Esperando al mundo.
+1756	Primera pasada: # chunks revisados
+1757	Todo revisado (# chunks), ronda %
+1758	# tiendas encontradas
+1759	# sin ítem reconocido
+1760	Compra más barata
+1761	Mejor venta
+1762	Comprar
+1763	Vender
+1764	Escribe un ítem: Menú → Shop Scanner
+1765	Comprar: ninguna tienda encontrada
+1766	Vender: ninguna tienda encontrada
+1767	Ganancia posible: +# por unidad
+1768	Lee carteles de tiendas: dueño, cantidad, precio (B = tú compras, S = tú vendes) e ítem. Para el ítem que buscas muestra la tienda más barata para comprar y la más cara para vender. Siempre compara el precio por unidad.
+1769	Buscar ítem
+1770	Velocidad (chunks por tick)
+1771	Solo carteles en cofres, barriles y cajas de shulker
+1772	Recordar tiendas por servidor
+1773	Olvidar tiendas guardadas de este mundo
+1774	Comparación
+1775	Alcance (bloques, 0 = todas)
+1776	Contar ítems con # (encantados, renombrados)
+1777	Cajas alrededor de las mejores tiendas
+1778	Tiendas a marcar por lado
+1779	Precio encima de las tiendas
+1780	Línea a la tienda más barata y a la más cara
+1781	Panel con los mejores precios
+1782	Verde = compra aquí (la más barata primero), amarillo = vende aquí (la más cara primero). No se muestra nada hasta que elijas un ítem.
+1783	El servidor no envía carteles más allá de tu distancia de visión. Las tiendas por las que pasaste quedan guardadas, incluso tras reiniciar.
+1784	Comprar – la más barata primero
+1785	Aún ninguna tienda que lo venda
+1786	Vender – la más cara primero
+1787	Aún ninguna tienda que lo compre
+1788	Buscar ítem, p. ej. Diamond Boots
+1789	Ajustes
+1790	Ítems encontrados
+1791	Resultados
+1792	Tiendas
+1793	ninguna tienda
+1794	Ningún ítem con este nombre.
+1795	El escáner está apagado. Actívalo abajo con «Activo» o elige un ítem arriba.
+1796	Aún no hay tiendas. Pasa junto a carteles de tiendas: se lee todo lo que está en tu distancia de visión.
+1797	Elige un ítem a la izquierda o escribe su nombre arriba. Solo entonces se marcan las tiendas.
+1798	Seguridad y velocidad
+1799	Defenderse de monstruos
+1800	Comer cuando tenga hambre
+1801	Siempre activo: No pica nada con lava detrás, nunca el suelo bajo sí mismo (salvo que justo debajo haya suelo firme) ni nada sobre su cabeza con arena o grava encima. Si cae en lava, salta hacia atrás; sin aire, sube a la superficie. Si Auto Eat está activo, come Auto Eat.
+1802	 omitidos junto a lava)
+1803	Área terminada
+1804	 – minado detenido
+1805	Casi sin aire – subiendo
+1806	En lava – saltando atrás
+1807	Menas también como mena de pizarra profunda (y al revés)
+1808	Tirar piedra cuando el inventario se llene
+1809	Poner antorchas en la oscuridad
+1810	Siempre activo: No pica nada con lava detrás, nunca el suelo bajo sí mismo (salvo que justo debajo haya suelo firme) ni nada sobre su cabeza con arena o grava encima. Si cae en lava, salta hacia atrás; sin aire, sube a la superficie; se aleja de los creepers que sisean. Si Auto Eat está activo, come Auto Eat. Saca mejores herramientas del inventario y no usa las casi rotas. Si el inventario está lleno, se detiene.
+1811	Inventario lleno – minado detenido
+1812	No queda herramienta adecuada – minado detenido

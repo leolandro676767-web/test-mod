@@ -1729,3 +1729,86 @@
 1727	Mehrere Namen mit Komma trennen. Ein Teil des Namens reicht, Groß- und Kleinschreibung ist egal. Umbenannte Items und englische Namen (z. B. cobblestone) gehen auch. Gilt auch für Tracers und die Items im ESP.
 1728	(Zuschauer)
 1729	Zuschauer zeigen
+1730	Lege fest, was in welchem Platz liegen soll. Drückst du im geöffneten\nInventar die Taste für „Inventar sortieren“, räumt er es genau so ein.\nBei Werkzeugen nimmt er immer das beste (z.B. Diamant vor Eisen).
+1731	Inventar öffnen und sortieren
+1732	~ - im geöffneten Inventar drücken. Ändern im Hauptmenü mit „Tasten zuweisen“.
+1733	Erst das Inventar öffnen
+1734	~Dann die Taste drücken. Inventar: 
+1735	Sortieren abgebrochen
+1736	Das Inventar wurde geschlossen
+1737	Räumt dein Inventar nach deiner Aufteilung ein (1912-Menü: Inventar sortieren).
+1738	Prüfung: Die X-Ray-Technik ist nicht geladen. Bitte die Datei latest.log schicken.
+1739	Prüfung: bereit.
+1740	Prüfung: startet gleich.
+1741	Prüfung: an, aber noch nichts ausgeblendet. Drück „Welt neu zeichnen“.
+1742	Prüfung: läuft.
+1743	Welt neu zeichnen
+1744	~Build 
+1745	Shop Scanner
+1746	Shop-Suche
+1747	# für %
+1748	# pro Stück
+1749	1 Shop
+1750	# Shops
+1751	~ km
+1752	vor # Min.
+1753	vor # Std.
+1754	vor # Tagen
+1755	Wartet auf die Welt.
+1756	Erster Rundgang: # Chunks durchsucht
+1757	Alles durchsucht (# Chunks), Runde %
+1758	# Shops gefunden
+1759	davon # ohne bekanntes Item
+1760	Günstigster Kauf
+1761	Bester Verkauf
+1762	Kaufen
+1763	Verkaufen
+1764	Item eingeben: Menü → Shop Scanner
+1765	Kaufen: kein Shop gefunden
+1766	Verkaufen: kein Shop gefunden
+1767	Gewinn möglich: +# pro Stück
+1768	Liest Shop-Schilder: Besitzer, Anzahl, Preis (B = du kaufst, S = du verkaufst) und Item. Für das gesuchte Item zeigt er den günstigsten Shop zum Kaufen und den teuersten zum Verkaufen. Verglichen wird immer der Preis pro Stück.
+1769	Item suchen
+1770	Tempo (Chunks pro Tick)
+1771	Nur Schilder an Kisten, Fässern und Shulker-Kisten
+1772	Gefundene Shops pro Server merken
+1773	Gemerkte Shops dieser Welt vergessen
+1774	Vergleich
+1775	Reichweite (Blöcke, 0 = alle gefundenen)
+1776	Items mit # mitzählen (verzaubert, umbenannt)
+1777	Kästen um die besten Shops
+1778	So viele Shops je Seite markieren
+1779	Preis über den Shops
+1780	Linie zum günstigsten und zum teuersten Shop
+1781	Feld mit den besten Preisen
+1782	Grün = hier kaufen (günstigster zuerst), Gelb = hier verkaufen (teuerster zuerst). Angezeigt wird erst etwas, wenn du ein Item gewählt hast.
+1783	Weiter als deine Sichtweite schickt der Server keine Schilder. Shops, an denen du vorbeigekommen bist, bleiben aber gemerkt, auch nach einem Neustart.
+1784	Kaufen – günstigste zuerst
+1785	Noch kein Shop gefunden, der es verkauft
+1786	Verkaufen – teuerste zuerst
+1787	Noch kein Shop gefunden, der es ankauft
+1788	Item suchen, z.B. Diamond Boots
+1789	Einstellungen
+1790	Gefundene Items
+1791	Treffer
+1792	Shops
+1793	kein Shop
+1794	Kein Item mit diesem Namen.
+1795	Der Scanner ist aus. Schalte ihn unten mit „Aktiv“ ein oder wähle oben ein Item.
+1796	Noch keine Shops gefunden. Lauf an Shop-Schildern vorbei: gelesen wird alles in deiner Sichtweite.
+1797	Wähle links ein Item oder tippe oben seinen Namen ein. Erst dann werden Shops markiert.
+1798	Sicherheit und Tempo
+1799	Gegen Monster wehren
+1800	Essen, wenn er Hunger hat
+1801	Immer an: Er baut nichts ab, hinter dem Lava ist, nicht den Boden unter sich (außer darunter ist gleich wieder fester Boden) und nichts über dem Kopf, auf dem Sand oder Kies liegt. Fällt er in Lava, springt er zurück, ohne Luft taucht er auf. Ist Auto Eat an, isst Auto Eat.
+1802	~ neben Lava ausgelassen)
+1803	~Bereich fertig
+1804	~ – Abbau gestoppt
+1805	Kaum noch Luft – taucht auf
+1806	In Lava – springt zurück
+1807	Erze auch als Tiefenschiefer-Erz (und umgekehrt)
+1808	Gestein wegwerfen, wenn das Inventar voll wird
+1809	Im Dunkeln Fackeln setzen
+1810	Immer an: Er baut nichts ab, hinter dem Lava ist, nicht den Boden unter sich (außer darunter ist gleich wieder fester Boden) und nichts über dem Kopf, auf dem Sand oder Kies liegt. Fällt er in Lava, springt er zurück, ohne Luft taucht er auf, vor zischenden Creepern weicht er zurück. Ist Auto Eat an, isst Auto Eat. Bessere Werkzeuge holt er aus dem Inventar, fast kaputte nimmt er nicht. Ist das Inventar voll, hält er an.
+1811	Inventar voll – Abbau gestoppt
+1812	Kein passendes Werkzeug mehr – Abbau gestoppt

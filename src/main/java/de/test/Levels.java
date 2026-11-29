@@ -41,7 +41,7 @@ final class Levels {
             "Better Tab", "Block Selection", "Breadcrumbs", "Entity Owner", "Free Look", "Hand View",
             "Item Physics", "Light Overlay", "No Render", "Trail", "Minimap",
             "AutoDrop", "Elytra-Tausch", "Auto Sign", "Auto Smelt",
-            "Inventory Tweaks", "Notifier", "Sound Blocker");
+            "Inventory Tweaks", "Notifier", "Sound Blocker", "Shop Scanner", "Shop-Suche");
 
     /** Ab welchem Modus ein Modul zu sehen ist. */
     static int of(String name) {

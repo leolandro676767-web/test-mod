@@ -111,10 +111,6 @@ final class Combat {
         return id.equals("zombified_piglin") || id.equals("enderman") || id.equals("piglin");
     }
 
-    static boolean isCreeper(Entity e) {
-        return typeId(e).equals("creeper");
-    }
-
     // ---------- Waffen ----------
 
     private static String path(ItemStack st) {

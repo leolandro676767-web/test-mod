@@ -26,6 +26,15 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.item.Items;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.resources.Identifier;
@@ -123,6 +132,30 @@ public class TestClient implements ClientModInitializer {
     private static double[] reachPoint = null;
     // nicht erreichbar (nur fuer die Wegsuche gesperrt, werden aber mitgenommen, wenn sie spaeter in Reichweite sind)
     private static final Set<Long> skipped = new HashSet<>();
+    // neben Lava: werden nie abgebaut (sonst liefe die Lava heraus)
+    private static final Set<Long> unsafe = new HashSet<>();
+    // so oft schon abgebaut (kommt ein Block immer wieder, ist der Bereich geschuetzt)
+    private static final java.util.Map<Long, Integer> minedCount = new java.util.HashMap<>();
+
+    // Schlauer abbauen (Block-Modus und Bereich)
+    public static boolean minerTool = true;     // bestes Werkzeug der Hotbar nehmen
+    public static boolean minerDefend = true;   // Monster in Reichweite zuerst schlagen
+    public static boolean minerEat = true;      // essen, wenn er Hunger hat (Auto Eat geht vor)
+    public static boolean minerTorches = true;  // im Dunkeln Fackeln setzen (weniger Monster)
+    public static boolean minerJunk = true;     // Block-Modus: Gestein wegwerfen, wenn das Inventar voll wird
+    public static boolean minerVariant = true;  // Erz auch in der Tiefenschiefer-Variante (und umgekehrt)
+    private static Block selectedAlt = null;    // die andere Variante des gewaehlten Erzes
+    private static int torchCooldown = 0;
+    private static int invCooldown = 0;
+    private static BlockPos lastSafe = null;    // letzter sicherer Stand (Flucht aus Lava)
+    private static BlockPos lastMined = null;   // zuletzt abgebaut (die Ader geht vor)
+    private static int escapeTicks = 0;
+    private static boolean fighting = false;
+    private static boolean minerEating = false;
+    private static int minerEatTicks = 0;
+    private static int minerEatFood = 0;        // Hunger beim Anfangen (hat das Essen geklappt?)
+    private static int eatCooldown = 0;
+    private static int aimTicks = 0;            // so lange zielt er schon, ohne den Block zu treffen
     // lassen sich nicht abbauen (ueberall gesperrt)
     private static final Set<Long> hopeless = new HashSet<>();
     // Hindernisse auf dem Weg, die sich nicht abbauen lassen
@@ -135,13 +168,14 @@ public class TestClient implements ClientModInitializer {
     /**
      * Naechster Spieler in Reichweite (Bloecke, 0 = alle, die das Spiel sieht), der kein Freund ist (die
      * Freundesliste zaehlt immer). Fuer Auto-Logout und die Pause von Nuker, Auto Farm und Baum-Faeller.
+     * NPCs und Bots, die nicht in der Tab-Liste stehen, zaehlen nicht.
      */
     static Player strangerNear(Minecraft mc, int range) {
         LocalPlayer self = mc.player;
         Player best = null;
         double bestD = Double.MAX_VALUE;
         for (Player o : mc.level.players()) {
-            if (o == self || o.getId() < 0 || PlayerMods.isFake(o) || !o.isAlive()) continue;
+            if (o == self || !PlayerMods.isRealPlayer(mc, o) || !o.isAlive()) continue;
             if (Friends.listed(o.getGameProfile().name())) continue;
             double d = o.distanceTo(self);
             if (range > 0 && d > range) continue;
@@ -155,6 +189,17 @@ public class TestClient implements ClientModInitializer {
 
     /** Die einzige Taste in den Minecraft-Steuerungen: oeffnet das 1912-Menue. Alles andere wird im Menue zugewiesen. */
     public static KeyMapping guiKey;
+
+    /** Wann diese Version gebaut wurde (steht unten rechts im 1912-Menü). */
+    static String buildStamp() {
+        try {
+            return net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("test")
+                    .map(c -> c.getMetadata().getCustomValue("test:build"))
+                    .map(v -> v.getAsString()).orElse("?");
+        } catch (RuntimeException e) {
+            return "?";
+        }
+    }
 
     private enum Phase { WALK, MINE, RETURN }
 
@@ -178,7 +223,9 @@ public class TestClient implements ClientModInitializer {
         Extras.register();
         CombatMods.register();
         HudMods.register();
+        InvLayout.registerButton();
         BaseFinder.register();
+        ShopScanner.register();
         Keybinds.register();
 
         TestConfig.load();
@@ -321,6 +368,7 @@ public class TestClient implements ClientModInitializer {
         TunnelMiner.stop(mc, null);
         TestConfig.save();
         Walker.reset();
+        resetMiner();
         walkTarget = null;
         blockMode = false;
         gotoMode = false;
@@ -408,6 +456,7 @@ public class TestClient implements ClientModInitializer {
         DebrisMiner.stop(mc, null);
         TunnelMiner.stop(mc, null);
         Walker.reset();
+        resetMiner();
         walkTarget = null;
         skipped.clear();
         hopeless.clear();
@@ -420,6 +469,7 @@ public class TestClient implements ClientModInitializer {
         walking = false;
         gotoMode = false;
         blockMode = true;
+        selectedAlt = minerVariant ? oreVariant(selectedBlock) : null;
         updateBounds(mc.player);
         if (nearestOverall(mc.level, mc.player) == null) {
             blockMode = false;
@@ -449,10 +499,15 @@ public class TestClient implements ClientModInitializer {
     private static boolean isWanted(Level level, BlockPos pos) {
         if (placed.contains(pos.asLong())) return false;
         if (!isMineable(level, pos)) return false;
-        return !blockMode || level.getBlockState(pos).is(selectedBlock);
+        if (!blockMode) return true;
+        BlockState st = level.getBlockState(pos);
+        return st.is(selectedBlock) || selectedAlt != null && st.is(selectedAlt);
     }
 
     public static void stopArea(Minecraft mc, String message) {
+        if (minerEating) mc.options.keyUse.setDown(false);
+        minerEating = false;
+        fighting = false;
         if (collecting) Pickup.stop(mc);
         collecting = false;
         Walker.stop(mc);
@@ -494,6 +549,7 @@ public class TestClient implements ClientModInitializer {
             WorldMods.reset();
             TravelMods.reset();
             BaseFinder.reset();
+            Safe.run("Shop Scanner", ShopScanner::reset);
             Safe.run("Misc", () -> MiscMods.tickOffline(mc));
             Walker.reset();
             collecting = false;
@@ -546,6 +602,7 @@ public class TestClient implements ClientModInitializer {
         Safe.run("Welt", () -> WorldMods.tick(mc));
         Safe.run("Reisen", () -> TravelMods.tick(mc));
         Safe.run("Base Finder", () -> BaseFinder.tick(mc));
+        Safe.run("Shop Scanner", () -> ShopScanner.tick(mc));
         Safe.run("Bewegung", () -> Movement.endTick(mc));
         Safe.run("Bewegung", () -> Movement2.endTick(mc));
         Safe.run("Spieler", () -> PlayerMods.endTick(mc));
@@ -629,6 +686,7 @@ public class TestClient implements ClientModInitializer {
     private static void setTarget(BlockPos pos) {
         areaTarget = pos;
         mineTicks = 0;
+        aimTicks = 0;
     }
 
     private static void skipTarget(Minecraft mc) {
@@ -645,13 +703,19 @@ public class TestClient implements ClientModInitializer {
         for (long l : hopeless) {
             if (isWanted(level, BlockPos.of(l))) left.add(l);
         }
+        int lava = 0;
+        for (long l : unsafe) {
+            if (isWanted(level, BlockPos.of(l))) lava++;
+        }
+        String lavaNote = lava > 0 ? " (" + lava + " neben Lava ausgelassen)" : "";
         if (blockMode) {
             String name = selectedBlockName();
-            if (left.isEmpty()) return "Kein " + name + " mehr in der N\u00e4he";
-            return "Kein erreichbarer " + name + " mehr in der N\u00e4he (" + left.size() + " nicht erreichbar)";
+            if (left.isEmpty()) return "Kein " + name + " mehr in der N\u00e4he" + lavaNote;
+            return "Kein erreichbarer " + name + " mehr in der N\u00e4he (" + left.size() + " nicht erreichbar)"
+                    + lavaNote;
         }
-        if (left.isEmpty()) return "Bereich fertig";
-        return "Bereich fertig (" + left.size() + " Bl\u00f6cke nicht erreichbar)";
+        if (left.isEmpty()) return "Bereich fertig" + lavaNote;
+        return "Bereich fertig (" + left.size() + " Bl\u00f6cke nicht erreichbar)" + lavaNote;
     }
 
     /** Koordinaten-Modus: Wegsuche und Ablaufen uebernimmt {@link Walker} (wie Baritone). */
@@ -683,15 +747,64 @@ public class TestClient implements ClientModInitializer {
             return;
         }
         applied = true;
+        if (mc.player != null && mc.player.isDeadOrDying()) {
+            LocalPlayer dead = mc.player;
+            stopArea(mc, "Gestorben bei " + dead.getBlockX() + " " + dead.getBlockY() + " " + dead.getBlockZ()
+                    + " \u2013 Abbau gestoppt");
+            return;
+        }
         if (mc.gui.screen() != null || mc.player == null) {
             releaseAll(mc); // Menue offen: stehen bleiben
+            if (minerEating) mc.options.keyUse.setDown(false);
+            minerEating = false;
             Walker.release(mc);
             return;
         }
+        LocalPlayer lp = mc.player;
         if (blockMode) updateBounds(player);
+        if (eatCooldown > 0) eatCooldown--;
+
+        // Notfall, Monster und Hunger gehen vor
+        trackSafe(level, lp);
+        if (emergency(mc, lp)) return;
+        if (minerEating) {
+            eatTick(mc, lp);
+            return;
+        }
+        if (!(Walker.isActive() && Walker.inCriticalMove(lp))) {
+            if (minerDefend && defend(mc, lp)) return;
+            fighting = false;
+            if (minerEat && !PlayerMods.autoEat && eatCooldown == 0 && needFood(lp)) {
+                startEat(mc, lp);
+                return;
+            }
+            if (lp.isUsingItem()) {
+                // isst gerade (Auto Eat): nicht dazwischenfunken
+                mc.options.keyAttack.setDown(false);
+                stopMove(mc);
+                return;
+            }
+        }
+
+        if (!(Walker.isActive() && Walker.inCriticalMove(lp))) {
+            if (inventoryTick(mc, lp)) return;
+            if (minerTorches && mineTicks == 0 && --torchCooldown <= 0) {
+                torchCooldown = placeTorch(mc, level, lp) ? 40 : 10;
+            }
+        }
 
         if (areaTarget != null && !isWanted(level, areaTarget)) {
+            if (mineTicks > 0) {
+                // abgebaut: die Nachbarn (gleiche Ader) kommen als naechstes dran
+                lastMined = areaTarget;
+                int n = minedCount.merge(areaTarget.asLong(), 1, Integer::sum);
+                if (n >= 3) hopeless.add(areaTarget.asLong()); // kommt immer wieder: geschuetzter Bereich
+            }
             setTarget(null);
+        }
+        if (areaTarget != null && lavaNear(level, areaTarget)) {
+            unsafe.add(areaTarget.asLong());
+            skipTarget(mc);
         }
 
         // 0. Gerade beim Einsammeln: erst fertig machen
@@ -711,7 +824,8 @@ public class TestClient implements ClientModInitializer {
         }
 
         // 1. Ist das aktuelle Ziel in Reichweite? Sonst den naechsten erreichbaren Block suchen.
-        double[] point = areaTarget != null ? visiblePoint(level, player, areaTarget) : null;
+        double[] point = areaTarget != null && safeHere(level, lp, areaTarget)
+                ? visiblePoint(level, player, areaTarget) : null;
         if (point == null) {
             BlockPos near = nearestReachable(level, player);
             if (near != null) {
@@ -733,12 +847,24 @@ public class TestClient implements ClientModInitializer {
                 walkTarget = null;
             }
             stopMove(mc);
-            boolean aimed = aimAt(player, point[0], point[1], point[2]);
-            mc.options.keyAttack.setDown(aimed);
-            mineTicks++;
-            if (mineTicks > MAX_MINE_TICKS) {
-                // laesst sich nicht abbauen - nicht noch einmal versuchen
-                hopeless.add(areaTarget.asLong());
+            if (toolCheck(mc, lp, level, areaTarget)) return;
+            pickTool(lp, level, areaTarget);
+            boolean aimed = aimFast(lp, point[0], point[1], point[2], 12.0f);
+            // nur zuschlagen, wenn das Fadenkreuz wirklich auf dem Block ist (sonst trifft er im Drehen den Boden)
+            boolean onTarget = aimed && crosshairOn(mc, areaTarget);
+            mc.options.keyAttack.setDown(onTarget);
+            if (onTarget) {
+                aimTicks = 0;
+                mineTicks++;
+                BlockState bs = level.getBlockState(areaTarget);
+                double expect = bestTicks(lp, bs, bs.getDestroySpeed(level, areaTarget));
+                if (mineTicks > Math.min(MAX_MINE_TICKS, expect * 2.0 + 60.0)) {
+                    // laesst sich nicht abbauen - nicht noch einmal versuchen
+                    hopeless.add(areaTarget.asLong());
+                    skipTarget(mc);
+                }
+            } else if (++aimTicks > 40) {
+                // trifft ihn nicht (etwas anderes ist im Weg) - spaeter noch einmal
                 skipTarget(mc);
             }
             return;
@@ -785,8 +911,9 @@ public class TestClient implements ClientModInitializer {
         WANT.radius = blockMode ? blockCollectRadius : areaCollectRadius;
         WANT.minAge = 10;
         Block wanted = selectedBlock;
+        Block alt = selectedAlt;
         boolean onlyTarget = blockMode && !blockCollectAll && wanted != null;
-        WANT.ok = onlyTarget ? (st, source) -> source == wanted : (st, source) -> true;
+        WANT.ok = onlyTarget ? (st, source) -> source == wanted || alt != null && source == alt : (st, source) -> true;
         return WANT;
     }
 
@@ -804,9 +931,502 @@ public class TestClient implements ClientModInitializer {
             walkTarget = null;
             // angekommen und der Block ist zu sehen: im naechsten Tick wird er abgebaut
             boolean arrived = Walker.ARRIVED.equals(done) && areaTarget != null
-                    && visiblePoint(level, mc.player, areaTarget) != null;
+                    && visiblePoint(level, mc.player, areaTarget) != null && safeHere(level, mc.player, areaTarget);
             if (!arrived) skipTarget(mc); // wird spaeter noch einmal versucht, wenn ringsum abgebaut ist
         }
+    }
+
+    // ---------- Schlauer abbauen: Sicherheit ----------
+
+    private static void resetMiner() {
+        unsafe.clear();
+        minedCount.clear();
+        lastSafe = null;
+        lastMined = null;
+        escapeTicks = 0;
+        fighting = false;
+        minerEating = false;
+        minerEatTicks = 0;
+        eatCooldown = 0;
+        aimTicks = 0;
+        torchCooldown = 0;
+        invCooldown = 0;
+    }
+
+    /** Lava im Block, darueber oder daneben? Dann liefe sie nach dem Abbauen heraus. */
+    private static boolean lavaNear(Level level, BlockPos pos) {
+        if (level.getBlockState(pos).is(Blocks.LAVA)) return true;
+        for (BlockPos n : new BlockPos[] {pos.above(), pos.north(), pos.south(), pos.east(), pos.west()}) {
+            if (level.getBlockState(n).is(Blocks.LAVA)) return true;
+        }
+        return false;
+    }
+
+    /** Boden, auf dem man nicht landen will. */
+    private static boolean harmfulFloor(BlockState bs) {
+        return bs.is(Blocks.LAVA) || bs.is(Blocks.MAGMA_BLOCK) || bs.is(Blocks.CAMPFIRE) || bs.is(Blocks.SOUL_CAMPFIRE)
+                || bs.is(Blocks.FIRE) || bs.is(Blocks.SOUL_FIRE) || bs.is(Blocks.POWDER_SNOW) || bs.is(Blocks.CACTUS)
+                || bs.is(Blocks.POINTED_DRIPSTONE) || bs.is(Blocks.SWEET_BERRY_BUSH);
+    }
+
+    /**
+     * Kann er den Block von hier aus gefahrlos abbauen? Nicht den Boden unter den Fuessen (ausser es kommt
+     * gleich wieder sicherer Boden) und nichts ueber dem Kopf, auf dem Sand oder Kies liegt.
+     */
+    static boolean safeHere(Level level, LocalPlayer p, BlockPos pos) {
+        if (p == null) return true;
+        var bb = p.getBoundingBox();
+        boolean column = pos.getX() >= Mth.floor(bb.minX + 0.001) && pos.getX() <= Mth.floor(bb.maxX - 0.001)
+                && pos.getZ() >= Mth.floor(bb.minZ + 0.001) && pos.getZ() <= Mth.floor(bb.maxZ - 0.001);
+        if (!column) return true;
+        int floorY = Mth.floor(p.getY() - 0.05);
+        if (pos.getY() == floorY) {
+            BlockPos below = pos.below();
+            BlockState bs = level.getBlockState(below);
+            if (bs.getCollisionShape(level, below).isEmpty()) return false; // darunter Loch: er fiele tief
+            return !harmfulFloor(bs);
+        }
+        if (pos.getY() >= Mth.floor(p.getY()) + 2) {
+            return !(level.getBlockState(pos.above()).getBlock() instanceof FallingBlock);
+        }
+        return true;
+    }
+
+    /** Letzten sicheren Stand merken (fester Boden, keine Lava, kein Feuer). */
+    private static void trackSafe(Level level, LocalPlayer p) {
+        if (!p.onGround() || p.isInLava() || p.isOnFire() || p.isInWater()) return;
+        BlockPos below = BlockPos.containing(p.getX(), p.getY() - 0.05, p.getZ());
+        if (harmfulFloor(level.getBlockState(below))) return;
+        lastSafe = p.blockPosition();
+    }
+
+    /** In Lava: springen und zurueck zum letzten sicheren Platz. Unter Wasser ohne Luft: auftauchen. */
+    private static boolean emergency(Minecraft mc, LocalPlayer p) {
+        boolean lava = p.isInLava();
+        boolean drowning = !lava && p.isUnderWater() && p.getAirSupply() < 90;
+        if (!lava && !drowning) {
+            if (escapeTicks > 0) {
+                escapeTicks = 0;
+                releaseAll(mc);
+                setTarget(null);
+            }
+            return false;
+        }
+        if (Walker.isActive()) {
+            Walker.stop(mc);
+            walkTarget = null;
+        }
+        if (collecting) {
+            Pickup.stop(mc);
+            collecting = false;
+        }
+        mc.options.keyAttack.setDown(false);
+        escapeTicks++;
+        mc.options.keyJump.setDown(true);
+        if (drowning) {
+            mc.options.keyUp.setDown(false);
+            Look.turn(p, p.getYRot(), -60.0f, 30.0f, 30.0f, 0.0f);
+            if (escapeTicks == 1) say(mc, "Kaum noch Luft – taucht auf");
+            return true;
+        }
+        if (lastSafe != null) {
+            float yaw = Look.yawOf(lastSafe.getX() + 0.5 - p.getX(), lastSafe.getZ() + 0.5 - p.getZ());
+            Look.turn(p, yaw, 0.0f, 60.0f, 30.0f, 0.0f);
+            mc.options.keyUp.setDown(true);
+            mc.options.keySprint.setDown(true);
+        }
+        if (escapeTicks == 1) say(mc, "In Lava – springt zurück");
+        return true;
+    }
+
+    private static void say(Minecraft mc, String text) {
+        if (mc.player != null) mc.player.sendSystemMessage(Lang.literal("1912: " + Lang.t(text)));
+    }
+
+    // ---------- Schlauer abbauen: Monster ----------
+
+    /** Monster in Schlagweite? Dann erst das Monster, danach geht es weiter. true = beschaeftigt. */
+    private static boolean defend(Minecraft mc, LocalPlayer p) {
+        if (mc.level == null || mc.gameMode == null) return false;
+        Vec3 eye = p.getEyePosition();
+        LivingEntity target = null;
+        double best = 3.0;
+        Creeper hiss = null;
+        double hissD = 5.0;
+        for (Entity e : mc.level.getEntities(p, p.getBoundingBox().inflate(6.0))) {
+            if (!(e instanceof LivingEntity le) || !le.isAlive() || le.getHealth() <= 0) continue;
+            if (le.getType().getCategory() != MobCategory.MONSTER) continue;
+            // Zombie-Piglins, Endermen und Piglins nur, wenn sie schon angreifen (sonst kommt die ganze Gruppe)
+            if (Combat.isNeutralMonster(le) && !(le instanceof Mob m && m.isAggressive())) continue;
+            double d = Combat.distance(eye, le.getBoundingBox());
+            if (le instanceof Creeper cr && cr.getSwelling(1.0f) > 0.05f && d < hissD) {
+                hiss = cr;
+                hissD = d;
+            }
+            if (d > best || !p.hasLineOfSight(le)) continue;
+            best = d;
+            target = le;
+        }
+        // zischender Creeper, den er gerade nicht schlagen kann: zurueckweichen
+        if (hiss != null && (target != hiss || p.getAttackStrengthScale(0.5f) < 0.9f) && backOff(mc, p, hiss)) {
+            if (!fighting && Walker.isActive()) {
+                Walker.stop(mc);
+                walkTarget = null;
+            }
+            fighting = true;
+            return true;
+        }
+        if (target == null) return false;
+        if (!fighting) {
+            fighting = true;
+            if (Walker.isActive()) {
+                Walker.stop(mc);
+                walkTarget = null;
+            }
+        }
+        mc.options.keyAttack.setDown(false);
+        stopMove(mc);
+        int weapon = -1;
+        int score = -1;
+        var inv = p.getInventory();
+        for (int i = 0; i < 9; i++) {
+            int s = Combat.weaponScore(inv.getItem(i));
+            if (s > score) {
+                score = s;
+                weapon = i;
+            }
+        }
+        if (weapon >= 0) inv.setSelectedSlot(weapon);
+        Vec3 c = target.getBoundingBox().getCenter();
+        boolean aimed = Look.aim(p, c.x, c.y, c.z, 15.0f);
+        if (aimed && p.getAttackStrengthScale(0.5f) >= 0.9f) {
+            mc.gameMode.attack(p, target);
+            p.swing(InteractionHand.MAIN_HAND);
+        }
+        return true;
+    }
+
+    // ---------- Schlauer abbauen: Essen ----------
+
+    private static int minerFoodSlot(LocalPlayer p) {
+        var inv = p.getInventory();
+        int best = -1;
+        int bestN = -1;
+        for (int i = 0; i < 9; i++) {
+            ItemStack st = inv.getItem(i);
+            if (st.isEmpty() || PlayerMods.badFood(st)) continue;
+            var food = st.get(DataComponents.FOOD);
+            if (food == null || st.is(Items.GOLDEN_APPLE) || st.is(Items.ENCHANTED_GOLDEN_APPLE)) continue;
+            if (food.nutrition() > bestN) {
+                bestN = food.nutrition();
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /** Hunger (oder wenig Leben, das ohne volles Essen nicht wiederkommt) und etwas zu essen in der Hotbar? */
+    private static boolean needFood(LocalPlayer p) {
+        if (p.isCreative()) return false;
+        int food = p.getFoodData().getFoodLevel();
+        boolean hungry = food <= 14 || food < 20 && p.getHealth() <= 10.0f;
+        return hungry && minerFoodSlot(p) >= 0;
+    }
+
+    private static void startEat(Minecraft mc, LocalPlayer p) {
+        int slot = minerFoodSlot(p);
+        if (slot < 0) return;
+        if (Walker.isActive()) {
+            Walker.stop(mc);
+            walkTarget = null;
+        }
+        releaseAll(mc);
+        p.getInventory().setSelectedSlot(slot);
+        minerEating = true;
+        minerEatTicks = 0;
+        minerEatFood = p.getFoodData().getFoodLevel();
+        mc.options.keyUse.setDown(true);
+    }
+
+    private static void eatTick(Minecraft mc, LocalPlayer p) {
+        minerEatTicks++;
+        mc.options.keyAttack.setDown(false);
+        stopMove(mc);
+        mc.options.keyUse.setDown(true);
+        if (minerEatTicks > 5 && !p.isUsingItem() || minerEatTicks > 100) {
+            mc.options.keyUse.setDown(false);
+            minerEating = false;
+            // hat nicht geklappt (z.B. der Server laesst es nicht zu): eine Weile nicht nochmal versuchen
+            if (p.getFoodData().getFoodLevel() <= minerEatFood) eatCooldown = 400;
+        }
+    }
+
+    // ---------- Schlauer abbauen: schneller ----------
+
+    /** Ist das Fadenkreuz auf genau diesem Block? */
+    private static boolean crosshairOn(Minecraft mc, BlockPos target) {
+        return mc.hitResult instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK
+                && bh.getBlockPos().equals(target);
+    }
+
+    /** Ticks zum Abbauen mit diesem Gegenstand (fast kaputte Werkzeuge zaehlen nicht). */
+    private static double ticksWith(ItemStack st, BlockState bs, float hardness) {
+        if (hardness < 0.0f) return 1e6;
+        if (hardness == 0.0f) return 1.0;
+        if (worn(st)) return 1e6;
+        float speed = st.getDestroySpeed(bs);
+        boolean right = !bs.requiresCorrectToolForDrops() || st.isCorrectToolForDrops(bs);
+        return Math.ceil(hardness * (right ? 30.0 : 100.0) / Math.max(0.1f, speed));
+    }
+
+    /** Geschaetzte Ticks mit dem besten Werkzeug der Hotbar. */
+    private static double bestTicks(LocalPlayer p, BlockState bs, float hardness) {
+        var inv = p.getInventory();
+        double best = ticksWith(ItemStack.EMPTY, bs, hardness);
+        for (int i = 0; i < 9; i++) best = Math.min(best, ticksWith(inv.getItem(i), bs, hardness));
+        return best;
+    }
+
+    /** Das schnellste Werkzeug der Hotbar fuer diesen Block in die Hand nehmen. */
+    private static void pickTool(LocalPlayer p, Level level, BlockPos pos) {
+        if (!minerTool || p.isUsingItem()) return;
+        BlockState bs = level.getBlockState(pos);
+        float hardness = bs.getDestroySpeed(level, pos);
+        if (hardness <= 0.0f) return; // geht mit allem sofort
+        var inv = p.getInventory();
+        int cur = inv.getSelectedSlot();
+        int best = cur;
+        double bestT = ticksWith(inv.getItem(cur), bs, hardness);
+        for (int i = 0; i < 9; i++) {
+            double t = ticksWith(inv.getItem(i), bs, hardness);
+            if (t < bestT - 0.5) {
+                best = i;
+                bestT = t;
+            }
+        }
+        if (best != cur) inv.setSelectedSlot(best);
+    }
+
+    /**
+     * Reihenfolge in Reichweite: wenig drehen und nah dran; Nachbarn des zuletzt abgebauten Blocks (gleiche
+     * Ader) zuerst. So dreht er sich nicht staendig hin und her.
+     */
+    private static double mineCost(Entity p, BlockPos pos) {
+        double dx = pos.getX() + 0.5 - p.getX();
+        double dy = pos.getY() + 0.5 - p.getEyeY();
+        double dz = pos.getZ() + 0.5 - p.getZ();
+        double h = Math.sqrt(dx * dx + dz * dz);
+        double dist = Math.sqrt(h * h + dy * dy);
+        float yaw = h < 0.25 ? p.getYRot() : Look.yawOf(dx, dz);
+        float pitch = (float) -Math.toDegrees(Math.atan2(dy, h));
+        double turn = Math.abs(Mth.wrapDegrees(yaw - p.getYRot())) + Math.abs(pitch - p.getXRot());
+        double cost = dist + turn / 45.0;
+        if (lastMined != null && lastMined.distManhattan(pos) == 1) cost -= 1.5;
+        return cost;
+    }
+
+    // ---------- Schlauer abbauen: Runde 2 ----------
+
+    /** Zum gewaehlten Erz die Tiefenschiefer-Variante (und umgekehrt), sonst null. Nur fuer Erze. */
+    private static Block oreVariant(Block b) {
+        if (b == null) return null;
+        try {
+            Identifier id = BuiltInRegistries.BLOCK.getKey(b);
+            String path = id.getPath();
+            if (!path.endsWith("_ore")) return null;
+            String alt = path.startsWith("deepslate_") ? path.substring("deepslate_".length()) : "deepslate_" + path;
+            Identifier aid = Identifier.fromNamespaceAndPath(id.getNamespace(), alt);
+            if (!BuiltInRegistries.BLOCK.containsKey(aid)) return null;
+            Block other = BuiltInRegistries.BLOCK.getValue(aid);
+            return other == Blocks.AIR || other == b ? null : other;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** Wie ein Spieler zielen, nur zuegiger als beim Laufen. */
+    private static boolean aimFast(LocalPlayer p, double x, double y, double z, float tol) {
+        double dx = x - p.getX();
+        double dy = y - p.getEyeY();
+        double dz = z - p.getZ();
+        double h = Math.sqrt(dx * dx + dz * dz);
+        float yaw = h < 0.25 ? p.getYRot() : Look.yawOf(dx, dz);
+        float pitch = (float) -Math.toDegrees(Math.atan2(dy, h));
+        return Look.turn(p, yaw, pitch, 60.0f, 45.0f, tol);
+    }
+
+    /** Einen Block vom Creeper weg, wenn dort sicherer Boden ist. false = geht nicht (dann lieber schlagen). */
+    private static boolean backOff(Minecraft mc, LocalPlayer p, Creeper c) {
+        Level level = mc.level;
+        if (level == null || !p.onGround()) return false;
+        double dx = p.getX() - c.getX();
+        double dz = p.getZ() - c.getZ();
+        double len = Math.sqrt(dx * dx + dz * dz);
+        if (len < 0.01) return false;
+        dx /= len;
+        dz /= len;
+        BlockPos to = BlockPos.containing(p.getX() + dx * 1.2, p.getY() + 0.05, p.getZ() + dz * 1.2);
+        BlockPos below = to.below();
+        boolean free = level.getBlockState(to).getCollisionShape(level, to).isEmpty()
+                && level.getBlockState(to.above()).getCollisionShape(level, to.above()).isEmpty()
+                && !level.getBlockState(to).is(Blocks.LAVA);
+        BlockState floor = level.getBlockState(below);
+        if (!free || floor.getCollisionShape(level, below).isEmpty() || harmfulFloor(floor)) return false;
+        mc.options.keyAttack.setDown(false);
+        Look.turn(p, Look.yawOf(dx, dz), 10.0f, 60.0f, 30.0f, 0.0f);
+        mc.options.keyUp.setDown(true);
+        mc.options.keySprint.setDown(true);
+        mc.options.keyJump.setDown(false);
+        return true;
+    }
+
+    private static int freeSlots(LocalPlayer p) {
+        var inv = p.getInventory();
+        int n = 0;
+        for (int i = 0; i < 36; i++) {
+            if (inv.getItem(i).isEmpty()) n++;
+        }
+        return n;
+    }
+
+    private static final Set<String> MINER_JUNK = Set.of("cobblestone", "cobbled_deepslate", "stone", "deepslate",
+            "netherrack", "dirt", "coarse_dirt", "rooted_dirt", "gravel", "andesite", "diorite", "granite", "tuff",
+            "calcite", "basalt", "smooth_basalt", "dripstone_block", "blackstone");
+
+    /** Gestein, das weg kann - aber nie das, was er gerade sammelt. */
+    private static boolean isMinerJunk(ItemStack st) {
+        if (st.isEmpty()) return false;
+        Item it = st.getItem();
+        if (selectedBlock != null && (it == selectedBlock.asItem() || selectedAlt != null && it == selectedAlt.asItem())) {
+            return false;
+        }
+        if (selectedBlock == Blocks.STONE && it == Items.COBBLESTONE) return false;
+        if (selectedBlock == Blocks.DEEPSLATE && it == Items.COBBLED_DEEPSLATE) return false;
+        return MINER_JUNK.contains(BuiltInRegistries.ITEM.getKey(it).getPath());
+    }
+
+    /**
+     * Inventar fast voll: im Block-Modus Gestein wegwerfen (einen Stapel Baubloecke fuer Bruecken behaelt er).
+     * Ganz voll und nichts mehr wegzuwerfen: anhalten, statt die Beute liegen zu lassen. true = Tick vorbei.
+     */
+    private static boolean inventoryTick(Minecraft mc, LocalPlayer p) {
+        if (invCooldown > 0) {
+            invCooldown--;
+            return false;
+        }
+        if (!(blockMode ? blockCollect : areaCollect)) return false;
+        int free = freeSlots(p);
+        if (free > 1) return false;
+        if (blockMode && minerJunk) {
+            var inv = p.getInventory();
+            int build = 0;
+            for (int i = 0; i < 36; i++) {
+                ItemStack st = inv.getItem(i);
+                if (st.getItem() instanceof BlockItem bi && isBuildBlock(bi.getBlock())) build += st.getCount();
+            }
+            int sel = inv.getSelectedSlot();
+            for (int i = 35; i >= 0; i--) {
+                ItemStack st = inv.getItem(i);
+                if (i == sel || !isMinerJunk(st)) continue;
+                boolean isBuild = st.getItem() instanceof BlockItem bi && isBuildBlock(bi.getBlock());
+                if (isBuild && build - st.getCount() < 64) continue;
+                PlayerMods.click(p, i < 9 ? 36 + i : i, 1, "THROW");
+                invCooldown = 4;
+                return false;
+            }
+        }
+        if (free == 0) {
+            stopArea(mc, "Inventar voll – Abbau gestoppt");
+            return true;
+        }
+        invCooldown = 20;
+        return false;
+    }
+
+    /** Im Dunkeln (unter der Erde) eine Fackel zu den eigenen Fuessen stellen. true = gesetzt. */
+    private static boolean placeTorch(Minecraft mc, Level level, LocalPlayer p) {
+        if (mc.gameMode == null || !p.onGround() || p.isUsingItem()) return false;
+        BlockPos feet = BlockPos.containing(p.getX(), p.getY() + 0.05, p.getZ());
+        if (level.getBrightness(LightLayer.BLOCK, feet) > 1 || level.getBrightness(LightLayer.SKY, feet) > 7) return false;
+        if (!level.getBlockState(feet).isAir()) return false;
+        BlockPos below = feet.below();
+        if (!level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)) return false;
+        var inv = p.getInventory();
+        int slot = -1;
+        for (int i = 0; i < 9; i++) {
+            ItemStack st = inv.getItem(i);
+            if (st.is(Items.TORCH) || st.is(Items.SOUL_TORCH)) {
+                slot = i;
+                break;
+            }
+        }
+        if (slot < 0) return false;
+        int prev = inv.getSelectedSlot();
+        inv.setSelectedSlot(slot);
+        BlockHitResult hit = new BlockHitResult(new Vec3(below.getX() + 0.5, below.getY() + 1.0, below.getZ() + 0.5),
+                Direction.UP, below, false);
+        mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, hit);
+        p.swing(InteractionHand.MAIN_HAND);
+        inv.setSelectedSlot(prev);
+        placed.add(feet.asLong()); // die Fackel nicht wieder abbauen
+        return true;
+    }
+
+    private static boolean worn(ItemStack st) {
+        return st.isDamageableItem() && st.getMaxDamage() - st.getDamageValue() <= 2;
+    }
+
+    /**
+     * Passendes Werkzeug da? Liegt ein besseres im Inventar als in der Hotbar, holt er es in die Hotbar.
+     * Block-Modus: braucht der Block ein Werkzeug (z.B. Erz eine Spitzhacke) und es gibt keins, haelt er an.
+     * true = Tick vorbei.
+     */
+    private static boolean toolCheck(Minecraft mc, LocalPlayer p, Level level, BlockPos pos) {
+        if (!minerTool || p.isUsingItem() || invCooldown > 0) return false;
+        BlockState bs = level.getBlockState(pos);
+        float hardness = bs.getDestroySpeed(level, pos);
+        if (hardness <= 0.0f) return false;
+        var inv = p.getInventory();
+        double hot = bestTicks(p, bs, hardness);
+        int bestInv = -1;
+        double bestInvT = hot;
+        for (int i = 9; i < 36; i++) {
+            double t = ticksWith(inv.getItem(i), bs, hardness);
+            if (t < bestInvT * 0.7 - 1.0) {
+                bestInvT = t;
+                bestInv = i;
+            }
+        }
+        if (bestInv >= 0) {
+            // freier Hotbar-Platz, sonst einer ohne Werkzeug, Waffe, Essen, Fackeln oder Baubloecke
+            int to = -1;
+            for (int i = 0; i < 9 && to < 0; i++) {
+                if (inv.getItem(i).isEmpty()) to = i;
+            }
+            for (int i = 8; i >= 0 && to < 0; i--) {
+                ItemStack st = inv.getItem(i);
+                boolean keep = st.isDamageableItem() || Combat.isWeapon(st) || st.get(DataComponents.FOOD) != null
+                        || st.is(Items.TORCH) || st.is(Items.SOUL_TORCH)
+                        || st.getItem() instanceof BlockItem bi && isBuildBlock(bi.getBlock());
+                if (!keep) to = i;
+            }
+            if (to < 0) to = inv.getSelectedSlot();
+            PlayerMods.click(p, bestInv, to, "SWAP");
+            invCooldown = 4;
+            return true;
+        }
+        if (blockMode && bs.requiresCorrectToolForDrops()) {
+            boolean any = false;
+            for (int i = 0; i < 36 && !any; i++) {
+                ItemStack st = inv.getItem(i);
+                any = !st.isEmpty() && !worn(st) && st.isCorrectToolForDrops(bs);
+            }
+            if (!any) {
+                stopArea(mc, "Kein passendes Werkzeug mehr – Abbau gestoppt");
+                return true;
+            }
+        }
+        return false;
     }
 
     // ---------- Bauen (Bruecken und Saeulen) ----------
@@ -859,20 +1479,30 @@ public class TestClient implements ClientModInitializer {
     private static BlockPos nearestReachable(Level level, Entity p) {
         reachPoint = null;
         BlockPos c = p.blockPosition();
+        LocalPlayer lp = p instanceof LocalPlayer l ? l : null;
         int r = 5;
         List<BlockPos> candidates = new ArrayList<>();
+        java.util.Map<BlockPos, Double> cost = new java.util.HashMap<>();
         for (int x = Math.max(minX, c.getX() - r); x <= Math.min(maxX, c.getX() + r); x++) {
             for (int y = Math.max(minY, c.getY() - 4); y <= Math.min(maxY, c.getY() + 6); y++) {
                 for (int z = Math.max(minZ, c.getZ() - r); z <= Math.min(maxZ, c.getZ() + r); z++) {
                     BlockPos pos = new BlockPos(x, y, z);
-                    if (hopeless.contains(pos.asLong())) continue;
+                    long key = pos.asLong();
+                    if (hopeless.contains(key) || unsafe.contains(key)) continue;
                     if (!isWanted(level, pos)) continue;
                     if (Look.eyeDist2(p, pos) > CULL_SQ) continue;
+                    if (lavaNear(level, pos)) {
+                        unsafe.add(key);
+                        continue;
+                    }
+                    if (lp != null && !safeHere(level, lp, pos)) continue;
                     candidates.add(pos);
+                    cost.put(pos, mineCost(p, pos));
                 }
             }
         }
-        candidates.sort(Comparator.comparingDouble(pos -> Look.eyeDist2(p, pos)));
+        // wenig drehen, nah dran, und die Ader (Nachbarn des letzten Blocks) zuerst
+        candidates.sort(Comparator.comparingDouble(cost::get));
         for (BlockPos pos : candidates) {
             double[] pt = visiblePoint(level, p, pos);
             if (pt != null) {
@@ -910,8 +1540,12 @@ public class TestClient implements ClientModInitializer {
                         double score = Math.sqrt(Look.eyeDist2(p, pos));
                         if (score >= bestScore) continue;
                         long key = pos.asLong();
-                        if (skipped.contains(key) || hopeless.contains(key)) continue;
+                        if (skipped.contains(key) || hopeless.contains(key) || unsafe.contains(key)) continue;
                         if (!isWanted(level, pos)) continue;
+                        if (lavaNear(level, pos)) {
+                            unsafe.add(key);
+                            continue;
+                        }
                         // freiliegende Bloecke bevorzugen: verschuettete sind erst nach den Nachbarn dran
                         if (!exposed(level, pos)) score += 3.0;
                         if (score < bestScore) {

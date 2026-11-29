@@ -420,6 +420,15 @@ public final class PlayerMods {
         return e != null && e == fake;
     }
 
+    /**
+     * Ein echter Mitspieler: nicht unser Fake Player und in der Tab-Liste. Server-NPCs (Haendler an der Spawn)
+     * und Anticheat-Bots stehen dort meist nicht - sonst wuerde z.B. Auto-Logout bei jedem NPC trennen.
+     */
+    static boolean isRealPlayer(Minecraft mc, net.minecraft.world.entity.player.Player pl) {
+        if (pl == null || isFake(pl) || pl.getId() < 0 || mc.getConnection() == null) return false;
+        return mc.getConnection().getPlayerInfo(pl.getUUID()) != null;
+    }
+
 
     private static float lastProgress = -1f;
     private static boolean reachApplied = false;

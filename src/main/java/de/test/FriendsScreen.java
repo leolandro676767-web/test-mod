@@ -311,8 +311,8 @@ class InvLayoutScreen extends Form {
 
     @Override
     protected void build() {
-        description("Lege fest, was in welchem Platz liegen soll. Mit der Taste für\n"
-                + "„Inventar sortieren“ räumt er dein Inventar dann genau so ein.\n"
+        description("Lege fest, was in welchem Platz liegen soll. Drückst du im geöffneten\n"
+                + "Inventar die Taste für „Inventar sortieren“, räumt er es genau so ein.\n"
                 + "Bei Werkzeugen nimmt er immer das beste (z.B. Diamant vor Eisen).");
         section("Aufteilung");
         customRow(ROW_H, y -> (g, ox, oy, mx, my) -> drawGrid(g, ox, oy + y, mx, my), this::addSlots);
@@ -335,17 +335,15 @@ class InvLayoutScreen extends Form {
         section("Sortieren");
         toggle("Gleiche Stapel vorher zusammenlegen", () -> InvLayout.mergeStacks, v -> InvLayout.mergeStacks = v, true);
         note(InvLayoutScreen::keyNote);
-        wideButton("Jetzt sortieren", true, () -> {
-            InvLayout.request(this.minecraft);
-            onClose();
-        }, true);
+        wideButton("Inventar öffnen und sortieren", true, () -> InvLayout.request(this.minecraft), true);
         footer(null, null);
     }
 
     private static String keyNote() {
         Integer k = Keybinds.get(Keybinds.SORT_NAME);
         if (k != null) {
-            return "Taste: " + Keybinds.keyName(k) + ". Ändern im Hauptmenü mit „Tasten zuweisen“.";
+            return "Taste: " + Keybinds.keyName(k) + " - im geöffneten Inventar drücken. Ändern im Hauptmenü mit "
+                    + "„Tasten zuweisen“.";
         }
         return "Noch keine Taste: im Hauptmenü „Tasten zuweisen“ anklicken, dann „Inventar sortieren“ "
                 + "und die gewünschte Taste drücken.";

@@ -249,12 +249,38 @@ final class InvLayout {
     private static int moved;
     private static boolean merged;
 
-    /** Taste "Inventar sortieren": startet das Sortieren (laeuft ueber ein paar Ticks). */
+    /**
+     * Ist gerade das eigene Inventar offen? Geprueft wird das Menue dahinter, nicht die Art des Fensters - so
+     * klappt es auch, wenn ein anderer Mod (z.B. ein Client) ein eigenes Inventar-Fenster zeigt.
+     */
+    static boolean inInventory(Minecraft mc) {
+        return mc.player != null && isInventoryScreen(mc.gui.screen(), mc.player);
+    }
+
+    static boolean isInventoryScreen(net.minecraft.client.gui.screens.Screen screen,
+            net.minecraft.world.entity.player.Player p) {
+        return screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> acs
+                && acs.getMenu() == p.inventoryMenu;
+    }
+
+    /**
+     * „Inventar sortieren“ (Taste oder 1912-Menue). Sortiert wird nur im geoeffneten Inventar: Die Taste wirkt
+     * nur dort, im Spiel kommt ein Hinweis. Aus einem Menue heraus (1912-Menue, „Jetzt sortieren“) oeffnet er
+     * das Inventar und sortiert darin.
+     */
     static void request(Minecraft mc) {
         if (mc.player == null) return;
         if (isEmpty()) {
             Keybinds.message("Erst die Aufteilung festlegen", "Hauptmenü: Inventar sortieren, Punkte");
             return;
+        }
+        if (!inInventory(mc)) {
+            if (mc.gui.screen() == null) {
+                Keybinds.message("Erst das Inventar öffnen", "Dann die Taste drücken. Inventar: "
+                        + mc.options.keyInventory.getTranslatedKeyMessage().getString());
+                return;
+            }
+            mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
         }
         ticksLeft = MAX_TICKS;
         moved = 0;
@@ -265,6 +291,40 @@ final class InvLayout {
         return ticksLeft > 0;
     }
 
+    /** Knopf „Sortieren“ oben rechts am Inventar (nur wenn eine Aufteilung festgelegt ist). */
+    static void registerButton() {
+        net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            if (client.player == null || !isInventoryScreen(screen, client.player) || isEmpty()) return;
+            var widgets = net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen);
+            var sort = net.minecraft.client.gui.components.Button.builder(
+                    net.minecraft.network.chat.Component.literal(Lang.t("Sortieren")), b -> request(client))
+                    .bounds(0, 0, 54, 16)
+                    .tooltip(net.minecraft.client.gui.components.Tooltip.create(net.minecraft.network.chat.Component
+                            .literal(Lang.t("Räumt dein Inventar nach deiner Aufteilung ein (1912-Menü: Inventar sortieren)."))))
+                    .build();
+            widgets.add(sort);
+            placeButton(screen, widgets, sort);
+            // das Rezeptbuch schiebt das Inventar zur Seite: mitwandern
+            net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.beforeTick(screen)
+                    .register(s -> placeButton(s, widgets, sort));
+        });
+    }
+
+    private static void placeButton(net.minecraft.client.gui.screens.Screen screen,
+            java.util.List<net.minecraft.client.gui.components.AbstractWidget> widgets,
+            net.minecraft.client.gui.components.AbstractWidget sort) {
+        int left = (screen.width - 176) / 2;
+        for (var w : widgets) {
+            // der Rezeptbuch-Knopf liegt immer bei (Inventar links + 104, Mitte - 22)
+            if (w != sort && w.getWidth() == 20 && w.getY() == screen.height / 2 - 22) {
+                left = w.getX() - 104;
+                break;
+            }
+        }
+        sort.setX(left + 176 - sort.getWidth());
+        sort.setY((screen.height - 166) / 2 - sort.getHeight() - 2);
+    }
+
     static void tick(Minecraft mc) {
         if (ticksLeft <= 0) return;
         LocalPlayer p = mc.player;
@@ -272,7 +332,12 @@ final class InvLayout {
             ticksLeft = 0;
             return;
         }
-        // nur im eigenen Inventar (keine Truhe offen) und mit leerem Mauszeiger
+        // nur im geoeffneten eigenen Inventar (keine Truhe offen) und mit leerem Mauszeiger
+        if (!inInventory(mc)) {
+            ticksLeft = 0;
+            Keybinds.message("Sortieren abgebrochen", "Das Inventar wurde geschlossen");
+            return;
+        }
         if (p.containerMenu != p.inventoryMenu) {
             ticksLeft = 0;
             Keybinds.message("Inventar nicht sortiert", "Erst Truhe/Menü schließen");

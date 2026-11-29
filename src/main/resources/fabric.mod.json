@@ -14,6 +14,9 @@
       "de.test.TestClient"
     ]
   },
+  "custom": {
+    "test:build": "${build}"
+  },
   "depends": {
     "fabricloader": ">=0.19.3",
     "minecraft": "~26.2",

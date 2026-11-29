@@ -664,7 +664,7 @@ public final class Extras {
         if (!crosshair) return false;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
-        if (p == null || p.isSpectator()) return true;
+        if (p == null || p.isSpectator()) return false; // Zuschauer: wie Minecraft es macht
         if (!mc.options.getCameraType().isFirstPerson() && !chThird) return true;
         int col = chColor >= 0 && chColor < CH_RGB.length && CH_RGB[chColor] != 0 ? CH_RGB[chColor]
                 : 0xFF000000 | Theme.accent();

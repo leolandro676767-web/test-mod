@@ -351,7 +351,7 @@ public final class MiscMods {
     }
 
     /** Adresse ohne Standard-Port, klein geschrieben. */
-    private static String serverKey(String ip) {
+    static String serverKey(String ip) {
         String s = ip == null ? "" : ip.strip().toLowerCase(java.util.Locale.ROOT);
         if (s.endsWith(":25565")) s = s.substring(0, s.length() - 6);
         while (s.endsWith(".")) s = s.substring(0, s.length() - 1);
@@ -525,7 +525,7 @@ public final class MiscMods {
         if (notifyPlayers) {
             java.util.Map<Integer, String> now = new java.util.HashMap<>();
             for (var o : mc.level.players()) {
-                if (o == p || PlayerMods.isFake(o) || Friends.listed(o.getGameProfile().name())) continue;
+                if (o == p || !PlayerMods.isRealPlayer(mc, o) || Friends.listed(o.getGameProfile().name())) continue;
                 now.put(o.getId(), o.getGameProfile().name());
                 // erst nach einem Welt- oder Dimensionswechsel nicht gleich alle melden
                 if (seenLevel == mc.level && !seenPlayers.containsKey(o.getId())) {

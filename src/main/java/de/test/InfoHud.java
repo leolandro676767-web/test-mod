@@ -114,15 +114,8 @@ public final class InfoHud {
             pingTimer = 20;
             pingNow = -1;
             var conn = mc.getConnection();
-            if (conn != null) {
-                String me = p.getGameProfile().name();
-                for (var info : conn.getOnlinePlayers()) {
-                    if (info.getProfile().name().equals(me)) {
-                        pingNow = info.getLatency();
-                        break;
-                    }
-                }
-            }
+            var info = conn != null ? conn.getPlayerInfo(p.getUUID()) : null;
+            if (info != null) pingNow = info.getLatency();
         }
     }
 

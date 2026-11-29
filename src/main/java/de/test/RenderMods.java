@@ -193,6 +193,11 @@ public final class RenderMods {
     public static int blockSelMode = 0;             // 0=Aus(normal), 1=Farbig, 2=Versteckt
     public static final String[] BLOCK_SEL_MODES = {"Normal", "Farbig", "Versteckt"};
 
+    /** Block Selection „Farbig“: Rahmen in der Akzentfarbe des Designs. */
+    public static int blockSelColor() {
+        return 0xE0000000 | (Theme.accent() & 0xFFFFFF);
+    }
+
     public static boolean handView = false;
     public static int handX = 0;          // Hundertstel Bloecke
     public static int handY = 0;
@@ -257,6 +262,7 @@ public final class RenderMods {
 
     private static final Deque<Vec3> trailPts = new ArrayDeque<>();
     private static final Map<UUID, Vec3> lastSeen = new HashMap<>();
+    private static final Map<UUID, String> lastNames = new HashMap<>();
     private static final Map<UUID, LogoutSpot> logouts = new HashMap<>();
 
     private record LogoutSpot(String name, Vec3 pos) {
@@ -283,6 +289,17 @@ public final class RenderMods {
 
     private static int xrayKey = 0;
 
+    /** Pruefung fuer das X-Ray-Menue: kommt das X-Ray beim Zeichnen an? */
+    static String xrayStatus() {
+        if (!Xray.hooked) {
+            return "Prüfung: Die X-Ray-Technik ist nicht geladen. Bitte die Datei latest.log schicken.";
+        }
+        if (!xray) return "Prüfung: bereit.";
+        if (!Xray.active) return "Prüfung: startet gleich.";
+        if (Xray.hiddenCount == 0) return "Prüfung: an, aber noch nichts ausgeblendet. Drück „Welt neu zeichnen“.";
+        return "Prüfung: läuft.";
+    }
+
     /** X-Ray an/aus oder andere Bloecke: Chunks neu bauen lassen. */
     private static void syncXray(Minecraft mc) {
         boolean on = xray && mc.level != null;
@@ -290,6 +307,7 @@ public final class RenderMods {
         if (key == xrayKey) return;
         xrayKey = key;
         Xray.set(on, xrayHideWater, xrayBlocks);
+        Xray.hiddenCount = 0;
         if (mc.level != null) mc.levelExtractor.allChanged();
     }
 
@@ -308,6 +326,7 @@ public final class RenderMods {
         if (self == null || level == null) {
             trailPts.clear();
             lastSeen.clear();
+            lastNames.clear();
             logouts.clear();
             // Welt verlassen: Suchen von vorn beginnen (sonst zeigen sie kurz Bloecke der alten Welt)
             FAST_ESP.clear(espBlocks);
@@ -449,22 +468,24 @@ public final class RenderMods {
     private static void trackLogouts(Minecraft mc, Player self) {
         Set<UUID> present = new LinkedHashSet<>();
         for (Player p : mc.level.players()) {
-            if (p == self) continue;
+            if (p == self || PlayerMods.isFake(p)) continue;
             present.add(p.getUUID());
             lastSeen.put(p.getUUID(), p.position());
+            lastNames.put(p.getUUID(), p.getGameProfile().name());
             logouts.remove(p.getUUID()); // wieder da
         }
-        // Wer eben noch da war und jetzt fehlt, aber noch im Tab steht -> ausgeloggt
+        // Wer eben noch da war und jetzt fehlt: steht er nicht mehr im Tab, hat er sich ausgeloggt
+        // (steht er noch drin, ist er nur ausser Sichtweite gelaufen)
         var conn = mc.getConnection();
         for (var e : new ArrayList<>(lastSeen.entrySet())) {
             if (present.contains(e.getKey())) continue;
             boolean inTab = conn != null && conn.getPlayerInfo(e.getKey()) != null;
             if (!inTab && !logouts.containsKey(e.getKey())) {
-                String name = conn != null && conn.getPlayerInfo(e.getKey()) != null
-                        ? conn.getPlayerInfo(e.getKey()).getProfile().name() : "?";
-                logouts.put(e.getKey(), new LogoutSpot(name, e.getValue()));
+                // der Name muss von vorher stammen - wer ausgeloggt ist, steht ja nicht mehr im Tab
+                logouts.put(e.getKey(), new LogoutSpot(lastNames.getOrDefault(e.getKey(), "?"), e.getValue()));
             }
             lastSeen.remove(e.getKey());
+            lastNames.remove(e.getKey());
         }
     }
 
@@ -660,6 +681,14 @@ public final class RenderMods {
             if (shown.contains(t) || id.contains(t) || idSpaced.contains(t)) return true;
         }
         return false;
+    }
+
+    /**
+     * Unsichtbarer Ruestungsstaender: so bauen Server schwebende Schrift (Hologramme). Das ist kein Mob -
+     * Tracers, Nametags und ESP lassen ihn aus.
+     */
+    static boolean hologram(Entity e) {
+        return e.getType() == net.minecraft.world.entity.EntityType.ARMOR_STAND && e.isInvisible();
     }
 
     /** Item Esp: lohnt es sich, das aufzuheben? */
@@ -910,7 +939,7 @@ public final class RenderMods {
         int drawn = 0;
         for (Entity e : mc.level.getEntities(self, self.getBoundingBox().inflate((chamsChunks * 16)))) {
             if (drawn >= MAX_DRAW) break;
-            if (!(e instanceof LivingEntity le) || !e.isAlive()) continue;
+            if (!(e instanceof LivingEntity le) || !e.isAlive() || hologram(e)) continue;
             if (e instanceof Player sp && sp.isSpectator() && !Esp.spectators) continue; // Zuschauer
             boolean player = e instanceof Player;
             if (player ? !chamsPlayers : !chamsMobs) continue;
@@ -1029,7 +1058,7 @@ public final class RenderMods {
                 if (tracers && tracersItems && !hiddenItem && dist <= (tracersChunks * 16)) {
                     Render3D.tracer(g, center, tracer(tracerBase(C_ITEM, dist)));
                 }
-            } else if (e instanceof LivingEntity) {
+            } else if (e instanceof LivingEntity && !hologram(e)) {
                 if (tracers && tracersMobs && dist <= (tracersChunks * 16)) {
                     Render3D.tracer(g, center, tracer(tracerBase(C_MOB, dist)));
                 }
@@ -1241,6 +1270,7 @@ public final class RenderMods {
     static void clearLogouts() {
         logouts.clear();
         lastSeen.clear();
+        lastNames.clear();
     }
 
     static int logoutCount() {

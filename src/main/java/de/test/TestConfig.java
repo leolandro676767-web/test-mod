@@ -59,6 +59,12 @@ public final class TestConfig {
         TestClient.searchChunks = Math.max(1, Math.min(12, num(p, "searchChunks", TestClient.searchChunks)));
         TestClient.searchHeight = Math.max(2, Math.min(20, num(p, "searchHeight", TestClient.searchHeight)));
         TestClient.blockCollect = bool(p, "blockCollect", TestClient.blockCollect);
+        TestClient.minerTool = bool(p, "minerTool", TestClient.minerTool);
+        TestClient.minerDefend = bool(p, "minerDefend", TestClient.minerDefend);
+        TestClient.minerEat = bool(p, "minerEat", TestClient.minerEat);
+        TestClient.minerTorches = bool(p, "minerTorches", TestClient.minerTorches);
+        TestClient.minerJunk = bool(p, "minerJunk", TestClient.minerJunk);
+        TestClient.minerVariant = bool(p, "minerVariant", TestClient.minerVariant);
         TestClient.blockCollectAll = bool(p, "blockCollectAll", TestClient.blockCollectAll);
         TestClient.blockCollectRadius = Math.max(2, Math.min(16, num(p, "blockCollectRadius",
                 TestClient.blockCollectRadius)));
@@ -197,6 +203,7 @@ public final class TestConfig {
         loadStatics(p, TravelMods.class, "tv.");
         loadStatics(p, HudMods.class, "hm.");
         loadStatics(p, BaseFinder.class, "bf.");
+        loadStatics(p, ShopScanner.class, "sh.");
         readIds(p.getProperty("wo.nukerBlocks"), BuiltInRegistries.BLOCK, WorldMods.nukerBlocks);
         readIds(p.getProperty("wo.stealItems"), BuiltInRegistries.ITEM, WorldMods.stealItems);
         Keybinds.load(p);
@@ -285,6 +292,12 @@ public final class TestConfig {
         p.setProperty("searchChunks", Integer.toString(TestClient.searchChunks));
         p.setProperty("searchHeight", Integer.toString(TestClient.searchHeight));
         p.setProperty("blockCollect", Boolean.toString(TestClient.blockCollect));
+        p.setProperty("minerTool", Boolean.toString(TestClient.minerTool));
+        p.setProperty("minerDefend", Boolean.toString(TestClient.minerDefend));
+        p.setProperty("minerEat", Boolean.toString(TestClient.minerEat));
+        p.setProperty("minerTorches", Boolean.toString(TestClient.minerTorches));
+        p.setProperty("minerJunk", Boolean.toString(TestClient.minerJunk));
+        p.setProperty("minerVariant", Boolean.toString(TestClient.minerVariant));
         p.setProperty("blockCollectAll", Boolean.toString(TestClient.blockCollectAll));
         p.setProperty("blockCollectRadius", Integer.toString(TestClient.blockCollectRadius));
         p.setProperty("areaCollect", Boolean.toString(TestClient.areaCollect));
@@ -410,6 +423,7 @@ public final class TestConfig {
         saveStatics(p, TravelMods.class, "tv.");
         saveStatics(p, HudMods.class, "hm.");
         saveStatics(p, BaseFinder.class, "bf.");
+        saveStatics(p, ShopScanner.class, "sh.");
         p.setProperty("wo.nukerBlocks", writeIds(WorldMods.nukerBlocks, BuiltInRegistries.BLOCK));
         p.setProperty("wo.stealItems", writeIds(WorldMods.stealItems, BuiltInRegistries.ITEM));
         Keybinds.save(p);

@@ -203,6 +203,19 @@ public final class WorldMods {
         if (dig != null && (owner == TREE && treeWait || owner == FARM && farmWait || owner == NUKER && nukerWait)) {
             stopDig(mc, p);
         }
+        // beim Pausieren auch das Laufen beenden, sonst blieben die Lauftasten gedrueckt
+        if (farmWait && farmCollecting) {
+            Pickup.stop(mc);
+            farmCollecting = false;
+        }
+        if (treeWait && treeStage != 0) {
+            if (treeStage == 2 || treeStage == 3) {
+                Pickup.stop(mc);
+                Walker.stop(mc);
+            }
+            treeLogs.clear();
+            treeStage = 0;
+        }
         if (stranger && !strangerShown) {
             strangerShown = true;
             Keybinds.message("Pause: Spieler in der Nähe", "");
@@ -629,24 +642,30 @@ public final class WorldMods {
         if (!menu.getCarried().isEmpty()) return; // haelt etwas am Mauszeiger
         boolean store = stealMode == 1;
         Slot next = null;
+        boolean full = false; // etwas Passendes da, aber kein Platz dafuer
         for (Slot s : menu.slots) {
             boolean mine = s.container instanceof Inventory;
             if (mine != store || !s.hasItem() || !stealWanted(s.getItem())) continue;
             // beim Einlagern bleibt die Hotbar, wie sie ist
             if (store && s.getContainerSlot() < 9) continue;
+            // passt es nicht (z.B. eine Shulker-Kiste in eine Shulker-Kiste), das naechste nehmen
+            if (store ? !containerRoom(menu, s.getItem()) : !hasRoom(p, s.getItem())) {
+                full = true;
+                continue;
+            }
             next = s;
             break;
         }
         if (next == null) {
+            if (full) {
+                if (!stealFullWarned) {
+                    stealFullWarned = true;
+                    Keybinds.message(store ? "Chest Stealer: Truhe voll" : "Chest Stealer: Inventar voll", "");
+                }
+                return;
+            }
             if (stealClose && stealTaken > 0) p.closeContainer();
             stealTaken = 0;
-            return;
-        }
-        if (store ? !containerRoom(menu, next.getItem()) : !hasRoom(p, next.getItem())) {
-            if (!stealFullWarned) {
-                stealFullWarned = true;
-                Keybinds.message(Lang.t(store ? "Chest Stealer: Truhe voll" : "Chest Stealer: Inventar voll"), "");
-            }
             return;
         }
         mc.gameMode.handleContainerInput(menu.containerId, next.index, 0, ContainerInput.QUICK_MOVE, p);

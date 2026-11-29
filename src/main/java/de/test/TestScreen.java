@@ -106,6 +106,7 @@ public class TestScreen extends Screen {
     private EditBox searchBox;
     private String query = "";
     private boolean pendingRebuild;
+    private static final String BUILD = TestClient.buildStamp();
 
     // Tasten zuweisen
     private static final String BIND_TEXT = "Tasten zuweisen";
@@ -415,6 +416,9 @@ public class TestScreen extends Screen {
                 () -> HudMods.radar = !HudMods.radar, () -> HudMods.screen("Spieler-Radar", this)));
         player.entries.add(module("Base Finder", () -> BaseFinder.enabled,
                 () -> BaseFinder.enabled = !BaseFinder.enabled, () -> BaseFinder.screen(this)));
+        player.entries.add(module("Shop Scanner", () -> ShopScanner.enabled,
+                () -> ShopScanner.enabled = !ShopScanner.enabled, () -> new ShopScreen(this)));
+        player.entries.add(new Entry("Shop-Suche", null, ShopScanner::openSearch));
         player.entries.add(module("Baum-F\u00e4ller", () -> WorldMods.tree,
                 () -> WorldMods.tree = !WorldMods.tree, () -> WorldMods.screen("Baum-F\u00e4ller", this)));
 
@@ -570,7 +574,7 @@ public class TestScreen extends Screen {
             "Entity Owner", "Fadenkreuz", "Free Look", "Fullbright", "Hand View", "Info-Anzeige", "Item Physics",
             "Light Overlay", "Marker", "Minimap", "No Render", "Tasten-Anzeige", "Time Changer", "Trail", "Waypoints"},
         {"ESP", "Base Finder", "Block Esp", "Break Indicators", "Chams", "City Esp", "ESP", "Freecam", "Hole Esp",
-            "Item Esp", "Logout Spots", "Nametags", "Pop Chams", "Spieler-Radar", "Storage Esp", "Tracers",
+            "Item Esp", "Logout Spots", "Nametags", "Pop Chams", "Shop Scanner", "Shop-Suche", "Spieler-Radar", "Storage Esp", "Tracers",
             "Trajectories", "Tunnel Esp", "Void Esp", "Wall Hack", "X-Ray"},
         {"Inventar", "AutoDrop", "Auto Replenish", "Auto Smelt", "Chest Stealer", "Chest Swap", "Inventory Tweaks"},
         {"Misc", "Anti Packet Kick", "Auto Reconnect", "Better Beacons", "Better Chat", "Book Bot",
@@ -1382,11 +1386,18 @@ public class TestScreen extends Screen {
                     : new String[] {"Klick auf ein Modul, dann die gew\u00fcnschte Taste dr\u00fccken" + sep
                             + "Die Tasten wirken im Spiel", "Klick auf ein Modul, dann Taste dr\u00fccken", "Modul anklicken"};
         }
+        String build = "Build " + BUILD;
+        int bw = this.font.width(build);
         for (String rawHint : hints) {
             // die ausfuehrlichste Hilfe, die ganz in die Breite passt
             String hint = Lang.t(rawHint);
-            if (this.font.width(hint) <= this.width - 16) {
-                Ui.text(g, this.font, hint, cx - this.font.width(hint) / 2, this.height - 11, MUTED, true);
+            int hw = this.font.width(hint);
+            if (hw <= this.width - 16) {
+                Ui.text(g, this.font, hint, cx - hw / 2, this.height - 11, MUTED, true);
+                // Version unten rechts, wenn daneben Platz ist (zum Pruefen, ob die neue Datei drin ist)
+                if (cx + hw / 2 + 12 + bw <= this.width - 4) {
+                    Ui.text(g, this.font, build, this.width - 4 - bw, this.height - 11, 0x80FFFFFF & MUTED, true);
+                }
                 break;
             }
         }

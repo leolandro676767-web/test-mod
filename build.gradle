@@ -57,9 +57,16 @@ tasks.withType(Jar).configureEach {
     archiveVersion.set('')
 }
 
+// Zeitpunkt des Builds (steht unten rechts im 1912-Menue, damit man sieht, welche Version laeuft)
+def buildStamp = java.time.ZonedDateTime.now(java.time.ZoneId.of("Europe/Berlin"))
+        .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM. HH:mm"))
+
 processResources {
     inputs.property "version", project.version
-    filesMatching("fabric.mod.json") { expand "version": inputs.properties.version }
+    inputs.property "build", buildStamp
+    filesMatching("fabric.mod.json") {
+        expand "version": inputs.properties.version, "build": inputs.properties.build
+    }
 }
 
 tasks.withType(JavaCompile).configureEach {
