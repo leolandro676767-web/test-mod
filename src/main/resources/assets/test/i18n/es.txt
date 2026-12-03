@@ -1643,3 +1643,103 @@
 1810	Siempre activo: No pica nada con lava detrás, nunca el suelo bajo sí mismo (salvo que justo debajo haya suelo firme) ni nada sobre su cabeza con arena o grava encima. Si cae en lava, salta hacia atrás; sin aire, sube a la superficie; se aleja de los creepers que sisean. Si Auto Eat está activo, come Auto Eat. Saca mejores herramientas del inventario y no usa las casi rotas. Si el inventario está lleno, se detiene.
 1811	Inventario lleno – minado detenido
 1812	No queda herramienta adecuada – minado detenido
+1813	Estado sobre la barra rápida
+1814	Siempre activo: No pica nada con lava detrás, nunca el suelo bajo sí mismo (salvo que justo debajo haya suelo firme) ni nada sobre su cabeza con arena o grava encima. Si cae en lava, salta hacia atrás; sin aire, sube a la superficie; se aleja de los creepers que sisean. Si Auto Eat está activo, come Auto Eat. Saca comida y mejores herramientas del inventario y no usa herramientas casi rotas. Si el inventario está lleno, se detiene.
+1815	Huyendo
+1816	Luchando
+1817	El servidor probablemente muestra menas falsas (anti-xray) – ahora prefiere las expuestas
+1818	Buscando
+1819	Caminando hacia allí
+1820	Bot de bloques
+1821	# cerca
+1822	Mejor ganancia: # (+% por unidad)
+1823	Solo ganancias
+1824	Con ganancia
+1825	Ganancia: +# por unidad
+1826	compra en # → vende en %
+1827	Aún no hay ningún ítem que una tienda venda más barato de lo que otra paga por él.
+1828	A la izquierda están todos los ítems que una tienda cercana vende más barato de lo que otra paga por ellos (comparado por unidad). Haz clic en uno: arriba verás dónde comprar y dónde vender.
+1831	Granja de grava desactivada
+1832	Granja de grava activada
+1833	Granja de grava
+1834	Inventario lleno – al almacén
+1835	No avanza – empieza de nuevo
+1836	Yendo al almacén
+1837	Volviendo a la grava
+1838	Esperando el teletransporte
+1839	Sin teletransporte – envía los comandos otra vez
+1840	No se detectó teletransporte – sigue de todos modos
+1841	Guardando grava en el cofre
+1842	Grava guardada – de vuelta a la grava
+1843	Esperando espacio en el almacén
+1844	No quedan cofres vacíos en el almacén – lo intenta cada minuto
+1845	Caminando al cofre
+1846	Abriendo el cofre
+1847	Murió – reaparece y vuelve a la grava
+1848	Reapareciendo
+1849	Picando grava
+1850	Pica grava hasta que cada espacio del inventario (salvo la barra rápida) tenga 64 de grava. Luego envía los comandos al almacén, guarda la grava en cofres vacíos, envía los comandos de vuelta y sigue. Nunca se detiene por sí solo: si se atasca, empieza de nuevo; si no encuentra grava, sigue cavando bajo tierra.
+1851	Comandos
+1852	Al almacén
+1853	De vuelta a la grava
+1854	Separa varios comandos con ; – se envían uno tras otro. Ejemplo al almacén: borrar el home viejo, poner el nuevo, teletransportarse al almacén.
+1855	Pausa entre comandos (segundos)
+1856	Esperar el teletransporte (segundos)
+1857	Almacén
+1858	Buscar cofres en un radio de (bloques)
+1859	Dejar 1 grava en cada espacio del inventario
+1860	Solo usa cofres vacíos o cofres que ya solo tengan grava. Los cofres con otras cosas no se tocan. En el almacén nunca pica ni coloca nada.
+1861	Tirar el pedernal
+1862	Empezar de nuevo si se atasca tanto tiempo (segundos)
+1863	Nada de grava junto al agua, mejor bajo tierra, cava directo a la siguiente grava. Búsqueda, herramienta, comida, monstruos y antorchas como en el menú Bloque.
+1864	Ajustes de Bloque
+1865	Explorando
+1866	No queda ninguna pala – sigue cavando a mano (lento)
+1867	Se atasca una y otra vez – vuelve al home de la grava
+1868	Sigue sin teletransporte – lo sigue intentando (revisa los comandos en el menú Granja de grava)
+1869	Buscando cofres
+1870	No llega al cofre – toma el siguiente
+1871	Viaje #: # de grava guardada – de vuelta a la grava
+1873	Guardado: # de grava en # viajes · Muertes: # · En marcha desde hace #
+1874	Va al almacén ahora
+1875	Sin un teletransporte detectado nunca guarda nada: entonces vuelve a enviar el comando de teletransporte.
+1876	Recordar cofres llenos
+1877	Pausa entre clics en el cofre (ticks)
+1878	Solo usa cofres vacíos, barriles o cofres que ya solo tienen grava. Deja en paz los cofres con otras cosas. En el almacén no rompe ni coloca nada. Los cofres llenos no los vuelve a abrir en los siguientes viajes (durante 30 minutos).
+1879	Nada de grava junto al agua, mejor bajo tierra, cava directo a la siguiente grava. Si se atasca tres veces seguidas, usa el comando de vuelta a la grava. Tira la piedra para que solo entre grava en el inventario; prefiere una pala con Toque de seda a una con Fortuna (Fortuna da más pedernal).
+1880	Ir al almacén ahora
+1883	Atrapado en un bloque – se libera cavando
+1884	No se detectó teletransporte – sigue minando aquí
+1885	Todo lo que se llame
+1886	Busca un ítem o escribe un nombre (también renombrados)
+1887	Auto Fish: El anzuelo no cae en el agua. Mira al agua y lanza una vez tú mismo.
+1888	Lanzar automáticamente
+1889	Si tienes la caña en la mano y no está lanzada, la lanza sola tras la pausa (desde la mano secundaria solo si la mano principal está vacía). Si el anzuelo cae en tierra, lo recoge y vuelve a lanzar, como mucho tres veces seguidas.
+1890	Volver a lanzar si no pica nada en este tiempo (segundos, 0 = apagado)
+1891	Tirar la pesca
+1892	Abrir la lista de AutoDrop
+1893	AutoDrop tira los ítems elegidos, también por nombre: los ítems renombrados de tu inventario están arriba del todo, o simplemente escribe un nombre en el buscador. AutoDrop tiene que estar activado.
+1894	Come automáticamente la mejor comida\nde la barra rápida o del inventario.
+1895	Sacar comida del inventario
+1896	Auto Eat: comer entre medias
+1897	Cuando tiene hambre, deja de pescar un momento, come (también saca comida del inventario) y después vuelve a lanzar solo. Cuándo come se ajusta en Auto Eat.
+1898	También renombrados
+1899	Buscar nombre o ID de ítem
+1900	AutoDrop: también ítems renombrados (por ID de ítem)
+1901	AutoDrop va por el ID del ítem. Si el interruptor está activado, tira todos los ítems con un ID elegido, aunque estén renombrados; desactivado significa que se queda con los renombrados. Los ítems renombrados de tu inventario están arriba del todo en la lista, con su ID. AutoDrop tiene que estar activado.
+1902	Auto Fish: No está en el sitio de pesca. Pon un comando de vuelta en el menú de Auto Fish (p. ej. /home pesca) y lanza una vez tú mismo.
+1903	Auto Fish: No queda ninguna caña.
+1904	Automático
+1905	Seguir pescando al reconectar
+1906	Comando de vuelta al sitio de pesca
+1907	/home pesca
+1908	Auto Reconnect: reconectar tras una expulsión
+1909	Auto Respawn: reaparecer tras morir
+1910	Tras una desconexión, una muerte o un cambio de mundo sigue solo: espera un momento a que cargue el mundo, vuelve al sitio de pesca (hasta 48 bloques camina, más lejos envía el comando, separa varios con ;), mira en la misma dirección, toma una caña y lanza. Con Auto Reconnect y Auto Respawn funciona totalmente solo.
+1911	Pescado
+1912	De ellos peces
+1913	Lanzamientos
+1914	Por hora
+1915	Mostrar contador
+1916	Reiniciar contador
+1917	Pescado cuenta cada captura que de verdad acaba en el inventario (también basura y tesoros), de ellos peces solo bacalao, salmón, pez tropical y pez globo. Lanzamientos cuenta cada lanzamiento. Si la información está en la misma esquina, los contadores van justo debajo.

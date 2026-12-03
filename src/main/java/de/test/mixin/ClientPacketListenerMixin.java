@@ -3,6 +3,7 @@ package de.test.mixin;
 import de.test.Safe;
 import de.test.MiscMods;
 import de.test.ChunkScanHooks;
+import de.test.KiesFarm;
 import de.test.PlayerMods;
 import de.test.RenderMods;
 import net.minecraft.client.Minecraft;
@@ -13,6 +14,8 @@ import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerRotationPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -59,6 +62,7 @@ public abstract class ClientPacketListenerMixin {
     @Inject(method = "handleMovePlayer", at = @At("TAIL"), require = 0)
     private void test$moveTail(ClientboundPlayerPositionPacket packet, CallbackInfo ci) {
         test$restore();
+        Safe.run("Kies-Farm", KiesFarm::onTeleportPacket); // Teleport-Erkennung (TAIL: nur im Haupt-Thread)
     }
 
     @Inject(method = "handleRotatePlayer", at = @At("HEAD"), require = 0)
@@ -97,5 +101,18 @@ public abstract class ClientPacketListenerMixin {
     @Inject(method = "updateLevelChunk", at = @At("TAIL"), require = 0)
     private void test$chunkLoaded(int x, int z, ClientboundLevelChunkPacketData data, CallbackInfo ci) {
         Safe.run("ESP", () -> ChunkScanHooks.chunkChanged(x, z));
+    }
+
+    /** Auto Fish: aufgehobene Items zaehlen (der Fang nach dem Einholen). Nur im Haupt-Thread, solange das Item noch da ist. */
+    @Inject(method = "handleTakeItemEntity", at = @At("HEAD"), require = 0)
+    private void test$takeItem(ClientboundTakeItemEntityPacket packet, CallbackInfo ci) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null || !mc.isSameThread()) return;
+        if (packet.getPlayerId() != mc.player.getId()) return;
+        Safe.run("Auto Fish", () -> {
+            if (mc.level.getEntity(packet.getItemId()) instanceof ItemEntity item) {
+                PlayerMods.onPickup(item.getItem(), packet.getAmount());
+            }
+        });
     }
 }

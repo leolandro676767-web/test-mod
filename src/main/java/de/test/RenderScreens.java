@@ -400,10 +400,11 @@ final class PlayerScreens {
                 f.footer(() -> antiHunger, v -> antiHunger = v);
             });
             case "Auto Eat" -> new ModuleScreen(parent, module, f -> {
-                f.description("Isst automatisch das beste Essen\naus der Hotbar.");
+                f.description("Isst automatisch das beste Essen\naus der Hotbar oder dem Inventar.");
                 f.section("Allgemein");
                 f.slider("Essen bei Hunger ≤", 1, 19, () -> autoEatHunger, v -> autoEatHunger = v, 14);
                 f.toggle("Goldäpfel erlauben", () -> autoEatGapples, v -> autoEatGapples = v, false);
+                f.toggle("Essen aus dem Inventar holen", () -> autoEatFetch, v -> autoEatFetch = v, true);
                 f.slider("Auch essen bei Leben ≤ (0 = aus)", 0, 19, () -> autoEatHealth, v -> autoEatHealth = v, 0);
                 f.toggle("Nicht im Kampf essen", () -> autoEatNoCombat, v -> autoEatNoCombat = v, false);
                 f.note("Mit fast vollem Hunger heilt man schneller - deshalb kann er auch bei wenig Leben essen. "
@@ -414,10 +415,46 @@ final class PlayerScreens {
             case "Auto Fish" -> new ModuleScreen(parent, module, f -> {
                 f.description("Holt die Angel bei einem Biss ein\nund wirft sie neu aus.");
                 f.section("Allgemein");
+                f.toggle("Automatisch auswerfen", () -> autoFishCast, v -> autoFishCast = v, true);
+                f.note("Hast du die Angel in der Hand und sie ist nicht ausgeworfen, wirft er sie nach der Pause "
+                        + "selbst aus (aus der zweiten Hand nur, wenn die Haupthand leer ist). Landet der Haken an "
+                        + "Land, holt er ihn ein und wirft noch mal, höchstens dreimal hintereinander.");
                 f.slider("Neu auswerfen nach (Ticks)", 1, 40, () -> autoFishDelay, v -> autoFishDelay = v, 10);
+                f.slider("Neu werfen, wenn so lange nichts beißt (Sekunden, 0 = aus)", 0, 120,
+                        () -> autoFishRecast, v -> autoFishRecast = v, 45);
                 f.toggle("Angel wechseln, bevor sie kaputtgeht", () -> autoFishSwap, v -> autoFishSwap = v, true);
                 f.note("Bei nur noch 5 Einsätzen nimmt er eine andere Angel aus dem Inventar. Gibt es keine, hört er "
                         + "auf, statt sie kaputt zu machen.");
+                f.section("Essen");
+                f.toggle("Auto Eat: zwischendurch essen", () -> autoEat, v -> autoEat = v, false);
+                f.note("Hat er Hunger, hört er kurz auf zu angeln, isst (Essen holt er auch aus dem Inventar) und "
+                        + "wirft danach von selbst wieder aus. Wann er isst, stellst du bei Auto Eat ein.");
+                f.section("Anzeige");
+                f.toggle("Zähler anzeigen", () -> autoFishHud, v -> autoFishHud = v, true);
+                f.choice("Ecke", InfoHud.CORNERS, () -> autoFishHudCorner, v -> autoFishHudCorner = v, 3);
+                f.wideButton("Zähler zurücksetzen", false, PlayerMods::resetFishStats);
+                f.note("Gefangen zählt jeden Fang, der wirklich im Inventar landet (auch Müll und Schätze), davon "
+                        + "Fische nur Kabeljau, Lachs, Tropenfisch und Kugelfisch. Würfe zählt jedes Auswerfen. Ist "
+                        + "die Info-Anzeige in derselben Ecke, kommen die Zähler direkt darunter.");
+                f.section("Automatik");
+                f.toggle("Nach dem Verbinden weiter angeln", () -> autoFishResume, v -> autoFishResume = v, true);
+                f.text("Befehl zurück zum Angelplatz", () -> autoFishBackCmd, v -> autoFishBackCmd = v, "", 256,
+                        () -> "/home angeln");
+                f.toggle("Auto Reconnect: nach Rauswurf neu verbinden", () -> MiscMods.autoReconnect,
+                        v -> MiscMods.autoReconnect = v, false);
+                f.toggle("Auto Respawn: nach dem Tod wiederbeleben", () -> autoRespawn, v -> autoRespawn = v, false);
+                f.note("Nach einem Verbindungsabbruch, dem Tod oder einem Weltwechsel macht er von selbst weiter: "
+                        + "kurz warten, bis die Welt geladen ist, zurück an den Angelplatz (bis 48 Blöcke läuft er, "
+                        + "weiter weg schickt er den Befehl, mehrere mit ; trennen), in dieselbe Richtung schauen, "
+                        + "Angel nehmen und auswerfen. Mit Auto Reconnect und Auto Respawn läuft das komplett allein.");
+                f.section("Fang wegwerfen");
+                f.toggle("AutoDrop: auch umbenannte Items (nach Item-ID)", () -> TestClient.dropRenamed,
+                        v -> TestClient.dropRenamed = v, true);
+                f.wideButton("AutoDrop-Liste öffnen", false,
+                        () -> Minecraft.getInstance().gui.setScreen(new DropScreen(f)));
+                f.note("AutoDrop geht nach der Item-ID. Ist der Schalter an, wirft er jedes Item mit einer gewählten "
+                        + "ID weg, auch wenn es umbenannt ist; aus heißt, umbenannte Items behält er. Umbenannte Items "
+                        + "aus dem Inventar stehen in der Liste ganz oben, mit ihrer ID. AutoDrop muss dafür an sein.");
                 f.footer(() -> autoFish, v -> autoFish = v);
             });
             case "Auto Gap" -> new ModuleScreen(parent, module, f -> {

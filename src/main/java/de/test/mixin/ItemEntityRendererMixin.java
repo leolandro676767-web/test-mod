@@ -26,7 +26,7 @@ public abstract class ItemEntityRendererMixin {
     @Unique
     private static final float TEST$LIFT = 0.35f; // so weit hebt Minecraft Items an (Huepfen + Mitte)
 
-    @Inject(method = "extractRenderState", at = @At("TAIL"), require = 0)
+    @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/item/ItemEntity;Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;F)V", at = @At("TAIL"), require = 0)
     private void test$flat(CallbackInfo ci, @Local(argsOnly = true) ItemEntityRenderState state) {
         if (!RenderMods.itemPhysics) return;
         TEST$ANGLE.put(state, state.bobOffset);
@@ -34,7 +34,7 @@ public abstract class ItemEntityRendererMixin {
         state.ageInTicks = 0f;
     }
 
-    @Inject(method = "submit", at = @At("HEAD"), require = 0)
+    @Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V", at = @At("HEAD"), require = 0)
     private void test$start(CallbackInfo ci, @Local(argsOnly = true) PoseStack pose,
             @Local(argsOnly = true) ItemEntityRenderState state) {
         pose.pushPose();
@@ -47,7 +47,7 @@ public abstract class ItemEntityRendererMixin {
         pose.translate(0f, -TEST$LIFT, 0f);
     }
 
-    @Inject(method = "submit", at = @At("RETURN"), require = 0)
+    @Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V", at = @At("RETURN"), require = 0)
     private void test$end(CallbackInfo ci, @Local(argsOnly = true) PoseStack pose) {
         pose.popPose();
     }

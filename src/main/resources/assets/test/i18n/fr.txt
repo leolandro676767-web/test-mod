@@ -1639,3 +1639,103 @@
 1810	Toujours actif : Il ne mine rien qui ait de la lave derrière, jamais le sol sous lui (sauf s'il y a un sol solide juste en dessous) et rien au-dessus de sa tête avec du sable ou du gravier dessus. S'il tombe dans la lave, il saute en arrière ; sans air, il remonte ; il recule devant les creepers qui sifflent. Si Auto Eat est actif, c'est Auto Eat qui mange. Il prend de meilleurs outils dans l'inventaire et n'utilise pas ceux presque cassés. Si l'inventaire est plein, il s'arrête.
 1811	Inventaire plein – minage arrêté
 1812	Plus d'outil adapté – minage arrêté
+1813	Statut au-dessus de la barre d'action
+1814	Toujours actif : Il ne mine rien qui ait de la lave derrière, jamais le sol sous lui (sauf s'il y a un sol solide juste en dessous) et rien au-dessus de sa tête avec du sable ou du gravier dessus. S'il tombe dans la lave, il saute en arrière ; sans air, il remonte ; il recule devant les creepers qui sifflent. Si Auto Eat est actif, c'est Auto Eat qui mange. Il prend la nourriture et de meilleurs outils dans l'inventaire et n'utilise pas les outils presque cassés. Si l'inventaire est plein, il s'arrête.
+1815	S'échappe
+1816	Combat
+1817	Le serveur montre sans doute de faux minerais (anti-xray) – il prend d'abord ceux à découvert
+1818	Cherche
+1819	Y va
+1820	Bot de blocs
+1821	# à proximité
+1822	Meilleur profit : # (+% l'unité)
+1823	Seulement profits
+1824	Avec profit
+1825	Profit : +# l'unité
+1826	achète chez # → vends chez %
+1827	Aucun objet trouvé qu'une boutique vende moins cher qu'une autre ne le rachète.
+1828	À gauche se trouvent tous les objets qu'une boutique proche vend moins cher qu'une autre ne les rachète (comparé à l'unité). Clique sur l'un d'eux : en haut tu verras où acheter et où vendre.
+1831	Ferme à gravier désactivée
+1832	Ferme à gravier activée
+1833	Ferme à gravier
+1834	Inventaire plein – direction l'entrepôt
+1835	N'avance plus – recommence
+1836	Va à l'entrepôt
+1837	Retourne au gravier
+1838	Attend la téléportation
+1839	Pas de téléportation – renvoie les commandes
+1840	Aucune téléportation détectée – continue quand même
+1841	Range le gravier dans le coffre
+1842	Gravier rangé – retour au gravier
+1843	Attend de la place dans l'entrepôt
+1844	Plus de coffre vide dans l'entrepôt – réessaie chaque minute
+1845	Va au coffre
+1846	Ouvre le coffre
+1847	Mort – réapparaît et retourne au gravier
+1848	Réapparaît
+1849	Mine du gravier
+1850	Mine du gravier jusqu'à ce que chaque case de l'inventaire (sauf la barre d'action) contienne 64 graviers. Ensuite il envoie les commandes vers l'entrepôt, range le gravier dans des coffres vides, renvoie les commandes de retour et continue. Il ne s'arrête jamais de lui-même : s'il est bloqué, il recommence ; s'il ne trouve pas de gravier, il continue de creuser sous terre.
+1851	Commandes
+1852	Vers l'entrepôt
+1853	Retour au gravier
+1854	Sépare plusieurs commandes par ; – elles partent l'une après l'autre. Exemple vers l'entrepôt : supprimer l'ancien home, définir le nouveau, se téléporter à l'entrepôt.
+1855	Pause entre les commandes (secondes)
+1856	Attendre la téléportation (secondes)
+1857	Entrepôt
+1858	Chercher des coffres dans un rayon de (blocs)
+1859	Garder 1 gravier dans chaque case de l'inventaire
+1860	Il n'utilise que des coffres vides ou contenant déjà uniquement du gravier. Les coffres avec d'autres objets ne sont pas touchés. Dans l'entrepôt, il ne mine et ne pose jamais rien.
+1861	Jeter le silex
+1862	Recommencer s'il est bloqué aussi longtemps (secondes)
+1863	Pas de gravier près de l'eau, de préférence sous terre, creuse tout droit vers le prochain gravier. Recherche, outil, nourriture, monstres et torches comme réglés dans le menu Bloc.
+1864	Réglages Bloc
+1865	Explore
+1866	Plus de pelle – continue à la main (lent)
+1867	Reste bloqué encore et encore – retourne au home du gravier
+1868	Toujours pas de téléportation – continue d'essayer (vérifie les commandes dans le menu Ferme à gravier)
+1869	Cherche des coffres
+1870	N'atteint pas le coffre – prend le suivant
+1871	Trajet # : # gravier rangé – retour au gravier
+1873	Rangé : # gravier en # trajets · Morts : # · En marche depuis #
+1874	Va à l'entrepôt maintenant
+1875	Sans téléportation détectée, il ne range jamais rien : il renvoie alors la commande de téléportation.
+1876	Retenir les coffres pleins
+1877	Pause entre les clics dans le coffre (ticks)
+1878	Il n'utilise que des coffres vides, des tonneaux ou des coffres qui ne contiennent déjà que du gravier. Les coffres avec d'autres objets sont laissés tranquilles. Dans l'entrepôt, il ne casse et ne pose rien. Les coffres pleins ne sont plus ouverts lors des trajets suivants (pendant 30 minutes).
+1879	Pas de gravier près de l'eau, de préférence sous terre, creuse tout droit vers le prochain gravier. S'il reste bloqué trois fois de suite, il utilise la commande de retour au gravier. Il jette la pierre pour que seul le gravier entre dans l'inventaire ; il préfère une pelle Toucher de soie à une pelle Fortune (Fortune donne plus de silex).
+1880	Aller à l'entrepôt maintenant
+1883	Coincé dans un bloc – se dégage en creusant
+1884	Aucune téléportation détectée – continue à miner ici
+1885	Tout ce qui s'appelle
+1886	Cherche un objet ou tape un nom (renommés aussi)
+1887	Auto Fish : L'hameçon n'atterrit pas dans l'eau. Regarde l'eau et lance une fois toi-même.
+1888	Lancer automatiquement
+1889	Si tu tiens la canne et qu'elle n'est pas lancée, il la lance tout seul après la pause (depuis la main secondaire seulement si la main principale est vide). Si l'hameçon tombe sur la terre, il le ramène et relance, au plus trois fois de suite.
+1890	Relancer si rien ne mord pendant ce temps (secondes, 0 = désactivé)
+1891	Jeter la pêche
+1892	Ouvrir la liste AutoDrop
+1893	AutoDrop jette les objets choisis, aussi par nom : les objets renommés de ton inventaire sont tout en haut, ou tape simplement un nom dans la recherche. AutoDrop doit être activé pour cela.
+1894	Mange automatiquement la meilleure nourriture\nde la barre d'action ou de l'inventaire.
+1895	Prendre la nourriture dans l'inventaire
+1896	Auto Eat : manger entre-temps
+1897	Quand il a faim, il arrête de pêcher un instant, mange (il prend aussi la nourriture dans l'inventaire) puis relance tout seul. Le moment où il mange se règle dans Auto Eat.
+1898	Aussi les renommés
+1899	Chercher un nom ou un ID d'objet
+1900	AutoDrop : aussi les objets renommés (par ID d'objet)
+1901	AutoDrop se base sur l'ID de l'objet. Si l'interrupteur est activé, il jette chaque objet avec un ID choisi, même s'il est renommé ; désactivé, il garde les objets renommés. Les objets renommés de ton inventaire sont tout en haut de la liste, avec leur ID. AutoDrop doit être activé pour cela.
+1902	Auto Fish : Pas au coin de pêche. Règle une commande de retour dans le menu Auto Fish (p. ex. /home peche) et lance une fois toi-même.
+1903	Auto Fish : Plus de canne à pêche.
+1904	Automatisme
+1905	Continuer à pêcher après la reconnexion
+1906	Commande de retour au coin de pêche
+1907	/home peche
+1908	Auto Reconnect : se reconnecter après une expulsion
+1909	Auto Respawn : réapparaître après la mort
+1910	Après une déconnexion, une mort ou un changement de monde, il continue tout seul : il attend un peu que le monde soit chargé, retourne au coin de pêche (jusqu'à 48 blocs il marche, plus loin il envoie la commande, sépare-en plusieurs avec ;), regarde dans la même direction, prend une canne et lance. Avec Auto Reconnect et Auto Respawn, tout se fait seul.
+1911	Attrapé
+1912	Dont poissons
+1913	Lancers
+1914	Par heure
+1915	Afficher le compteur
+1916	Réinitialiser le compteur
+1917	Attrapé compte chaque prise qui arrive vraiment dans l'inventaire (aussi les déchets et les trésors), dont poissons seulement morue, saumon, poisson tropical et poisson-globe. Lancers compte chaque lancer. Si l'affichage d'infos est dans le même coin, les compteurs vont juste en dessous.

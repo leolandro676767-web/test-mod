@@ -82,10 +82,17 @@ public final class PlayerMods {
     public static boolean autoEatGapples = false;
     public static int autoEatHealth = 0;        // auch essen bei Leben <= Wert (fuer Regeneration), 0 = aus
     public static boolean autoEatNoCombat = false; // nicht im Kampf essen
+    public static boolean autoEatFetch = true;  // kein Essen in der Hotbar: aus dem Inventar holen
 
     public static boolean autoFish = false;
     public static int autoFishDelay = 10;       // Ticks bis zum neuen Auswerfen
     public static boolean autoFishSwap = true;  // fast kaputte Angel gegen eine andere tauschen
+    public static boolean autoFishCast = true;  // Angel selbst auswerfen, wenn sie nicht ausgeworfen ist
+    public static int autoFishRecast = 45;      // so lange kein Biss (Sekunden): einholen und neu werfen, 0 = aus
+    public static boolean autoFishResume = true; // nach Verbindungsabbruch, Tod oder Weltwechsel weiter angeln
+    public static String autoFishBackCmd = "";  // Befehl zurueck zum Angelplatz (z.B. /home angeln), leer = keiner
+    public static boolean autoFishHud = true;   // Zaehler anzeigen (Faenge, Fische, Wuerfe)
+    public static int autoFishHudCorner = 3;    // 0 oben links, 1 oben rechts, 2 unten links, 3 unten rechts
 
     public static boolean autoGap = false;
     public static int autoGapHealth = 10;       // Lebenspunkte (2 = 1 Herz)
@@ -487,6 +494,7 @@ public final class PlayerMods {
             }
             if (autoEat || autoGap) runEating(mc, p);
             if (autoFish) runAutoFish(mc, p);
+            else if (resumeStep > 0) cancelResume(mc);
             if (expThrower) runExpThrower(mc, p);
             if (multitask) runMultitask(mc, p, attackDown, attackPressed);
             if (antiAfk) runAntiAfk(mc, p);
@@ -548,8 +556,23 @@ public final class PlayerMods {
             afkJumpPressed = true;
         }
         if (antiAfkSwing) p.swing(InteractionHand.MAIN_HAND);
-        if (antiAfkTurn) p.setYRot(p.getYRot() + (RNG.nextFloat() * 60f - 30f));
+        if (antiAfkTurn) {
+            if (!afkTurned) {
+                afkBaseYaw = p.getYRot();
+                afkSetYaw = afkBaseYaw + (RNG.nextFloat() * 60f - 30f);
+                p.setYRot(afkSetYaw);
+                afkTurned = true;
+            } else {
+                // wieder zurueck in die alte Richtung (ausser man hat inzwischen selbst gedreht)
+                if (Math.abs(p.getYRot() - afkSetYaw) < 0.5f) p.setYRot(afkBaseYaw);
+                afkTurned = false;
+            }
+        }
     }
+
+    private static boolean afkTurned;
+    private static float afkBaseYaw;
+    private static float afkSetYaw;
 
     // --- Essen (Auto Eat + Auto Gap) ---
 
@@ -635,7 +658,11 @@ public final class PlayerMods {
             int food = p.getFoodData().getFoodLevel();
             boolean hungry = food <= autoEatHunger;
             boolean heal = autoEatHealth > 0 && p.getHealth() <= autoEatHealth && food < 20;
-            if (hungry || heal) slot = bestFoodSlot(p, 0);
+            if (hungry || heal) {
+                slot = bestFoodSlot(p, 0);
+                // nichts in der Hotbar: das beste Essen aus dem Inventar holen, im naechsten Tick wird gegessen
+                if (slot < 0 && autoEatFetch && fetchFood(p)) return;
+            }
         }
         if (slot < 0) return;
         eatPrevSlot = inv.getSelectedSlot();
@@ -643,6 +670,43 @@ public final class PlayerMods {
         mc.options.keyUse.setDown(true);
         eating = true;
         eatTicks = 0;
+    }
+
+    private static int fetchWait;
+
+    /** Kein Essen in der Hotbar: das beste aus dem Inventar in die Hotbar legen. true = verschoben. */
+    private static boolean fetchFood(LocalPlayer p) {
+        if (fetchWait > 0) {
+            fetchWait--; // dem Server Zeit lassen
+            return false;
+        }
+        var inv = p.getInventory();
+        int from = -1;
+        int bestScore = -1;
+        for (int i = 9; i < 36; i++) {
+            ItemStack st = inv.getItem(i);
+            FoodProperties food = st.get(DataComponents.FOOD);
+            if (food == null || badFood(st) || isGapple(st) && !autoEatGapples) continue;
+            if (food.nutrition() > bestScore) {
+                bestScore = food.nutrition();
+                from = i;
+            }
+        }
+        if (from < 0) return false;
+        int sel = inv.getSelectedSlot();
+        int to = -1;
+        for (int h = 0; h < 9 && to < 0; h++) {
+            if (h != sel && inv.getItem(h).isEmpty()) to = h;
+        }
+        // keine Luecke: einen Platz ohne Werkzeug/Waffe nehmen (das Item landet dort, wo das Essen lag)
+        for (int h = 8; h >= 0 && to < 0; h--) {
+            ItemStack st = inv.getItem(h);
+            if (h != sel && !st.isDamageableItem() && !st.is(Items.TOTEM_OF_UNDYING)) to = h;
+        }
+        if (to < 0) return false;
+        click(p, menuSlot(from), to, "SWAP");
+        fetchWait = 10;
+        return true;
     }
 
     private static boolean fishWarned;
@@ -669,26 +733,350 @@ public final class PlayerMods {
         return false;
     }
 
+    private static int fishWaitTicks;     // so lange liegt der Schwimmer schon ohne Biss im Wasser
+    private static int fishGroundTicks;   // so lange liegt der Haken schon an Land
+    private static int fishGroundTries;   // so oft hintereinander an Land gelandet
+    private static boolean fishOwnCast;   // der letzte Wurf kam von Auto Fish
+    private static FishingHook fishLastHook;
+    private static FishingHook fishReeled; // schon eingeholt, der Server hat ihn nur noch nicht entfernt
+    private static int fishReelWait;
+    private static int fishCastWait;      // nach dem eigenen Wurf: so lange auf den Haken warten
+    private static boolean fishResume;    // fuers Essen unterbrochen: danach wieder auswerfen
+
+    // Zaehler (seit dem Einschalten bzw. Zuruecksetzen)
+    static int fishCasts;
+    static int fishCatches;
+    static int fishFish;
+    static long fishActiveTicks;
+    private static long catchUntil = -1;  // bis zu diesem Tick zaehlt ein aufgehobenes Item als Fang
+    private static boolean catchCounted;
+
+    static void resetFishStats() {
+        fishCasts = 0;
+        fishCatches = 0;
+        fishFish = 0;
+        fishActiveTicks = 0;
+        catchUntil = -1;
+    }
+
+    /** Fische im engeren Sinn (auch umbenannte vom Server, solange es eins dieser Items ist). */
+    private static boolean isFish(ItemStack st) {
+        return st.is(Items.COD) || st.is(Items.SALMON) || st.is(Items.TROPICAL_FISH) || st.is(Items.PUFFERFISH);
+    }
+
+    /**
+     * Aus ClientPacketListenerMixin (Haupt-Thread): der Spieler hebt ein Item auf. Kurz nach dem Einholen ist das
+     * der Fang - so zaehlen nur Faenge, die wirklich im Inventar landen.
+     */
+    public static void onPickup(ItemStack stack, int amount) {
+        if (catchUntil < 0 || fishActiveTicks > catchUntil || stack == null || stack.isEmpty()) return;
+        if (!catchCounted) {
+            catchCounted = true;
+            fishCatches++;
+        }
+        if (isFish(stack)) fishFish += Math.max(1, amount);
+    }
+
+    // Angelplatz: wo zuletzt ein Haken im Wasser lag (Position, Blickrichtung beim Wurf, Welt)
+    private static Vec3 spotPos;
+    private static float spotYaw;
+    private static float spotPitch;
+    private static String spotDim = "";
+    private static float castYaw;
+    private static float castPitch;
+    private static boolean hookLanded;
+    private static long lastFishingAt;    // zuletzt geangelt (Haken im Wasser)
+    private static long lastTickAt;       // letzter Auto-Fish-Tick in der Welt
+    private static LocalPlayer fishPlayer;
+
+    // Weitermachen nach Verbindungsabbruch, Tod oder Weltwechsel
+    private static int resumeStep;        // 0 nichts, 1 Welt laden, 2 Befehle, 3 Teleport, 4 zuruecklaufen, 5 werfen
+    private static int resumeTicks;
+    private static int resumeCmdIndex;
+    private static java.util.List<String> resumeCmds = java.util.List.of();
+    private static boolean resumeWalking;
+    private static boolean resumeNoGrief;
+
+    private static String fishDim(Minecraft mc) {
+        return mc.level != null ? mc.level.dimension().identifier().toString() : "";
+    }
+
+    /** Zaehler zeigen? Auto Fish an und es wird geangelt (Angel in der Hand oder schon etwas gezaehlt). */
+    static boolean fishHudVisible(LocalPlayer p) {
+        if (!autoFish || !autoFishHud || p == null) return false;
+        return fishCasts > 0 || p.getMainHandItem().is(Items.FISHING_ROD) || p.getOffhandItem().is(Items.FISHING_ROD);
+    }
+
+    private static boolean nearSpot(Minecraft mc, LocalPlayer p, double r) {
+        return spotPos != null && fishDim(mc).equals(spotDim) && p.position().distanceToSqr(spotPos) <= r * r;
+    }
+
+    private static void resetFishState() {
+        fishLastHook = null;
+        fishReeled = null;
+        fishCastWait = 0;
+        fishCooldown = -1;
+        fishWaitTicks = 0;
+        fishGroundTicks = 0;
+        fishGroundTries = 0;
+        fishResume = false;
+        hookLanded = false;
+    }
+
+    private static void stopResumeWalk(Minecraft mc) {
+        if (!resumeWalking) return;
+        resumeWalking = false;
+        Walker.stop(mc);
+        Walker.noGrief = resumeNoGrief;
+    }
+
+    /** Auto Fish aus oder ein anderer Bot laeuft: das Weitermachen abbrechen. */
+    static void cancelResume(Minecraft mc) {
+        stopResumeWalk(mc);
+        resumeStep = 0;
+    }
+
+    private static void fishSay(LocalPlayer p, String text) {
+        p.sendSystemMessage(Lang.literal("\u00a7e1912: " + Lang.t(text)));
+    }
+
+    /** Eine Angel in die Hand nehmen (lieber eine heile). false = keine da. */
+    private static boolean takeRod(LocalPlayer p) {
+        if (p.getMainHandItem().is(Items.FISHING_ROD) && !rodLow(p.getMainHandItem())) return true;
+        if (p.getMainHandItem().isEmpty() && p.getOffhandItem().is(Items.FISHING_ROD)) return true;
+        var inv = p.getInventory();
+        int sel = inv.getSelectedSlot();
+        int low = -1;
+        for (int i = 0; i < 36; i++) {
+            ItemStack st = inv.getItem(i);
+            if (!st.is(Items.FISHING_ROD)) continue;
+            if (rodLow(st)) {
+                if (low < 0) low = i;
+                continue;
+            }
+            if (i < 9) inv.setSelectedSlot(i);
+            else click(p, menuSlot(i), sel, "SWAP");
+            return true;
+        }
+        if (p.getMainHandItem().is(Items.FISHING_ROD)) return true; // nur fast kaputte: Auto Fish passt selbst auf
+        if (low < 0) return false;
+        if (low < 9) inv.setSelectedSlot(low);
+        else click(p, menuSlot(low), sel, "SWAP");
+        return true;
+    }
+
+    /**
+     * Nach dem Verbinden, Wiederbeleben oder Weltwechsel: Welt laden lassen, zur Not den Befehl zurueck zum
+     * Angelplatz schicken, das letzte Stueck laufen, in dieselbe Richtung schauen, Angel nehmen, werfen.
+     * true = noch beschaeftigt.
+     */
+    private static boolean runResume(Minecraft mc, LocalPlayer p) {
+        if (p.fishing != null) {
+            // der Spieler hat schon selbst ausgeworfen: dann ist er da und macht es selbst
+            stopResumeWalk(mc);
+            resumeStep = 0;
+            return false;
+        }
+        resumeTicks++;
+        switch (resumeStep) {
+            case 1 -> {
+                if (resumeTicks < 60) return true; // erst Welt und Chunks laden lassen
+                lastFishingAt = System.currentTimeMillis(); // zaehlt weiter als Angeln (falls gleich der naechste Wechsel kommt)
+                resumeCmds = DebrisMiner.commands(autoFishBackCmd == null ? "" : autoFishBackCmd);
+                resumeCmdIndex = 0;
+                resumeTicks = 0;
+                resumeStep = spotPos != null && !nearSpot(mc, p, 48.0) && !resumeCmds.isEmpty() ? 2 : 4;
+                return true;
+            }
+            case 2 -> {
+                if (resumeCmdIndex > 0 && resumeTicks < 40) return true; // 2 Sekunden zwischen den Befehlen
+                if (resumeCmdIndex < resumeCmds.size()) {
+                    MiscMods.sendChat(mc, resumeCmds.get(resumeCmdIndex++));
+                    resumeTicks = 0;
+                    return true;
+                }
+                resumeStep = 3;
+                resumeTicks = 0;
+                return true;
+            }
+            case 3 -> {
+                // auf den Teleport warten (hoechstens 15 Sekunden), danach noch kurz die Chunks laden lassen
+                if (!nearSpot(mc, p, 48.0) && resumeTicks < 300) return true;
+                resumeStep = 4;
+                resumeTicks = -40;
+                return true;
+            }
+            case 4 -> {
+                if (resumeTicks < 0) return true;
+                // das letzte Stueck laufen (z.B. nach dem Tod am Bett in der Naehe), ohne etwas abzubauen
+                if (spotPos == null || !nearSpot(mc, p, 48.0) || nearSpot(mc, p, 1.0) || mc.level == null) {
+                    stopResumeWalk(mc);
+                    resumeStep = 5;
+                    return true;
+                }
+                if (!resumeWalking) {
+                    resumeNoGrief = Walker.noGrief;
+                    Walker.noGrief = true;
+                    Walker.start((int) Math.floor(spotPos.x), (int) Math.floor(spotPos.y), (int) Math.floor(spotPos.z), false);
+                    resumeWalking = true;
+                }
+                String done;
+                try {
+                    done = Walker.tick(mc, mc.level, p);
+                } catch (RuntimeException | LinkageError e) {
+                    Safe.report("Laufen", e);
+                    done = "Fehler";
+                }
+                if (done != null || resumeTicks > 900) {
+                    stopResumeWalk(mc);
+                    resumeStep = 5;
+                }
+                return true;
+            }
+            case 5 -> {
+                stopResumeWalk(mc);
+                resumeStep = 0;
+                if (spotPos != null && !nearSpot(mc, p, 3.0)) {
+                    // nicht am Angelplatz: lieber nicht irgendwo hinwerfen
+                    fishGroundTries = 3;
+                    fishSay(p, "Auto Fish: Nicht am Angelplatz. Stell im Auto-Fish-Menü einen Befehl zurück ein "
+                            + "(z.B. /home angeln) und wirf einmal selbst aus.");
+                    return false;
+                }
+                if (spotPos != null) {
+                    p.setYRot(spotYaw);
+                    p.setXRot(spotPitch);
+                }
+                if (!takeRod(p)) {
+                    fishSay(p, "Auto Fish: Keine Angel mehr da.");
+                    return false;
+                }
+                fishResume = true;
+                fishCooldown = 5;
+                return false;
+            }
+            default -> {
+                resumeStep = 0;
+                return false;
+            }
+        }
+    }
+
+    /** Einholen (und merken, damit derselbe Haken nicht noch einmal "eingeholt" wird = neuer Wurf). */
+    private static void reelIn(Minecraft mc, LocalPlayer p, InteractionHand hand, FishingHook hook) {
+        mc.gameMode.useItem(p, hand);
+        fishReeled = hook;
+        fishReelWait = 0;
+    }
+
     private static void runAutoFish(Minecraft mc, LocalPlayer p) {
-        if (!p.getMainHandItem().is(Items.FISHING_ROD)) return;
+        long now = System.currentTimeMillis();
+        fishActiveTicks++;
+        if (p != fishPlayer) {
+            // neu verbunden, wiederbelebt oder Welt gewechselt: die alten Haken-Infos gelten nicht mehr
+            // (nur wenn kurz vorher noch ein Haken im Wasser lag - nicht nach einem Portal Minuten spaeter)
+            boolean wasFishing = fishPlayer != null && lastFishingAt > 0 && lastFishingAt >= lastTickAt - 15_000L;
+            fishPlayer = p;
+            resetFishState();
+            if (resumeStep == 0 && wasFishing && autoFishResume) {
+                resumeStep = 1;
+                resumeTicks = 0;
+            }
+        }
+        lastTickAt = now;
+        if (TestClient.areaActive || TestClient.walking || DebrisMiner.isRunning() || TunnelMiner.isRunning()
+                || KiesFarm.enabled) {
+            if (resumeStep > 0) cancelResume(mc); // ein anderer Bot hat Vorrang
+        }
         FishingHook hook = p.fishing;
+        if (eating) {
+            stopResumeWalk(mc); // nicht beim Essen weiterlaufen
+            // Auto Eat isst gerade: kurz Pause - wurde vorher geangelt, geht es danach von selbst weiter
+            if (hook != null || fishLastHook != null || fishCooldown >= 0 || fishCastWait > 0) fishResume = true;
+            fishCooldown = -1;
+            fishCastWait = 0;
+            fishWaitTicks = 0;
+            fishGroundTicks = 0;
+            return;
+        }
+        // Angel in der Haupthand; in der zweiten Hand nur, wenn die Haupthand leer ist (sonst arbeitet man gerade)
+        InteractionHand hand = p.getMainHandItem().is(Items.FISHING_ROD) ? InteractionHand.MAIN_HAND
+                : p.getMainHandItem().isEmpty() && p.getOffhandItem().is(Items.FISHING_ROD) ? InteractionHand.OFF_HAND
+                : null;
+        if (resumeStep > 0 && runResume(mc, p)) return; // nach dem Verbinden: erst zurueck an den Angelplatz
+        // die Angel kann gerade erst in die Hand gekommen sein
+        if (hand == null) {
+            hand = p.getMainHandItem().is(Items.FISHING_ROD) ? InteractionHand.MAIN_HAND
+                    : p.getMainHandItem().isEmpty() && p.getOffhandItem().is(Items.FISHING_ROD) ? InteractionHand.OFF_HAND
+                    : null;
+        }
+        if (hand == null) {
+            fishCooldown = -1;
+            fishWaitTicks = 0;
+            fishGroundTicks = 0;
+            fishLastHook = null; // selbst weggeschaltet: das alte Angeln ist vorbei
+            return;
+        }
+        ItemStack rod = p.getItemInHand(hand);
+        if (fishWarned && !rodLow(rod)) fishWarned = false; // andere oder reparierte Angel: wieder werfen
+        if (hook != fishLastHook) {
+            // neuer Wurf: selbst geworfen heisst, der Spieler hat die Richtung neu gewaehlt
+            if (hook != null && !fishOwnCast) {
+                fishGroundTries = 0;
+                castYaw = p.getYRot();
+                castPitch = p.getXRot();
+            }
+            if (hook != null) {
+                fishOwnCast = false;
+                fishCastWait = 0;
+                fishCasts++;
+            }
+            fishLastHook = hook;
+            fishWaitTicks = 0;
+            fishGroundTicks = 0;
+            hookLanded = false;
+        }
+        if (hook != null && hook == fishReeled) {
+            // eingeholt, aber noch zu sehen (Ping): nichts tun, sonst wuerde der naechste Klick neu werfen
+            if (++fishReelWait > 40) fishReeled = null;
+            return;
+        }
         if (hook == null) {
+            fishReeled = null;
+            if (fishCastWait > 0) {
+                fishCastWait--; // gerade geworfen, der Haken kommt gleich (sonst wuerde er ihn wieder einholen)
+                return;
+            }
+            // nicht ausgeworfen: nach einer kurzen Pause selbst auswerfen (nicht, wenn der Haken immer an Land landet);
+            // nach dem Essen immer, wenn vorher geangelt wurde
+            if (fishCooldown < 0 && (autoFishCast || fishResume) && !fishWarned && fishGroundTries < 3) {
+                fishCooldown = Math.max(5, autoFishDelay);
+            }
             if (fishCooldown > 0 && --fishCooldown == 0) {
-                if (autoFishSwap && rodLow(p.getMainHandItem())) {
-                    if (swapRod(p)) {
+                if (autoFishSwap && rodLow(rod)) {
+                    if (hand == InteractionHand.MAIN_HAND && swapRod(p)) {
                         fishCooldown = 3; // kurz warten, dann mit der neuen Angel auswerfen
                     } else {
                         fishCooldown = -1; // lieber aufhoeren, als die Angel kaputt zu machen
                         if (!fishWarned) {
                             fishWarned = true;
-                            p.sendSystemMessage(Lang.literal("§e1912: "
+                            p.sendSystemMessage(Lang.literal("\u00a7e1912: "
                                     + Lang.t("Auto Fish: Die Angel ist fast kaputt und es gibt keine andere.")));
                         }
                     }
                     return;
                 }
-                fishWarned = false;
-                mc.gameMode.useItem(p, InteractionHand.MAIN_HAND); // neu auswerfen
+                // Anti AFK dreht zwischendurch: dann in die Richtung vom Angelplatz werfen
+                if (antiAfk && antiAfkTurn && nearSpot(mc, p, 2.0)) {
+                    p.setYRot(spotYaw);
+                    p.setXRot(spotPitch);
+                }
+                castYaw = p.getYRot();
+                castPitch = p.getXRot();
+                mc.gameMode.useItem(p, hand); // auswerfen
+                fishOwnCast = true;
+                fishResume = false;
+                fishCastWait = 40;
                 fishCooldown = -1;
             }
             return;
@@ -696,8 +1084,53 @@ public final class PlayerMods {
         // Biss: der Schwimmer wird ruckartig nach unten gezogen
         Vec3 v = hook.getDeltaMovement();
         if (hook.isInWater() && v.y < -0.12 && Math.abs(v.x) < 0.05 && Math.abs(v.z) < 0.05) {
-            mc.gameMode.useItem(p, InteractionHand.MAIN_HAND); // einholen
+            reelIn(mc, p, hand, hook); // einholen
+            catchUntil = fishActiveTicks + 100; // der Fang fliegt jetzt heran (5 Sekunden Zeit)
+            catchCounted = false;
             fishCooldown = Math.max(1, autoFishDelay);
+            fishWaitTicks = 0;
+            fishGroundTries = 0;
+            return;
+        }
+        if (hook.getHookedIn() != null) return; // haengt an einem Wesen: das macht der Spieler selbst
+        if (hook.isInWater()) {
+            lastFishingAt = now;
+            if (!hookLanded) {
+                // im Wasser gelandet: das ist der Angelplatz (fuer nach dem Verbinden oder dem Tod)
+                hookLanded = true;
+                spotPos = p.position();
+                spotYaw = castYaw;
+                spotPitch = castPitch;
+                spotDim = fishDim(mc);
+            }
+            fishGroundTicks = 0;
+            fishGroundTries = 0;
+            // viel zu lange kein Biss (verpasst oder der Schwimmer haengt fest): einholen und neu werfen
+            if (autoFishRecast > 0 && ++fishWaitTicks >= autoFishRecast * 20) {
+                fishWaitTicks = 0;
+                reelIn(mc, p, hand, hook);
+                fishCooldown = Math.max(1, autoFishDelay);
+            }
+            return;
+        }
+        fishWaitTicks = 0;
+        // Haken liegt an Land: da beisst nie etwas. Einholen und noch mal werfen, aber hoechstens dreimal
+        // hintereinander (jedes Einholen von Land kostet die Angel 2 Haltbarkeit)
+        if (!autoFishCast) return;
+        boolean resting = hook.onGround() || v.lengthSqr() < 1.0E-4;
+        if (!resting) {
+            fishGroundTicks = 0;
+            return;
+        }
+        if (++fishGroundTicks < 60) return;
+        fishGroundTicks = 0;
+        reelIn(mc, p, hand, hook);
+        if (++fishGroundTries >= 3) {
+            fishCooldown = -1;
+            p.sendSystemMessage(Lang.literal("\u00a7e1912: " + Lang.t(
+                    "Auto Fish: Der Haken landet nicht im Wasser. Schau aufs Wasser und wirf einmal selbst aus.")));
+        } else {
+            fishCooldown = Math.max(5, autoFishDelay);
         }
     }
 
@@ -1014,7 +1447,10 @@ public final class PlayerMods {
         }
         double range = mc.player.blockInteractionRange();
         HitResult block = mc.player.pick(range, 1f, false);
-        if (block.getType() == HitResult.Type.BLOCK) mc.hitResult = block;
+        if (block.getType() == HitResult.Type.BLOCK) {
+            mc.hitResult = block;
+            mc.crosshairPickEntity = null;
+        }
     }
 
     // ---------- Einstellungs-Menues (stehen in PlayerScreens.java) ----------

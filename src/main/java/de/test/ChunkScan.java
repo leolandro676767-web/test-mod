@@ -172,6 +172,11 @@ final class ChunkScan {
         out.clear();
     }
 
+    /** Alle geladenen Chunks im Umkreis einmal durchsucht? */
+    boolean complete() {
+        return level != null && loadedCount > 0 && scannedCount >= loadedCount;
+    }
+
     /** Neu anfangen (z.B. nachdem die gesuchten Bloecke geaendert wurden). */
     void restart() {
         entries.clear();

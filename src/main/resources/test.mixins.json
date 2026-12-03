@@ -10,6 +10,7 @@
     "CameraMixin",
     "ClientLevelMixin",
     "ClientPacketListenerMixin",
+    "ClockMixin",
     "ConnectionMixin",
     "EntityMixin",
     "FluidXrayMixin",

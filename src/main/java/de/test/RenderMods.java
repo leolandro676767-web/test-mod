@@ -348,7 +348,7 @@ public final class RenderMods {
         }
         if (gamma) setGamma(mc, fullbrightGamma / 100.0);
         else restoreGamma(mc);
-        if (timeChanger) setClientDayTime(level, timeChangerValue);
+        // Time Changer: wirkt seit 26.2 ueber ClockMixin (die Uhr des Clients meldet die gewaehlte Zeit)
         if (timeChanger && timeClearWeather) {
             level.setRainLevel(0f);
             level.setThunderLevel(0f);
@@ -381,49 +381,10 @@ public final class RenderMods {
 
     // ---------- Time Changer (Reflection: in 26.2 gibt es Level.setDayTime nicht mehr) ----------
 
-    private static final java.util.Map<Class<?>, java.lang.reflect.Method> TIME_SETTERS = new java.util.HashMap<>();
-    private static boolean timeWarned = false;
-
-    private static java.lang.reflect.Method findMethod(Class<?> c, String name, int params) {
-        if (TIME_SETTERS.containsKey(c)) return TIME_SETTERS.get(c);
-        java.lang.reflect.Method found = null;
-        for (Class<?> k = c; k != null && found == null; k = k.getSuperclass()) {
-            for (java.lang.reflect.Method m : k.getDeclaredMethods()) {
-                if (m.getName().equals(name) && m.getParameterCount() == params) {
-                    m.setAccessible(true);
-                    found = m;
-                    break;
-                }
-            }
-        }
-        TIME_SETTERS.put(c, found);
-        return found;
-    }
-
-    /** Setzt die Tageszeit nur bei dir: zuerst am Level, sonst an dessen LevelData. */
-    private static void setClientDayTime(Level level, long time) {
-        try {
-            java.lang.reflect.Method set = findMethod(level.getClass(), "setDayTime", 1);
-            if (set != null) {
-                set.invoke(level, time);
-                return;
-            }
-            java.lang.reflect.Method getData = findMethod(level.getClass(), "getLevelData", 0);
-            if (getData != null) {
-                Object data = getData.invoke(level);
-                java.lang.reflect.Method setData = data == null ? null : findMethod(data.getClass(), "setDayTime", 1);
-                if (setData != null) {
-                    setData.invoke(data, time);
-                    return;
-                }
-            }
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
-            // unten melden
-        }
-        if (!timeWarned) {
-            timeWarned = true;
-            System.err.println("[1912] Time Changer: keine Methode zum Setzen der Tageszeit gefunden");
-        }
+    /** Time Changer (fuer ClockMixin): gewaehlte Tageszeit, der Tag selbst (Mondphase) bleibt wie vom Server. */
+    public static long changedClock(long serverTicks) {
+        if (!timeChanger) return serverTicks;
+        return Math.floorDiv(serverTicks, 24000L) * 24000L + Math.floorMod(timeChangerValue, 24000);
     }
 
     /** Gamma ueber den gespeicherten Wert der Option setzen (die Option selbst erlaubt nur 0..100 %). */
@@ -777,7 +738,6 @@ public final class RenderMods {
     private static java.lang.reflect.Field fDestroyPos;
     private static java.lang.reflect.Field fDestroyProgress;
     private static java.lang.reflect.Field fIsDestroying;
-    private static java.lang.reflect.Field fDestroying;
     private static boolean breakFieldsLoaded = false;
 
     private static java.lang.reflect.Field field(Class<?> c, String name) {
@@ -798,7 +758,6 @@ public final class RenderMods {
             fDestroyPos = field(gm, "destroyBlockPos");
             fDestroyProgress = field(gm, "destroyProgress");
             fIsDestroying = field(gm, "isDestroying");
-            fDestroying = field(net.minecraft.client.renderer.LevelRenderer.class, "destroyingBlocks");
         }
         // eigener Abbau
         try {
@@ -810,19 +769,17 @@ public final class RenderMods {
         } catch (ReflectiveOperationException | RuntimeException ignored) {
             // Feld nicht nutzbar
         }
-        // Abbau anderer Spieler (Stufen 0..9)
-        if (!breakOthers || fDestroying == null) return;
+        // Abbau anderer Spieler (Stufen 0..9) - seit 26.2 haelt das ClientLevel die Liste
+        if (!breakOthers || mc.level == null) return;
         try {
-            Object map = fDestroying.get(mc.levelRenderer);
-            if (map instanceof Map<?, ?> m) {
-                for (Object v : m.values()) {
-                    if (v instanceof net.minecraft.server.level.BlockDestructionProgress bdp) {
-                        drawBreakBox(g, mc, bdp.getPos(), (bdp.getProgress() + 1) / 10f);
-                    }
-                }
+            for (var set : mc.level.destructionProgress().values()) {
+                if (set == null || set.isEmpty()) continue;
+                var bdp = set.last();
+                if (mc.player != null && bdp.getId() == mc.player.getId()) continue; // eigener Abbau steht oben
+                drawBreakBox(g, mc, bdp.getPos(), (bdp.getProgress() + 1) / 10f);
             }
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
-            // Feld nicht nutzbar
+        } catch (RuntimeException ignored) {
+            // Liste gerade in Bearbeitung
         }
     }
 

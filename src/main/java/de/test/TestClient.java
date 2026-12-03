@@ -35,6 +35,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.resources.Identifier;
@@ -70,6 +71,8 @@ public class TestClient implements ClientModInitializer {
     // AutoDrop: gewaehlte Items werden automatisch aus dem Inventar gedroppt
     public static boolean autoDrop = false;
     public static final Set<Item> dropItems = new LinkedHashSet<>();
+    /** AutoDrop geht nach der Item-ID; an = auch umbenannte Items mit dieser ID, aus = umbenannte behalten. */
+    public static boolean dropRenamed = true;
     private static int dropCooldown = 0;
     private static boolean dropFailedWarned = false;
     private static Method clickMethod = null;
@@ -147,6 +150,22 @@ public class TestClient implements ClientModInitializer {
     private static Block selectedAlt = null;    // die andere Variante des gewaehlten Erzes
     private static int torchCooldown = 0;
     private static int invCooldown = 0;
+    public static boolean minerStatus = true;   // Statuszeile ueber der Hotbar
+    private static String minerAction = "";
+    private static int statusTicks = 0;
+    private static int airTicks = 0;            // so lange schon in der Luft, ohne abzubauen
+    private static int scanWait = 0;            // wartet auf die Blocksuche
+    private static int fakeOres = 0;            // Ziele, die beim Hinlaufen verschwunden sind (Anti-Xray)
+    private static boolean quickCheck = false;  // beim Start: direkt suchen statt aus der Hintergrund-Suche
+    // Kies-Farm: der Block-Modus hoert nie auf, erkundet statt zu stoppen und meidet Wasser
+    static boolean farmMode = false;
+    private static Block farmPrevBlock = null;
+    private static BlockPos exploreGoal = null;
+    private static int exploreDir = 0;
+    private static int exploreFails = 0;
+    // Blocksuche fuer den Block-Modus: ganze geladene Chunks, im Hintergrund, die naechsten zuerst
+    private static final ChunkScan MINE_SCAN = new ChunkScan(3000);
+    private static final List<BlockPos> mineFound = new ArrayList<>();
     private static BlockPos lastSafe = null;    // letzter sicherer Stand (Flucht aus Lava)
     private static BlockPos lastMined = null;   // zuletzt abgebaut (die Ader geht vor)
     private static int escapeTicks = 0;
@@ -324,6 +343,15 @@ public class TestClient implements ClientModInitializer {
         }
     }
 
+    /** Umbenannt (Amboss) oder vom Server mit eigenem Namen versehen? */
+    static boolean renamed(ItemStack st) {
+        if (st.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) return true;
+        for (var e : st.getComponentsPatch().entrySet()) {
+            if (e.getKey() == net.minecraft.core.component.DataComponents.ITEM_NAME) return true;
+        }
+        return false;
+    }
+
     private static void runAutoDrop(Minecraft mc) {
         if (!autoDrop || dropItems.isEmpty()) return;
         if (mc.player == null || mc.gameMode == null || mc.gui.screen() != null) return;
@@ -336,6 +364,7 @@ public class TestClient implements ClientModInitializer {
         for (int i = 0; i < 36; i++) {
             ItemStack st = inv.getItem(i);
             if (st.isEmpty() || !dropItems.contains(st.getItem())) continue;
+            if (!dropRenamed && renamed(st)) continue; // Schalter aus: umbenannte Items behalten
             if (dropMenuSlot(mc, i < 9 ? 36 + i : i)) {
                 dropCooldown = 2;
             } else {
@@ -364,6 +393,7 @@ public class TestClient implements ClientModInitializer {
         if (volume > MAX_AREA_VOLUME) {
             return "Zu gro\u00df (max. 50000 Bl\u00f6cke)";
         }
+        KiesFarm.off(mc);
         DebrisMiner.stop(mc, null);
         TunnelMiner.stop(mc, null);
         TestConfig.save();
@@ -390,6 +420,7 @@ public class TestClient implements ClientModInitializer {
     /** Startet den Koordinaten-Modus. Gibt eine Fehlermeldung zurueck oder null bei Erfolg. */
     public static String startGoto(Minecraft mc) {
         if (mc.player == null || mc.level == null) return "Nicht im Spiel";
+        KiesFarm.off(mc);
         DebrisMiner.stop(mc, null);
         TunnelMiner.stop(mc, null);
         TestConfig.save();
@@ -421,6 +452,10 @@ public class TestClient implements ClientModInitializer {
             TunnelMiner.stop(mc, "Tunnel Miner aus");
             return;
         }
+        if (KiesFarm.enabled) {
+            KiesFarm.toggle();
+            return;
+        }
         if (areaActive) {
             stopArea(mc, gotoMode ? "Gehen abgebrochen" : blockMode ? "Abbau gestoppt" : "Bereich abgebrochen");
             return;
@@ -438,10 +473,11 @@ public class TestClient implements ClientModInitializer {
             mc.player.sendSystemMessage(Lang.literal("1912: Kein Block anvisiert"));
             return false;
         }
-        selectedBlock = mc.level.getBlockState(hit.getBlockPos()).getBlock();
+        Block picked = mc.level.getBlockState(hit.getBlockPos()).getBlock();
+        setUserBlock(picked);
         TestConfig.save();
         mc.player.sendSystemMessage(Lang.literal("1912: Block gew\u00e4hlt: ")
-                .append(selectedBlock.getName()));
+                .append(picked.getName()));
         return true;
     }
 
@@ -451,6 +487,7 @@ public class TestClient implements ClientModInitializer {
 
     /** Startet den Block-Modus. Gibt eine Fehlermeldung zurueck oder null bei Erfolg. */
     public static String startBlock(Minecraft mc) {
+        KiesFarm.off(mc); // gibt auch den im Menue gewaehlten Block zurueck
         if (selectedBlock == null) return "Erst einen Block w\u00e4hlen";
         if (mc.player == null || mc.level == null) return "Nicht im Spiel";
         DebrisMiner.stop(mc, null);
@@ -470,8 +507,21 @@ public class TestClient implements ClientModInitializer {
         gotoMode = false;
         blockMode = true;
         selectedAlt = minerVariant ? oreVariant(selectedBlock) : null;
+        // schneller Blick in die Naehe (hoechstens 20 Bloecke hoch/tief, sonst ruckelt es); weiter sucht
+        // danach die Hintergrund-Suche
+        int height = searchHeight;
+        searchHeight = Math.min(height, 20);
         updateBounds(mc.player);
-        if (nearestOverall(mc.level, mc.player) == null) {
+        quickCheck = true;
+        BlockPos first;
+        try {
+            first = nearestOverall(mc.level, mc.player);
+        } finally {
+            quickCheck = false;
+            searchHeight = height;
+            updateBounds(mc.player);
+        }
+        if (first == null && height <= 20) {
             blockMode = false;
             String msg = selectedBlockName() + " nicht in der N\u00e4he gefunden";
             mc.player.sendSystemMessage(Lang.literal("1912: " + msg));
@@ -481,6 +531,64 @@ public class TestClient implements ClientModInitializer {
         applied = true;
         areaActive = true;
         return null;
+    }
+
+    /** Kies-Farm: Block-Modus mit Kies starten (ohne Vorab-Suche: gefunden oder erkundet wird im Lauf). */
+    static void startFarm(Minecraft mc) {
+        if (mc.player == null || mc.level == null) return;
+        if (!farmMode) farmPrevBlock = selectedBlock;
+        DebrisMiner.stop(mc, null);
+        TunnelMiner.stop(mc, null);
+        Walker.reset();
+        resetMiner();
+        walkTarget = null;
+        skipped.clear();
+        hopeless.clear();
+        badObstacles.clear();
+        placed.clear();
+        noBlocksWarned = false;
+        retried = false;
+        collecting = false;
+        setTarget(null);
+        walking = false;
+        gotoMode = false;
+        selectedBlock = Blocks.GRAVEL;
+        selectedAlt = null;
+        blockMode = true;
+        farmMode = true;
+        exploreGoal = null;
+        exploreFails = 0;
+        exploreDir = mc.player.getDirection().get2DDataValue();
+        updateBounds(mc.player);
+        phase = Phase.WALK;
+        applied = true;
+        areaActive = true;
+    }
+
+    /** Der im Block-Menue gewaehlte Block (waehrend der Kies-Farm der von vorher). */
+    static Block userBlock() {
+        return farmMode ? farmPrevBlock : selectedBlock;
+    }
+
+    /** Block im Menue waehlen: waehrend der Kies-Farm fuer danach merken (die Farm sucht weiter Kies). */
+    static void setUserBlock(Block b) {
+        if (farmMode) farmPrevBlock = b;
+        else selectedBlock = b;
+    }
+
+    static String userBlockName() {
+        Block b = userBlock();
+        return b == null ? Lang.t("keiner") : b.getName().getString();
+    }
+
+    /** Kies-Farm: Abbauen anhalten (ohne Meldung), der gewaehlte Block des Block-Moduls kommt zurueck. */
+    static void stopFarm(Minecraft mc) {
+        if (farmMode) {
+            if (areaActive) stopArea(mc, null);
+            selectedBlock = farmPrevBlock;
+        }
+        farmMode = false;
+        exploreGoal = null;
     }
 
     /** Suchbereich folgt dem Spieler. */
@@ -611,6 +719,7 @@ public class TestClient implements ClientModInitializer {
         Safe.run("Inventar", () -> InvLayout.tick(mc));
         Safe.run("Freecam", () -> CameraMods.endTick(mc));
 
+        Safe.run("Kies-Farm", () -> KiesFarm.tick(mc));
         Safe.run("Debris Miner", () -> DebrisMiner.tickCommands(mc));
         if (DebrisMiner.isRunning()) {
             Safe.run("Debris Miner", () -> DebrisMiner.tick(mc));
@@ -747,6 +856,11 @@ public class TestClient implements ClientModInitializer {
             return;
         }
         applied = true;
+        if (mc.player != null && mc.player.isDeadOrDying() && farmMode) {
+            KiesFarm.died(mc);
+            stopFarm(mc);
+            return;
+        }
         if (mc.player != null && mc.player.isDeadOrDying()) {
             LocalPlayer dead = mc.player;
             stopArea(mc, "Gestorben bei " + dead.getBlockX() + " " + dead.getBlockY() + " " + dead.getBlockZ()
@@ -763,23 +877,39 @@ public class TestClient implements ClientModInitializer {
         LocalPlayer lp = mc.player;
         if (blockMode) updateBounds(player);
         if (eatCooldown > 0) eatCooldown--;
+        showStatus(mc);
+        scanTick(level, lp);
 
         // Notfall, Monster und Hunger gehen vor
         trackSafe(level, lp);
-        if (emergency(mc, lp)) return;
+        if (emergency(mc, lp)) {
+            minerAction = "Flüchtet";
+            return;
+        }
         if (minerEating) {
+            minerAction = "Isst";
             eatTick(mc, lp);
             return;
         }
         if (!(Walker.isActive() && Walker.inCriticalMove(lp))) {
-            if (minerDefend && defend(mc, lp)) return;
+            if (minerDefend && defend(mc, lp)) {
+                minerAction = "Kämpft";
+                return;
+            }
             fighting = false;
+            // Hunger, aber nichts zu essen in der Hotbar: aus dem Inventar holen (auch fuer Auto Eat)
+            if ((minerEat || PlayerMods.autoEat) && invCooldown == 0 && hungry(lp) && fetchFood(lp)) {
+                invCooldown = 4;
+                return;
+            }
             if (minerEat && !PlayerMods.autoEat && eatCooldown == 0 && needFood(lp)) {
+                minerAction = "Isst";
                 startEat(mc, lp);
                 return;
             }
             if (lp.isUsingItem()) {
                 // isst gerade (Auto Eat): nicht dazwischenfunken
+                minerAction = "Isst";
                 mc.options.keyAttack.setDown(false);
                 stopMove(mc);
                 return;
@@ -797,8 +927,22 @@ public class TestClient implements ClientModInitializer {
             if (mineTicks > 0) {
                 // abgebaut: die Nachbarn (gleiche Ader) kommen als naechstes dran
                 lastMined = areaTarget;
-                int n = minedCount.merge(areaTarget.asLong(), 1, Integer::sum);
-                if (n >= 3) hopeless.add(areaTarget.asLong()); // kommt immer wieder: geschuetzter Bereich
+                // Kies/Sand darueber rutscht nach: der Block "kommt wieder", ist aber nicht geschuetzt
+                boolean refill = level.getBlockState(areaTarget.above()).getBlock() instanceof FallingBlock
+                        || !level.getEntitiesOfClass(net.minecraft.world.entity.item.FallingBlockEntity.class,
+                                new net.minecraft.world.phys.AABB(areaTarget).expandTowards(0, 3, 0)).isEmpty();
+                if (!refill) {
+                    int n = minedCount.merge(areaTarget.asLong(), 1, Integer::sum);
+                    if (n >= 3) hopeless.add(areaTarget.asLong()); // kommt immer wieder: geschuetzter Bereich
+                } else {
+                    // wie ein Spieler: auf der Stelle bleiben, bis der naechste Kies nachgerutscht ist
+                    refillPos = areaTarget;
+                    refillWait = 12;
+                }
+            } else if (blockMode && walkTarget != null && areaTarget.equals(walkTarget)
+                    && !level.getBlockState(areaTarget).isAir()) {
+                // beim Hinlaufen zu Stein geworden: falsches Erz vom Anti-Xray des Servers
+                if (++fakeOres == 3) say(mc, "Der Server zeigt wohl falsche Erze (Anti-Xray) \u2013 er nimmt jetzt zuerst freiliegende");
             }
             setTarget(null);
         }
@@ -807,8 +951,25 @@ public class TestClient implements ClientModInitializer {
             skipTarget(mc);
         }
 
+        // Kies/Sand rutscht gerade nach: kurz warten und dieselbe Stelle weiter abbauen (statt hin und her zu drehen)
+        if (refillWait > 0 && areaTarget == null && !collecting && refillPos != null) {
+            if (isWanted(level, refillPos) && !lavaNear(level, refillPos)) {
+                refillWait = 0;
+                setTarget(refillPos);
+            } else if (level.getBlockState(refillPos).isAir()) {
+                refillWait--;
+                minerAction = "Baut ab";
+                mc.options.keyAttack.setDown(false);
+                stopMove(mc);
+                return;
+            } else {
+                refillWait = 0;
+            }
+        }
+
         // 0. Gerade beim Einsammeln: erst fertig machen
         if (collecting) {
+            minerAction = "Sammelt ein";
             mc.options.keyAttack.setDown(false);
             boolean more;
             try {
@@ -847,9 +1008,18 @@ public class TestClient implements ClientModInitializer {
                 walkTarget = null;
             }
             stopMove(mc);
+            minerAction = "Baut ab";
             if (toolCheck(mc, lp, level, areaTarget)) return;
             pickTool(lp, level, areaTarget);
             boolean aimed = aimFast(lp, point[0], point[1], point[2], 12.0f);
+            // in der Luft baut man fuenfmal langsamer ab: erst landen (aber nicht ewig warten, z.B. in Spinnweben)
+            boolean grounded = lp.onGround() || lp.isInWater() || lp.isInLava() || lp.onClimbable()
+                    || lp.getAbilities().flying;
+            if (!grounded && ++airTicks < 20) {
+                mc.options.keyAttack.setDown(false);
+                return;
+            }
+            if (grounded) airTicks = 0;
             // nur zuschlagen, wenn das Fadenkreuz wirklich auf dem Block ist (sonst trifft er im Drehen den Boden)
             boolean onTarget = aimed && crosshairOn(mc, areaTarget);
             mc.options.keyAttack.setDown(onTarget);
@@ -872,7 +1042,7 @@ public class TestClient implements ClientModInitializer {
         mc.options.keyAttack.setDown(false);
 
         // 3. Nichts mehr in Reichweite: erst die Items einsammeln, die herumliegen (nicht mitten im Sprung)
-        if ((blockMode ? blockCollect : areaCollect) && !(Walker.isActive() && Walker.inCriticalMove(mc.player))
+        if ((farmMode || (blockMode ? blockCollect : areaCollect)) && !(Walker.isActive() && Walker.inCriticalMove(mc.player))
                 && Pickup.has(mc, mc.player, want())) {
             if (Walker.isActive()) Walker.stop(mc);
             walkTarget = null;
@@ -885,20 +1055,35 @@ public class TestClient implements ClientModInitializer {
         // 3b. Naechsten Block im Bereich als Laufziel waehlen.
         if (areaTarget == null) {
             BlockPos t = nearestOverall(level, player);
-            if (t == null && !skipped.isEmpty() && !retried) {
+            if (t == null && !skipped.isEmpty() && !retried && (!blockMode || MINE_SCAN.complete())) {
                 // zweiter Durchgang: vieles ist jetzt abgebaut und dadurch erreichbar
                 retried = true;
                 skipped.clear();
                 t = nearestOverall(level, player);
             }
             if (t == null) {
+                if (blockMode && !MINE_SCAN.complete() && ++scanWait < 200) {
+                    minerAction = "Sucht";
+                    stopMove(mc);
+                    return;
+                }
+                if (farmMode) {
+                    explore(mc, level, lp);
+                    return;
+                }
                 stopArea(mc, finishMessage(level));
                 return;
+            }
+            scanWait = 0;
+            if (exploreGoal != null) {
+                Walker.stop(mc);
+                exploreGoal = null;
             }
             setTarget(t);
         }
 
         // 4. Hinlaufen mit der Wegsuche
+        minerAction = "Läuft hin";
         if (!Walker.isActive() || !areaTarget.equals(walkTarget)) {
             Walker.start(areaTarget.getX(), areaTarget.getY(), areaTarget.getZ(), true);
             walkTarget = areaTarget;
@@ -913,7 +1098,8 @@ public class TestClient implements ClientModInitializer {
         Block wanted = selectedBlock;
         Block alt = selectedAlt;
         boolean onlyTarget = blockMode && !blockCollectAll && wanted != null;
-        WANT.ok = onlyTarget ? (st, source) -> source == wanted || alt != null && source == alt : (st, source) -> true;
+        WANT.ok = farmMode ? (st, source) -> st.is(Items.GRAVEL)
+                : onlyTarget ? (st, source) -> source == wanted || alt != null && source == alt : (st, source) -> true;
         return WANT;
     }
 
@@ -951,6 +1137,16 @@ public class TestClient implements ClientModInitializer {
         aimTicks = 0;
         torchCooldown = 0;
         invCooldown = 0;
+        minerAction = "";
+        statusTicks = 0;
+        airTicks = 0;
+        scanWait = 0;
+        fakeOres = 0;
+        refillPos = null;
+        refillWait = 0;
+        wallTicks = 0;
+        MINE_SCAN.restart();
+        mineFound.clear();
     }
 
     /** Lava im Block, darueber oder daneben? Dann liefe sie nach dem Abbauen heraus. */
@@ -1000,8 +1196,56 @@ public class TestClient implements ClientModInitializer {
         lastSafe = p.blockPosition();
     }
 
+    private static int wallTicks;
+    private static BlockPos refillPos;
+    private static int refillWait;
+
+    /**
+     * Kopf steckt in einem Block (z.B. Kies oder Sand ist draufgefallen): sofort freigraben, bevor er erstickt.
+     * true = beschaeftigt.
+     */
+    private static boolean suffocating(Minecraft mc, LocalPlayer p) {
+        Level level = mc.level;
+        if (level == null || !p.isInWall()) {
+            if (wallTicks > 0) {
+                wallTicks = 0;
+                mc.options.keyAttack.setDown(false);
+            }
+            return false;
+        }
+        Vec3 eyeV = p.getEyePosition();
+        BlockPos eye = BlockPos.containing(eyeV);
+        BlockPos wall = null;
+        double w = p.getBbWidth() * 0.4;
+        for (BlockPos q : BlockPos.betweenClosed(BlockPos.containing(eyeV.x - w, eyeV.y, eyeV.z - w),
+                BlockPos.containing(eyeV.x + w, eyeV.y, eyeV.z + w))) {
+            BlockState bs = level.getBlockState(q);
+            if (!bs.isAir() && bs.isSuffocating(level, q) && bs.getDestroySpeed(level, q) >= 0) {
+                wall = q.immutable();
+                if (q.equals(eye)) break;
+            }
+        }
+        if (wall == null) return false; // nur Grundgestein o.ae.: da hilft kein Graben
+        if (Walker.isActive()) {
+            Walker.stop(mc);
+            walkTarget = null;
+        }
+        if (collecting) {
+            Pickup.stop(mc);
+            collecting = false;
+        }
+        stopMove(mc);
+        pickTool(p, level, wall);
+        if (wallTicks++ == 0) say(mc, "Steckt im Block – gräbt sich frei");
+        // im Block selbst trifft das Fadenkreuz in jede Richtung genau diesen Block, sonst hinschauen
+        boolean aimed = wall.equals(eye) || aimFast(p, wall.getX() + 0.5, wall.getY() + 0.5, wall.getZ() + 0.5, 15.0f);
+        mc.options.keyAttack.setDown(aimed);
+        return true;
+    }
+
     /** In Lava: springen und zurueck zum letzten sicheren Platz. Unter Wasser ohne Luft: auftauchen. */
     private static boolean emergency(Minecraft mc, LocalPlayer p) {
+        if (suffocating(mc, p)) return true;
         boolean lava = p.isInLava();
         boolean drowning = !lava && p.isUnderWater() && p.getAirSupply() < 90;
         if (!lava && !drowning) {
@@ -1114,11 +1358,10 @@ public class TestClient implements ClientModInitializer {
         int bestN = -1;
         for (int i = 0; i < 9; i++) {
             ItemStack st = inv.getItem(i);
-            if (st.isEmpty() || PlayerMods.badFood(st)) continue;
-            var food = st.get(DataComponents.FOOD);
-            if (food == null || st.is(Items.GOLDEN_APPLE) || st.is(Items.ENCHANTED_GOLDEN_APPLE)) continue;
-            if (food.nutrition() > bestN) {
-                bestN = food.nutrition();
+            if (!goodFood(st)) continue;
+            int n = st.get(DataComponents.FOOD).nutrition();
+            if (n > bestN) {
+                bestN = n;
                 best = i;
             }
         }
@@ -1196,15 +1439,26 @@ public class TestClient implements ClientModInitializer {
         var inv = p.getInventory();
         int cur = inv.getSelectedSlot();
         int best = cur;
-        double bestT = ticksWith(inv.getItem(cur), bs, hardness);
+        double bestT = ticksWith(inv.getItem(cur), bs, hardness) + gravelBias(inv.getItem(cur), bs);
         for (int i = 0; i < 9; i++) {
-            double t = ticksWith(inv.getItem(i), bs, hardness);
+            double t = ticksWith(inv.getItem(i), bs, hardness) + gravelBias(inv.getItem(i), bs);
             if (t < bestT - 0.5) {
                 best = i;
                 bestT = t;
             }
         }
         if (best != cur) inv.setSelectedSlot(best);
+    }
+
+    /** Kies: mit Behutsamkeit immer Kies, mit Glueck mehr Feuerstein - als kleiner Zuschlag auf die Abbauzeit. */
+    private static double gravelBias(ItemStack st, BlockState bs) {
+        if (st.isEmpty() || !bs.is(Blocks.GRAVEL)) return 0.0;
+        double bias = 0.0;
+        for (var h : st.getEnchantments().keySet()) {
+            if (h.is(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH)) bias -= 0.75;
+            if (h.is(net.minecraft.world.item.enchantment.Enchantments.FORTUNE)) bias += 2.0 * st.getEnchantments().getLevel(h);
+        }
+        return bias;
     }
 
     /**
@@ -1297,6 +1551,7 @@ public class TestClient implements ClientModInitializer {
     private static boolean isMinerJunk(ItemStack st) {
         if (st.isEmpty()) return false;
         Item it = st.getItem();
+        if (farmMode && it == Items.FLINT) return KiesFarm.throwFlint;
         if (selectedBlock != null && (it == selectedBlock.asItem() || selectedAlt != null && it == selectedAlt.asItem())) {
             return false;
         }
@@ -1314,10 +1569,10 @@ public class TestClient implements ClientModInitializer {
             invCooldown--;
             return false;
         }
-        if (!(blockMode ? blockCollect : areaCollect)) return false;
+        if (!farmMode && !(blockMode ? blockCollect : areaCollect)) return false;
         int free = freeSlots(p);
-        if (free > 1) return false;
-        if (blockMode && minerJunk) {
+        if (free > 1 && !farmMode) return false;
+        if (blockMode && (minerJunk || farmMode)) {
             var inv = p.getInventory();
             int build = 0;
             for (int i = 0; i < 36; i++) {
@@ -1335,7 +1590,7 @@ public class TestClient implements ClientModInitializer {
                 return false;
             }
         }
-        if (free == 0) {
+        if (free == 0 && !farmMode) {
             stopArea(mc, "Inventar voll – Abbau gestoppt");
             return true;
         }
@@ -1398,18 +1653,7 @@ public class TestClient implements ClientModInitializer {
             }
         }
         if (bestInv >= 0) {
-            // freier Hotbar-Platz, sonst einer ohne Werkzeug, Waffe, Essen, Fackeln oder Baubloecke
-            int to = -1;
-            for (int i = 0; i < 9 && to < 0; i++) {
-                if (inv.getItem(i).isEmpty()) to = i;
-            }
-            for (int i = 8; i >= 0 && to < 0; i--) {
-                ItemStack st = inv.getItem(i);
-                boolean keep = st.isDamageableItem() || Combat.isWeapon(st) || st.get(DataComponents.FOOD) != null
-                        || st.is(Items.TORCH) || st.is(Items.SOUL_TORCH)
-                        || st.getItem() instanceof BlockItem bi && isBuildBlock(bi.getBlock());
-                if (!keep) to = i;
-            }
+            int to = spareHotbarSlot(p);
             if (to < 0) to = inv.getSelectedSlot();
             PlayerMods.click(p, bestInv, to, "SWAP");
             invCooldown = 4;
@@ -1427,6 +1671,219 @@ public class TestClient implements ClientModInitializer {
             }
         }
         return false;
+    }
+
+    // ---------- Schlauer abbauen: Runde 3 ----------
+
+    /** Block-Modus: im Hintergrund alle geladenen Chunks nach dem Block durchsuchen (die naechsten zuerst). */
+    private static void scanTick(Level level, LocalPlayer p) {
+        if (!blockMode || selectedBlock == null || !(level instanceof ClientLevel cl)) return;
+        Block a = selectedBlock;
+        Block b = selectedAlt;
+        ChunkScan.StateTest test = st -> st.is(a) || b != null && st.is(b);
+        String key = BuiltInRegistries.BLOCK.getKey(a) + "|" + (b != null ? BuiltInRegistries.BLOCK.getKey(b) : "");
+        MINE_SCAN.tick(cl, p.blockPosition(), searchChunks * 16, searchHeight, searchHeight, false, test, key,
+                mineFound);
+    }
+
+    /**
+     * Naechstes Ziel aus der Hintergrund-Suche. Senkrecht zaehlt mehr (Graben nach oben/unten dauert), und
+     * verschuettete Bloecke kommen nach den freiliegenden (bei Anti-Xray deutlich spaeter).
+     */
+    private static BlockPos nearestFromScan(Level level, Entity p) {
+        BlockPos best = null;
+        double bestScore = Double.MAX_VALUE;
+        double buried = fakeOres >= 3 ? 12.0 : 3.0;
+        for (BlockPos pos : mineFound) {
+            double dist = Math.sqrt(Look.eyeDist2(p, pos));
+            if (dist - 1.0 > bestScore) break; // die Liste ist nach Abstand sortiert
+            long key = pos.asLong();
+            if (skipped.contains(key) || hopeless.contains(key) || unsafe.contains(key)) continue;
+            if (!isWanted(level, pos)) continue;
+            if (lavaNear(level, pos) || farmMode && fluidNear(level, pos)) {
+                unsafe.add(key);
+                continue;
+            }
+            double score = dist + 0.5 * Math.abs(pos.getY() + 0.5 - p.getY());
+            if (!exposed(level, pos)) score += buried;
+            if (farmMode && level.canSeeSky(pos.above())) score += 24.0; // lieber unter der Erde (Monster)
+            if (score < bestScore) {
+                bestScore = score;
+                best = pos;
+            }
+        }
+        return best;
+    }
+
+    /** Statuszeile ueber der Hotbar: was er gerade macht und wie viele Bloecke er noch kennt. */
+    private static void showStatus(Minecraft mc) {
+        if (!minerStatus || minerAction.isEmpty() || ++statusTicks < 10) return;
+        statusTicks = 0;
+        String head = farmMode ? Lang.t("Kies-Farm") : blockMode ? Lang.t("Block-Bot") : Lang.t("Bereich");
+        String text = head + " · " + Lang.t(minerAction);
+        if (blockMode) {
+            if (!farmMode) text += " · " + selectedBlockName();
+            if (!mineFound.isEmpty()) {
+                text += (farmMode ? " · " : ": ") + Lang.t("# in der Nähe").replace("#", Integer.toString(mineFound.size()));
+            }
+            if (farmMode && mc.player != null) text += " · " + KiesFarm.progress(mc.player);
+        }
+        showLine(mc, text);
+    }
+
+    /** Text ueber der Hotbar (auch fuer die Kies-Farm). */
+    static void showLine(Minecraft mc, String text) {
+        if (!minerStatus) return;
+        try {
+            mc.gui.hud.setOverlayMessage(Lang.literal(text), false);
+        } catch (RuntimeException e) {
+            minerStatus = false; // dann eben ohne Statuszeile
+        }
+    }
+
+    /** Gutes Essen (kein verdorbenes, keine goldenen Aepfel - die sind fuer Notfaelle)? */
+    private static boolean goodFood(ItemStack st) {
+        if (st.isEmpty() || PlayerMods.badFood(st)) return false;
+        if (st.is(Items.GOLDEN_APPLE) || st.is(Items.ENCHANTED_GOLDEN_APPLE)) return false;
+        return st.get(DataComponents.FOOD) != null;
+    }
+
+    /** Bald essen? (fuer das Bereitlegen etwas frueher als fuer das Essen selbst) */
+    private static boolean hungry(LocalPlayer p) {
+        if (p.isCreative()) return false;
+        int food = p.getFoodData().getFoodLevel();
+        int limit = Math.max(16, PlayerMods.autoEat ? PlayerMods.autoEatHunger : 14);
+        return food <= limit || food < 20 && p.getHealth() <= 10.0f;
+    }
+
+    /** Hotbar-Platz, den man belegen darf: frei, sonst einer ohne Werkzeug, Waffe, Essen, Fackeln, Baubloecke. */
+    private static int spareHotbarSlot(LocalPlayer p) {
+        var inv = p.getInventory();
+        for (int i = 0; i < 9; i++) {
+            if (inv.getItem(i).isEmpty()) return i;
+        }
+        for (int i = 8; i >= 0; i--) {
+            ItemStack st = inv.getItem(i);
+            boolean keep = st.isDamageableItem() || Combat.isWeapon(st) || st.get(DataComponents.FOOD) != null
+                    || st.is(Items.TORCH) || st.is(Items.SOUL_TORCH)
+                    || st.getItem() instanceof BlockItem bi && isBuildBlock(bi.getBlock());
+            if (!keep) return i;
+        }
+        return -1;
+    }
+
+    /** Kein Essen in der Hotbar, aber im Inventar: das nahrhafteste in die Hotbar holen. true = geholt. */
+    private static boolean fetchFood(LocalPlayer p) {
+        var inv = p.getInventory();
+        for (int i = 0; i < 9; i++) {
+            if (goodFood(inv.getItem(i))) return false; // schon da
+        }
+        int best = -1;
+        int bestN = -1;
+        for (int i = 9; i < 36; i++) {
+            ItemStack st = inv.getItem(i);
+            if (!goodFood(st)) continue;
+            int n = st.get(DataComponents.FOOD).nutrition();
+            if (n > bestN) {
+                bestN = n;
+                best = i;
+            }
+        }
+        if (best < 0) return false;
+        int to = spareHotbarSlot(p);
+        for (int i = 8; i >= 0 && to < 0; i--) {
+            // Hotbar voll mit wichtigen Sachen: dann lieber einen Stapel Bausteine ins Inventar
+            if (inv.getItem(i).getItem() instanceof BlockItem && i != inv.getSelectedSlot()) to = i;
+        }
+        if (to < 0) return false;
+        PlayerMods.click(p, best, to, "SWAP");
+        return true;
+    }
+
+    // ---------- Kies-Farm ----------
+
+    /** Wasser (oder andere Fluessigkeit) im Block, darueber oder daneben: dort nicht abbauen. */
+    private static boolean fluidNear(Level level, BlockPos pos) {
+        if (!level.getFluidState(pos).isEmpty()) return true;
+        for (BlockPos n : new BlockPos[] {pos.above(), pos.north(), pos.south(), pos.east(), pos.west()}) {
+            if (!level.getFluidState(n).isEmpty()) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Kies-Farm, kein Kies in Sicht: weitergraben statt aufhoeren. 40 Bloecke geradeaus (unter der Erde, an
+     * der Oberflaeche erst etwas nach unten); klappt es nicht, die naechste Richtung, nach mehreren
+     * Fehlschlaegen eine zufaellige. Sobald die Suche Kies findet, geht es dorthin.
+     */
+    private static void explore(Minecraft mc, Level level, LocalPlayer lp) {
+        minerAction = "Erkundet";
+        if (exploreGoal == null || !Walker.isActive()) {
+            int[][] dirs = {{0, 1}, {-1, 0}, {0, -1}, {1, 0}}; // wie Direction.get2DDataValue: S, W, N, O
+            if (exploreFails >= 4) {
+                exploreDir = CLICK_RNG.nextInt(4);
+                exploreFails = 0;
+            }
+            BlockPos f = lp.blockPosition();
+            int y = f.getY();
+            if (level.canSeeSky(f)) y = Math.max(level.getMinY() + 8, y - 12); // runter, weg von den Monstern
+            exploreGoal = new BlockPos(f.getX() + dirs[exploreDir & 3][0] * 40, y, f.getZ() + dirs[exploreDir & 3][1] * 40);
+            Walker.startDig(exploreGoal.getX(), exploreGoal.getY(), exploreGoal.getZ());
+            walkTarget = null;
+        }
+        String done;
+        try {
+            done = Walker.tick(mc, level, lp);
+        } catch (RuntimeException | LinkageError e) {
+            Safe.report("Laufen", e);
+            done = "Fehler";
+        }
+        if (done != null) {
+            Walker.stop(mc);
+            if (!Walker.ARRIVED.equals(done)) {
+                exploreFails++;
+                exploreDir = (exploreDir + 1) & 3;
+            }
+            exploreGoal = null;
+            // von der neuen Stelle aus alles noch einmal versuchen
+            skipped.clear();
+            retried = false;
+        }
+    }
+
+    /**
+     * Fuer die Kies-Farm ausserhalb des Abbauens (Befehle, Teleport, Lager): Lava, Monster und Hunger wie beim
+     * Block-Bot. true = beschaeftigt (der Tick ist vorbei).
+     */
+    static boolean minerGuard(Minecraft mc, LocalPlayer lp) {
+        Level level = mc.level;
+        if (level == null) return false;
+        if (eatCooldown > 0) eatCooldown--;
+        trackSafe(level, lp);
+        if (emergency(mc, lp)) return true;
+        if (minerEating) {
+            eatTick(mc, lp);
+            return true;
+        }
+        if (minerDefend && defend(mc, lp)) return true;
+        fighting = false;
+        if ((minerEat || PlayerMods.autoEat) && invCooldown == 0 && hungry(lp) && fetchFood(lp)) {
+            invCooldown = 4;
+            return true;
+        }
+        if (invCooldown > 0) invCooldown--;
+        if (minerEat && !PlayerMods.autoEat && eatCooldown == 0 && needFood(lp)) {
+            startEat(mc, lp);
+            return true;
+        }
+        return lp.isUsingItem();
+    }
+
+    /** Alle Tasten los (fuer die Kies-Farm). */
+    static void releaseKeys(Minecraft mc) {
+        if (minerEating) mc.options.keyUse.setDown(false);
+        minerEating = false;
+        releaseAll(mc);
     }
 
     // ---------- Bauen (Bruecken und Saeulen) ----------
@@ -1491,7 +1948,7 @@ public class TestClient implements ClientModInitializer {
                     if (hopeless.contains(key) || unsafe.contains(key)) continue;
                     if (!isWanted(level, pos)) continue;
                     if (Look.eyeDist2(p, pos) > CULL_SQ) continue;
-                    if (lavaNear(level, pos)) {
+                    if (lavaNear(level, pos) || farmMode && fluidNear(level, pos)) {
                         unsafe.add(key);
                         continue;
                     }
@@ -1519,6 +1976,8 @@ public class TestClient implements ClientModInitializer {
      * Radius von mehreren Chunks schnell.
      */
     private static BlockPos nearestOverall(Level level, Entity p) {
+        // Block-Modus: aus der Hintergrund-Suche (nur beim Start einmal direkt suchen, bevor die fertig ist)
+        if (blockMode && !quickCheck) return nearestFromScan(level, p);
         BlockPos best = null;
         double bestScore = Double.MAX_VALUE;
         BlockPos c = p.blockPosition();
@@ -1547,7 +2006,7 @@ public class TestClient implements ClientModInitializer {
                             continue;
                         }
                         // freiliegende Bloecke bevorzugen: verschuettete sind erst nach den Nachbarn dran
-                        if (!exposed(level, pos)) score += 3.0;
+                        if (!exposed(level, pos)) score += fakeOres >= 3 ? 12.0 : 3.0;
                         if (score < bestScore) {
                             bestScore = score;
                             best = pos;

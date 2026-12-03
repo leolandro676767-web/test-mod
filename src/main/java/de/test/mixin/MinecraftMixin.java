@@ -1,5 +1,6 @@
 package de.test.mixin;
 
+import de.test.PlayerMods;
 import de.test.Safe;
 import de.test.Walker;
 import de.test.WorldMods;
@@ -30,5 +31,11 @@ public abstract class MinecraftMixin {
     @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true, require = 0)
     private void test$moduleDig(boolean down, CallbackInfo ci) {
         if (Safe.test("Abbauen", WorldMods::digging)) ci.cancel();
+    }
+
+    /** No Mining Trace: nach dem normalen Zielen ein Wesen durch den Block dahinter ersetzen (26.2: pick ist hier). */
+    @Inject(method = "pick(F)V", at = @At("TAIL"), require = 0)
+    private void test$afterPick(float partialTicks, CallbackInfo ci) {
+        Safe.run("No Mining Trace", () -> PlayerMods.afterPick((Minecraft) (Object) this));
     }
 }

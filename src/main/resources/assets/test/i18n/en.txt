@@ -1623,3 +1623,103 @@
 1810	Always on: It never mines anything with lava behind it, never the floor under itself (unless there is solid ground right below) and nothing above its head with sand or gravel on top. If it falls into lava, it jumps back; out of air, it swims up; it backs away from hissing creepers. If Auto Eat is on, Auto Eat does the eating. It fetches better tools from the inventory and doesn't use almost broken ones. If the inventory is full, it stops.
 1811	Inventory full – mining stopped
 1812	No suitable tool left – mining stopped
+1813	Status above the hotbar
+1814	Always on: It never mines anything with lava behind it, never the floor under itself (unless there is solid ground right below) and nothing above its head with sand or gravel on top. If it falls into lava, it jumps back; out of air, it swims up; it backs away from hissing creepers. If Auto Eat is on, Auto Eat does the eating. It fetches food and better tools from the inventory and doesn't use almost broken tools. If the inventory is full, it stops.
+1815	Escaping
+1816	Fighting
+1817	The server probably shows fake ores (anti-xray) – it now prefers exposed ones
+1818	Searching
+1819	Walking there
+1820	Block bot
+1821	# nearby
+1822	Best profit: # (+% each)
+1823	Only profits
+1824	With profit
+1825	Profit: +# each
+1826	buy at # → sell at %
+1827	No item found yet that one shop sells cheaper than another one pays for it.
+1828	On the left are all items that a nearby shop sells cheaper than another one pays for them (compared per item). Click one: at the top you then see where to buy and where to sell.
+1831	Gravel Farm off
+1832	Gravel Farm on
+1833	Gravel Farm
+1834	Inventory full – off to storage
+1835	Not getting anywhere – starting over
+1836	Going to storage
+1837	Going back to the gravel
+1838	Waiting for the teleport
+1839	No teleport – sending the commands again
+1840	No teleport detected – carrying on anyway
+1841	Putting gravel into the chest
+1842	Gravel stored – back to the gravel
+1843	Waiting for room in storage
+1844	No empty chest left in storage – trying again every minute
+1845	Walking to the chest
+1846	Opening the chest
+1847	Died – respawning and going back to the gravel
+1848	Respawning
+1849	Mining gravel
+1850	Mines gravel until every inventory slot (except the hotbar) holds 64 gravel. Then it sends the commands to the storage, puts the gravel into empty chests, sends the commands back and carries on. It never stops by itself: if it gets stuck, it starts over; if it finds no gravel, it keeps digging underground.
+1851	Commands
+1852	To storage
+1853	Back to the gravel
+1854	Separate several commands with ; – they are sent one after another. Example to storage: delete the old home, set the new home, teleport to storage.
+1855	Pause between commands (seconds)
+1856	Wait for the teleport (seconds)
+1857	Storage
+1858	Look for chests within (blocks)
+1859	Keep 1 gravel in every inventory slot
+1860	It only uses empty chests or chests that already hold nothing but gravel. Chests with other things are left alone. In the storage it never mines or places anything.
+1861	Throw away flint
+1862	Start over when stuck this long (seconds)
+1863	No gravel next to water, preferably underground, digs straight to the next gravel. Search, tool, food, monsters and torches as set in the Block menu.
+1864	Block settings
+1865	Exploring
+1866	No shovel left – keeps digging by hand (slow)
+1867	Keeps getting stuck – going back to the gravel home
+1868	Still no teleport – keeps trying (check the commands in the Gravel Farm menu)
+1869	Looking for chests
+1870	Can't reach the chest – taking the next one
+1871	Trip #: # gravel stored – back to the gravel
+1873	Stored: # gravel in # trips · Deaths: # · Running for #
+1874	Going to storage now
+1875	Without a detected teleport it never stores anything: it then sends the teleport command again.
+1876	Remember full chests
+1877	Pause between clicks in the chest (ticks)
+1878	It only uses empty chests, barrels or chests that already hold only gravel. Chests with other things are left alone. In the storage it breaks and places nothing. Full chests are not opened again on the next trips (for 30 minutes).
+1879	No gravel next to water, preferably underground, digs straight to the next gravel. If it gets stuck three times in a row, it uses the command back to the gravel. It throws stone away so only gravel ends up in the inventory; it prefers a Silk Touch shovel over a Fortune one (Fortune gives more flint).
+1880	Go to storage now
+1883	Stuck in a block – digging free
+1884	No teleport detected – keeps mining here
+1885	Everything named
+1886	Search an item or type a name (renamed ones too)
+1887	Auto Fish: The hook doesn't land in the water. Look at the water and cast once yourself.
+1888	Cast automatically
+1889	If you hold the rod and it isn't cast, it casts it by itself after the pause (from the off hand only if the main hand is empty). If the hook lands on land, it reels it in and casts again, at most three times in a row.
+1890	Recast if nothing bites for this long (seconds, 0 = off)
+1891	Throw away the catch
+1892	Open the AutoDrop list
+1893	AutoDrop throws away chosen items, also by name: renamed items from your inventory are listed at the very top, or just type a name into the search box. AutoDrop has to be on for this.
+1894	Automatically eats the best food\nfrom the hotbar or the inventory.
+1895	Take food from the inventory
+1896	Auto Eat: eat in between
+1897	When it's hungry, it briefly stops fishing, eats (it also takes food from the inventory) and then casts again by itself. When it eats is set in Auto Eat.
+1898	Renamed too
+1899	Search name or item ID
+1900	AutoDrop: renamed items too (by item ID)
+1901	AutoDrop goes by the item ID. If the switch is on, it throws away every item with a chosen ID, even if it's renamed; off means it keeps renamed items. Renamed items from your inventory are listed at the very top, with their ID. AutoDrop has to be on for this.
+1902	Auto Fish: Not at the fishing spot. Set a command back in the Auto Fish menu (e.g. /home fishing) and cast once yourself.
+1903	Auto Fish: No fishing rod left.
+1904	Automation
+1905	Keep fishing after reconnecting
+1906	Command back to the fishing spot
+1907	/home fishing
+1908	Auto Reconnect: reconnect after a kick
+1909	Auto Respawn: respawn after death
+1910	After a disconnect, a death or a world change it carries on by itself: waits briefly until the world has loaded, goes back to the fishing spot (up to 48 blocks it walks, further away it sends the command, separate several with ;), looks in the same direction, takes a rod and casts. With Auto Reconnect and Auto Respawn this runs completely on its own.
+1911	Caught
+1912	Of which fish
+1913	Casts
+1914	Per hour
+1915	Show counter
+1916	Reset counter
+1917	Caught counts every catch that really ends up in the inventory (also junk and treasure), of which fish only cod, salmon, tropical fish and pufferfish. Casts counts every cast. If the info display is in the same corner, the counters go right below it.

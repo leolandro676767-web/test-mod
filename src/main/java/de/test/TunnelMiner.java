@@ -212,6 +212,7 @@ public final class TunnelMiner {
             hammerSlot = p.getInventory().getSelectedSlot();
             hammerName = held.getHoverName().getString();
         }
+        KiesFarm.off(mc);
         DebrisMiner.stop(mc, null);
         if (TestClient.areaActive) TestClient.stopArea(mc, null);
         TestClient.walking = false;

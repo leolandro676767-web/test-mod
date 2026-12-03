@@ -111,7 +111,12 @@ public class PickerScreen extends Screen {
     private int rows;
     private int px, py, pw, ph, lx, rx, leftW, rightW, listY, capY, footY;
     private EditBox searchBox;
-    private Button activeBtn, backBtn;
+    private Button activeBtn, backBtn, extraBtn;
+    private boolean showIds;      // Item-ID hinter dem Namen zeigen
+    private boolean showRenamed;  // umbenannte Items aus dem Inventar oben (mit ihrem Namen, gewaehlt wird die ID)
+    private String extraLabel;
+    private BooleanSupplier extraGet;
+    private Consumer<Boolean> extraSet;
 
     /**
      * @param active    optionaler "Aktiv"-Schalter des Moduls (null = keiner)
@@ -125,6 +130,27 @@ public class PickerScreen extends Screen {
         this.selection = selection;
         this.active = active;
         this.setActive = setActive;
+    }
+
+    /** Hinter jedem Namen die Item-ID zeigen (z.B. "Kabeljau · cod"): fuer Module, die nach der ID gehen. */
+    protected void showIds() {
+        showIds = true;
+    }
+
+    /** Umbenannte Items aus dem Inventar ganz oben zeigen, mit ihrem Namen im Spiel; gewaehlt wird ihre Item-ID. */
+    protected void showRenamed() {
+        showRenamed = true;
+    }
+
+    /** Ein zweiter Schalter in der Fusszeile neben "Aktiv". */
+    protected void extraToggle(String label, BooleanSupplier get, Consumer<Boolean> set) {
+        extraLabel = label;
+        extraGet = get;
+        extraSet = set;
+    }
+
+    private String label(Option o) {
+        return showIds && !o.id().isEmpty() ? o.name() + " \u00b7 " + o.id() : o.name();
     }
 
     // ---------- Daten ----------
@@ -184,7 +210,22 @@ public class PickerScreen extends Screen {
         for (Option o : options(kind)) {
             (inv.contains(o.iconItem()) ? first : rest).add(o);
         }
+        // umbenannte Items aus dem Inventar ganz oben, so wie sie im Spiel heissen (gewaehlt wird die Item-ID)
+        List<Option> named = new ArrayList<>();
+        if (showRenamed && kind == Kind.ITEM && this.minecraft != null && this.minecraft.player != null) {
+            Set<String> seen = new HashSet<>();
+            var inventory = this.minecraft.player.getInventory();
+            for (int i = 0; i < 41; i++) {
+                ItemStack st = inventory.getItem(i);
+                if (st.isEmpty() || !TestClient.renamed(st)) continue;
+                String shown = st.getHoverName().getString().replaceAll("\u00a7.", "").strip();
+                if (shown.isEmpty() || !seen.add(shown + "|" + st.getItem())) continue;
+                named.add(new Option(st.getItem(), "\u201E" + shown + "\u201C",
+                        shortId(BuiltInRegistries.ITEM.getKey(st.getItem()).toString()), st.getItem()));
+            }
+        }
         ordered.clear();
+        ordered.addAll(named);
         ordered.addAll(first);
         ordered.addAll(rest);
     }
@@ -230,6 +271,12 @@ public class PickerScreen extends Screen {
 
     /** Breite des laengsten Namens: danach richtet sich die Breite der Listen (nichts wird gekuerzt). */
     private int longestName() {
+        if (showIds) {
+            if (idWidth < 0) {
+                for (Option o : options(kind)) idWidth = Math.max(idWidth, this.font.width(label(o)));
+            }
+            return idWidth;
+        }
         Integer cached = NAME_W.get(kind);
         if (cached != null) return cached;
         int w = 0;
@@ -237,6 +284,8 @@ public class PickerScreen extends Screen {
         NAME_W.put(kind, w);
         return w;
     }
+
+    private static int idWidth = -1;
 
     // ---------- Vorschau ----------
 
@@ -297,7 +346,8 @@ public class PickerScreen extends Screen {
 
         if (searchBox == null) {
             searchBox = new EditBox(this.font, 0, 0, inner, 20, Lang.literal("Suchen"));
-            searchBox.setHint(Lang.literal(kind == Kind.ITEM ? "Alle Items durchsuchen"
+            searchBox.setHint(Lang.literal(showIds ? "Name oder Item-ID suchen"
+                    : kind == Kind.ITEM ? "Alle Items durchsuchen"
                     : kind == Kind.ENTITY ? "Alle Mobs durchsuchen" : "Alle Bl\u00f6cke durchsuchen"));
             searchBox.setMaxLength(40);
             searchBox.setValue(search);
@@ -359,6 +409,15 @@ public class PickerScreen extends Screen {
                 setActive.accept(!active.getAsBoolean());
                 TestConfig.save();
             }).bounds(lx, footY, activeW, 20).build());
+        }
+        extraBtn = null;
+        if (extraGet != null) {
+            int x = activeBtn != null ? activeBtn.getX() + activeBtn.getWidth() + 14 : lx;
+            int w = 16 + 6 + this.font.width(Lang.t(extraLabel)) + 4;
+            extraBtn = addWidget(Button.builder(Component.empty(), b -> {
+                extraSet.accept(!extraGet.getAsBoolean());
+                TestConfig.save();
+            }).bounds(x, footY, w, 20).build());
         }
         int backW = Math.max(72, Ui.buttonWidth(this.font, CommonComponents.GUI_BACK.getString()));
         backBtn = addWidget(Button.builder(CommonComponents.GUI_BACK, b -> onClose())
@@ -455,7 +514,7 @@ public class PickerScreen extends Screen {
             }
             if (a != null) {
                 if (icons) drawIcon(g, a, lx + 4, y + 3);
-                Ui.fitText(g, this.font, a.name(), lx + 26, y + 7, nameMaxL,
+                Ui.fitText(g, this.font, label(a), lx + 26, y + 7, nameMaxL,
                         chosen ? Theme.accent() : Ui.TEXT, true);
                 Ui.plusMinus(g, ab, ab.getX(), ab.getY(), true, ab.active, mouseX, mouseY);
             }
@@ -471,7 +530,7 @@ public class PickerScreen extends Screen {
             }
             if (s != null) {
                 if (icons) drawIcon(g, s, rx + 4, y + 3);
-                Ui.fitText(g, this.font, s.name(), rx + 26, y + 7, nameMaxR, Ui.TEXT, true);
+                Ui.fitText(g, this.font, label(s), rx + 26, y + 7, nameMaxR, Ui.TEXT, true);
                 Ui.plusMinus(g, db, db.getX(), db.getY(), false, true, mouseX, mouseY);
             }
         }
@@ -494,6 +553,16 @@ public class PickerScreen extends Screen {
             float st = Ui.ease(activeBtn, 1, on ? 1f : 0f, 0.35f);
             Ui.switchPill(g, activeBtn.getX(), activeBtn.getY() + 6, st);
             Ui.text(g, this.font, "Aktiv", activeBtn.getX() + 22, activeBtn.getY() + 6,
+                    Ui.lerp(Ui.lerp(Ui.MUTED, Ui.TEXT_ON, st), 0xFFFFFFFF, hv * 0.4f), true);
+        }
+        if (extraBtn != null) {
+            boolean on = extraGet.getAsBoolean();
+            boolean over = mouseX >= extraBtn.getX() && mouseX < extraBtn.getX() + extraBtn.getWidth()
+                    && mouseY >= extraBtn.getY() && mouseY < extraBtn.getY() + 20;
+            float hv = Ui.ease(extraBtn, 0, over ? 1f : 0f, 0.3f);
+            float st = Ui.ease(extraBtn, 1, on ? 1f : 0f, 0.35f);
+            Ui.switchPill(g, extraBtn.getX(), extraBtn.getY() + 6, st);
+            Ui.text(g, this.font, extraLabel, extraBtn.getX() + 22, extraBtn.getY() + 6,
                     Ui.lerp(Ui.lerp(Ui.MUTED, Ui.TEXT_ON, st), 0xFFFFFFFF, hv * 0.4f), true);
         }
         Ui.button(g, this.font, backBtn, mouseX, mouseY, Ui.STYLE_NORMAL);

@@ -89,6 +89,7 @@ public final class ShopScanner {
     public static boolean tracer = true;
     public static boolean panel = true;
     public static int corner = 0;               // InfoHud.CORNERS
+    public static boolean profitOnly = false;   // Suchfenster: nur Items, mit denen man Gewinn machen kann
 
     static final int C_BUY = 0xFF55FF7F;        // hier kaufen
     static final int C_SELL = 0xFFFFC23D;       // hier verkaufen
@@ -177,6 +178,8 @@ public final class ShopScanner {
         final List<Shop> buy = new ArrayList<>();    // guenstigste zuerst
         final List<Shop> sell = new ArrayList<>();   // teuerste zuerst
         int total;
+        Shop pBuy;     // hier billig kaufen ...
+        Shop pSell;    // ... und hier teurer verkaufen (null = kein Gewinn moeglich)
 
         View(String key, Item item, String title) {
             this.key = key;
@@ -187,6 +190,8 @@ public final class ShopScanner {
 
     private static View view;
     private static long viewAt;
+    private static String profitLine = "";      // Feld ohne gewaehltes Item: bester Gewinn ringsum
+    private static long profitAt;
     private static boolean viewDirty = true;
     /** In der Liste angeklickter Shop (Ziel mit Linie), NONE = keiner. */
     static long pinned = NONE;
@@ -286,6 +291,14 @@ public final class ShopScanner {
         }
         // 3. Vergleich fuer das gesuchte Item (oft genug, damit die Abstaende stimmen)
         if (viewDirty || now - viewAt > 500) computeView(mc);
+        if (view == null && panel && now - profitAt > 2000) {
+            profitAt = now;
+            Group best = null;
+            for (Group g : groups()) {
+                if (g.profit() && (best == null || g.gain > best.gain)) best = g;
+            }
+            profitLine = best == null ? "" : fill("Bester Gewinn: # (+% pro Stück)", best.name, money(best.gain));
+        }
         // 4. Speichern
         save(false);
     }
@@ -803,7 +816,46 @@ public final class ShopScanner {
         }
         v.buy.sort(Comparator.comparingDouble(Shop::buyEach).thenComparingDouble(s -> s.dist));
         v.sell.sort(Comparator.comparingDouble((Shop s) -> -s.sellEach()).thenComparingDouble(s -> s.dist));
+        List<Shop> all = new ArrayList<>(v.buy);
+        for (Shop s : v.sell) {
+            if (s.buy < 0) all.add(s);
+        }
+        Shop[] pair = bestPair(all);
+        if (pair != null) {
+            v.pBuy = pair[0];
+            v.pSell = pair[1];
+        }
         view = v;
+    }
+
+    /**
+     * Bestes Gewinn-Paar eines Items: der guenstigste Shop zum Kaufen und der teuerste zum Verkaufen, pro Stueck
+     * verglichen. Items mit #-Nummer (verzaubert, umbenannt) nur mit derselben Nummer. null = kein Gewinn.
+     */
+    static Shop[] bestPair(List<Shop> list) {
+        Map<String, Shop[]> byCode = new HashMap<>();
+        for (Shop s : list) {
+            Shop[] p = byCode.computeIfAbsent(s.code, k -> new Shop[2]);
+            double b = s.buyEach();
+            double v = s.sellEach();
+            if (b >= 0 && (p[0] == null || b < p[0].buyEach() || b == p[0].buyEach() && s.dist < p[0].dist)) p[0] = s;
+            if (v >= 0 && (p[1] == null || v > p[1].sellEach() || v == p[1].sellEach() && s.dist < p[1].dist)) p[1] = s;
+        }
+        Shop[] best = null;
+        double bestGain = 1e-9;
+        for (Shop[] p : byCode.values()) {
+            if (p[0] == null || p[1] == null) continue;
+            double gain = p[1].sellEach() - p[0].buyEach();
+            if (gain > bestGain) {
+                bestGain = gain;
+                best = p;
+            }
+        }
+        return best;
+    }
+
+    static double gain(Shop[] pair) {
+        return pair == null ? 0 : pair[1].sellEach() - pair[0].buyEach();
     }
 
     private static double dist(Shop s, double px, double pz) {
@@ -821,6 +873,9 @@ public final class ShopScanner {
         int count;
         double minBuy = -1;     // guenstigster Kauf pro Stueck
         double maxSell = -1;    // teuerster Verkauf pro Stueck
+        final List<Shop> list = new ArrayList<>();
+        Shop[] pair;            // Gewinn: hier kaufen [0], dort verkaufen [1]; null = keiner
+        double gain;            // Gewinn pro Stueck
 
         Group(String key, Item item, String name) {
             this.key = key;
@@ -829,7 +884,7 @@ public final class ShopScanner {
         }
 
         boolean profit() {
-            return minBuy >= 0 && maxSell > minBuy;
+            return pair != null;
         }
     }
 
@@ -845,7 +900,8 @@ public final class ShopScanner {
         }
         for (Shop s : shops.values()) {
             if (!special && !s.code.isEmpty()) continue;
-            if (range > 0 && dist(s, px, pz) > range) continue;
+            s.dist = dist(s, px, pz);
+            if (range > 0 && s.dist > range) continue;
             Group g = map.get(s.key);
             if (g == null) {
                 String id = s.item != null ? ShopText.flat(BuiltInRegistries.ITEM.getKey(s.item).getPath()) : "";
@@ -860,8 +916,13 @@ public final class ShopScanner {
             double v = s.sellEach();
             if (b >= 0 && (g.minBuy < 0 || b < g.minBuy)) g.minBuy = b;
             if (v >= 0 && v > g.maxSell) g.maxSell = v;
+            g.list.add(s);
         }
         List<Group> out = new ArrayList<>(map.values());
+        for (Group g : out) {
+            g.pair = bestPair(g.list);
+            g.gain = gain(g.pair);
+        }
         out.sort(Comparator.comparing((Group g) -> g.name, String.CASE_INSENSITIVE_ORDER));
         return out;
     }
@@ -1037,6 +1098,10 @@ public final class ShopScanner {
             title = "Shop Scanner";
             lines.add(fill("# Shops gefunden", shops.size()));
             colors.add(Ui.TEXT);
+            if (!profitLine.isEmpty()) {
+                lines.add(profitLine);
+                colors.add(C_PROFIT);
+            }
             lines.add(Lang.t("Item eingeben: Menü → Shop Scanner"));
             colors.add(Ui.MUTED);
         } else {
@@ -1057,9 +1122,8 @@ public final class ShopScanner {
                 lines.add(Lang.t("Verkaufen") + ": " + offer(s, false) + "  ·  " + s.owner + "  ·  " + distance(s.dist));
                 colors.add(C_SELL);
             }
-            if (!v.buy.isEmpty() && !v.sell.isEmpty() && v.sell.get(0).sellEach() > v.buy.get(0).buyEach()) {
-                lines.add(fill("Gewinn möglich: +# pro Stück",
-                        money(v.sell.get(0).sellEach() - v.buy.get(0).buyEach())));
+            if (v.pBuy != null) {
+                lines.add(fill("Gewinn möglich: +# pro Stück", money(v.pSell.sellEach() - v.pBuy.buyEach())));
                 colors.add(C_PROFIT);
             }
             lines.add(shopCount(v.total) + "  ·  " + scanText());
@@ -1160,11 +1224,12 @@ final class ShopScreen extends Screen {
     private static final int MAX_EXTRA = 150;   // beim Tippen hoechstens so viele Items ohne Shop
 
     /** Eine Zeile links: ein Item (mit oder ohne gefundene Shops). */
-    private record Entry(String key, Item item, String name, int count, boolean profit) {
+    private record Entry(String key, Item item, String name, int count, boolean profit, double gain) {
     }
 
     /** Eine Zeile rechts: Ueberschrift (rank -1), Hinweis (rank -2) oder ein Shop. */
     private record Row(ShopScanner.Shop shop, boolean buy, int rank, String text) {
+        // rank: -1 Ueberschrift, -2 Hinweis, -3 Gewinn (kaufen hier, verkaufen dort), sonst Platz in der Liste
     }
 
     private final Screen parent;
@@ -1195,6 +1260,7 @@ final class ShopScreen extends Screen {
     private final List<Button> leftBtns = new ArrayList<>();
     private final List<Button> rightBtns = new ArrayList<>();
     private Button activeBtn;
+    private Button profitBtn;
     private Button settingsBtn;
     private Button backBtn;
     private final Map<AbstractWidget, Integer> baseY = new LinkedHashMap<>();
@@ -1216,13 +1282,16 @@ final class ShopScreen extends Screen {
         left.clear();
         Set<String> keys = new HashSet<>();
         for (ShopScanner.Group g : groups) {
+            if (ShopScanner.profitOnly && !g.profit()) continue;
             if (!q.isEmpty() && !g.name.toLowerCase(Locale.ROOT).contains(q) && (qf.isEmpty() || !g.search.contains(qf))) {
                 continue;
             }
-            left.add(new Entry(g.key, g.item, g.name, g.count, g.profit()));
+            left.add(new Entry(g.key, g.item, g.name, g.count, g.profit(), g.gain));
             keys.add(g.key);
         }
-        if (!qf.isEmpty()) {
+        // Gewinne: der groesste Gewinn pro Stueck zuerst
+        if (ShopScanner.profitOnly) left.sort((a, b) -> Double.compare(b.gain(), a.gain()));
+        if (!qf.isEmpty() && !ShopScanner.profitOnly) {
             // beim Tippen: auch Items, fuer die (noch) kein Shop gefunden wurde
             int extra = 0;
             for (ShopScanner.ItemInfo i : ShopScanner.allItems()) {
@@ -1233,7 +1302,7 @@ final class ShopScreen extends Screen {
                         && !i.nameFlat().contains(qf)) {
                     continue;
                 }
-                left.add(new Entry(key, i.item(), i.name(), 0, false));
+                left.add(new Entry(key, i.item(), i.name(), 0, false, 0));
                 keys.add(key);
                 extra++;
             }
@@ -1251,6 +1320,7 @@ final class ShopScreen extends Screen {
             v = ShopScanner.view();
         }
         if (v == null) return;
+        if (v.pBuy != null) right.add(new Row(null, true, -3, null));
         right.add(new Row(null, true, -1, Lang.t("Kaufen – günstigste zuerst") + " (" + v.buy.size() + ")"));
         if (v.buy.isEmpty()) right.add(new Row(null, true, -2, Lang.t("Noch kein Shop gefunden, der es verkauft")));
         for (int i = 0; i < v.buy.size(); i++) right.add(new Row(v.buy.get(i), true, i, null));
@@ -1338,7 +1408,15 @@ final class ShopScreen extends Screen {
             searchBox.setValue(search);
             searchBox.setResponder(this::onSearch);
         }
-        searchBox.setWidth(inner);
+        String pl = Lang.t("Nur Gewinne");
+        int pbW = Math.max(80, Ui.buttonWidth(this.font, pl));
+        profitBtn = addWidget(Button.builder(Component.literal(pl), b -> {
+            ShopScanner.profitOnly = !ShopScanner.profitOnly;
+            scrollL = 0;
+            TestConfig.save();
+            refresh();
+        }).bounds(lx + inner - pbW, py + searchRel, pbW, 20).build());
+        searchBox.setWidth(inner - pbW - 6);
         searchBox.setX(lx);
         searchBox.setY(py + searchRel);
         addWidget(searchBox); // gezeichnet wird es von uns selbst (ueber dem Panel)
@@ -1354,6 +1432,13 @@ final class ShopScreen extends Screen {
             }).bounds(lx, y, leftW - LANE, ROW).build()));
             rightBtns.add(addWidget(Button.builder(Component.empty(), b -> {
                 Row row = rightAt(r);
+                if (row != null && row.rank() == -3) {
+                    // Gewinn: erst zum Kaufen-Shop, beim zweiten Klick zum Verkaufen-Shop
+                    ShopScanner.View v = ShopScanner.view();
+                    if (v == null || v.pBuy == null) return;
+                    ShopScanner.pinned = ShopScanner.pinned == v.pBuy.pos ? v.pSell.pos : v.pBuy.pos;
+                    return;
+                }
                 if (row == null || row.shop() == null) return;
                 ShopScanner.pinned = ShopScanner.pinned == row.shop().pos ? ShopScanner.NONE : row.shop().pos;
             }).bounds(rx, y, rightW - LANE, ROW).build()));
@@ -1484,7 +1569,8 @@ final class ShopScreen extends Screen {
         raw(g, ShopScanner.status(), lx + 2, statusY + d, pw - 2 * PAD - 4, Ui.MUTED);
 
         // Ueberschriften
-        String leftCap = search.isBlank() ? Lang.t("Gefundene Items") + ": " + left.size()
+        String leftCap = ShopScanner.profitOnly ? Lang.t("Mit Gewinn") + ": " + left.size()
+                : search.isBlank() ? Lang.t("Gefundene Items") + ": " + left.size()
                 : Lang.t("Treffer") + ": " + left.size();
         raw(g, leftCap, lx + 2, capY + d, leftW - LANE - 4, Ui.MUTED);
         String rightCap = ShopScanner.target.isEmpty() ? Lang.t("Shops")
@@ -1511,7 +1597,8 @@ final class ShopScreen extends Screen {
                     Ui.roundRect(g, lx, y, leftW - LANE, ROW - 1, 3, Ui.withA(0xFFFFFF, Math.round(0x12 * hv)));
                 }
                 if (icons) drawIcon(g, e.item(), e.name(), lx + 4, y + 3);
-                String cnt = e.count() == 0 ? Lang.t("kein Shop") : ShopScanner.shopCount(e.count());
+                String cnt = ShopScanner.profitOnly ? "+" + ShopScanner.fill("# pro Stück", ShopScanner.money(e.gain()))
+                        : e.count() == 0 ? Lang.t("kein Shop") : ShopScanner.shopCount(e.count());
                 int cw = this.font.width(cnt);
                 int cx = lx + leftW - LANE - 6 - cw;
                 g.text(this.font, cnt, cx, y + 7, Ui.mul(e.profit() ? ShopScanner.C_PROFIT
@@ -1522,9 +1609,24 @@ final class ShopScreen extends Screen {
             // rechts: Shops
             Row row = rightAt(r);
             Button rb = rightBtns.get(r);
-            rb.active = row != null && row.shop() != null;
+            rb.active = row != null && (row.shop() != null || row.rank() == -3);
             if (row == null) continue;
             int rw = rightW - LANE;
+            if (row.rank() == -3) {
+                ShopScanner.View v = ShopScanner.view();
+                if (v == null || v.pBuy == null) continue;
+                boolean over = mouseX >= rx && mouseX < rx + rw && mouseY >= y && mouseY < y + ROW;
+                Ui.roundRect(g, rx, y, rw, ROW - 1, 3, Ui.withA(ShopScanner.C_PROFIT, over ? 0x40 : 0x24));
+                raw(g, ShopScanner.fill("Gewinn: +# pro Stück", ShopScanner.money(v.pSell.sellEach() - v.pBuy.buyEach())),
+                        rx + 4, y + 2, rw - 8, ShopScanner.C_PROFIT);
+                String a = (v.pBuy.owner.isEmpty() ? "?" : v.pBuy.owner) + " (" + ShopScanner.distance(
+                        Math.hypot(BlockPos.getX(v.pBuy.pos) + 0.5 - ppx, BlockPos.getZ(v.pBuy.pos) + 0.5 - ppz)) + ")";
+                String b2 = (v.pSell.owner.isEmpty() ? "?" : v.pSell.owner) + " (" + ShopScanner.distance(
+                        Math.hypot(BlockPos.getX(v.pSell.pos) + 0.5 - ppx, BlockPos.getZ(v.pSell.pos) + 0.5 - ppz)) + ")";
+                raw(g, ShopScanner.fill("kaufen bei # → verkaufen bei %", a, b2), rx + 4, y + 12, rw - 8,
+                        Ui.withA(Ui.TEXT, 0xD0));
+                continue;
+            }
             if (row.shop() == null) {
                 int col = row.rank() == -1 ? (row.buy() ? ShopScanner.C_BUY : ShopScanner.C_SELL) : Ui.MUTED;
                 raw(g, row.text(), rx + 4, y + 8, rw - 8, col);
@@ -1556,13 +1658,17 @@ final class ShopScreen extends Screen {
             raw(g, more, rx + 4 + ow + 8, y + 12, rw - ow - 16, Ui.withA(Ui.MUTED, 0xD0));
         }
         if (left.isEmpty()) {
-            String msg = !search.isBlank() ? "Kein Item mit diesem Namen."
+            String msg = ShopScanner.profitOnly
+                    ? "Noch kein Item gefunden, das ein Shop günstiger verkauft, als ein anderer dafür zahlt."
+                    : !search.isBlank() ? "Kein Item mit diesem Namen."
                     : !ShopScanner.enabled ? "Der Scanner ist aus. Schalte ihn unten mit „Aktiv“ ein oder wähle oben ein Item."
                     : "Noch keine Shops gefunden. Lauf an Shop-Schildern vorbei: gelesen wird alles in deiner Sichtweite.";
             hint(g, msg, lx + 4, listY + d + 6, leftW - LANE - 8);
         }
         if (ShopScanner.target.isEmpty()) {
-            hint(g, "Wähle links ein Item oder tippe oben seinen Namen ein. Erst dann werden Shops markiert.",
+            hint(g, ShopScanner.profitOnly
+                    ? "Links stehen alle Items, die ein Shop in der Nähe günstiger verkauft, als ein anderer dafür zahlt (pro Stück verglichen). Klick eins an: oben steht dann, wo du kaufst und wo du verkaufst."
+                    : "Wähle links ein Item oder tippe oben seinen Namen ein. Erst dann werden Shops markiert.",
                     rx + 4, listY + d + 6, rightW - LANE - 8);
         }
         listBar(g, "shopL", lx + leftW - LANE, listY + d, left.size(), scrollL, mouseX, mouseY);
@@ -1579,6 +1685,7 @@ final class ShopScreen extends Screen {
         Ui.text(g, this.font, "Aktiv", activeBtn.getX() + 22, activeBtn.getY() + 6,
                 Ui.lerp(Ui.lerp(Ui.MUTED, Ui.TEXT_ON, st), 0xFFFFFFFF, hvA * 0.4f), true);
         Ui.button(g, this.font, settingsBtn, mouseX, mouseY, Ui.STYLE_NORMAL);
+        Ui.button(g, this.font, profitBtn, mouseX, mouseY, ShopScanner.profitOnly ? Ui.STYLE_PRIMARY : Ui.STYLE_NORMAL);
         Ui.button(g, this.font, backBtn, mouseX, mouseY, Ui.STYLE_NORMAL);
         Ui.alpha = 1f;
 
@@ -1666,7 +1773,15 @@ final class ShopText {
      * Erkannt wird "B 150", "S54", "S 120 : B150", "10 B : 5 S", "B Free", "B 1.5k".
      */
     static double[] prices(String line) {
-        String u = line.toLowerCase(java.util.Locale.ROOT);
+        String u = line.toLowerCase(java.util.Locale.ROOT).strip();
+        if (u.indexOf(':') < 0 && u.indexOf('|') < 0) {
+            // ohne Trenner: "B 10 S 5" bzw. "10 B 5 S" - Trenner zwischen den beiden Angaben einfuegen
+            if (!u.isEmpty() && Character.isLetter(u.charAt(0))) {
+                u = u.replaceAll("([\\dkm])\\s+(?=(?:buy|sell|b|s|k|v)\\s*\\d)", "$1:");
+            } else {
+                u = u.replaceAll("(?<=\\d)(\\s*(?:buy|sell|b|s|k|v))\\s+(?=\\d)", "$1:");
+            }
+        }
         double buy = -1;
         double sell = -1;
         boolean any = false;
@@ -1736,8 +1851,15 @@ final class ShopText {
             s = s.replace(String.valueOf(thou), "").replace(dec, '.');
         } else if (dots + commas > 1) {
             s = s.replace(".", "").replace(",", ""); // "1.000.000": nur Tausender-Punkte
-        } else {
-            s = s.replace(',', '.');
+        } else if (dots + commas == 1) {
+            int sep = Math.max(s.indexOf('.'), s.indexOf(','));
+            String head = s.substring(0, sep);
+            // "1.000" / "2,500": genau drei Ziffern dahinter = Tausender (ausser "0.125")
+            if (s.length() - sep - 1 == 3 && !head.isEmpty() && !head.equals("0") && head.length() <= 3) {
+                s = head + s.substring(sep + 1);
+            } else {
+                s = s.replace(',', '.');
+            }
         }
         if (s.startsWith(".") || s.endsWith(".")) return -1;
         try {

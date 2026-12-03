@@ -14,10 +14,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(Camera.class)
 public abstract class CameraMixin {
-    @Inject(method = "getMaxZoom(D)D", at = @At("HEAD"), cancellable = true, require = 0)
-    private void test$maxZoom(double startingDistance, CallbackInfoReturnable<Double> cir) {
+    // 26.2: getMaxZoom rechnet mit float (vorher double) - mit der alten Signatur griff das nie
+    @Inject(method = "getMaxZoom(F)F", at = @At("HEAD"), cancellable = true, require = 0)
+    private void test$maxZoom(float startingDistance, CallbackInfoReturnable<Float> cir) {
         if (Safe.test("Camera Tweaks", () -> RenderMods.cameraTweaks && RenderMods.cameraNoClip)) {
-            cir.setReturnValue((double) RenderMods.cameraDistance);
+            cir.setReturnValue((float) RenderMods.cameraDistance);
         }
     }
 

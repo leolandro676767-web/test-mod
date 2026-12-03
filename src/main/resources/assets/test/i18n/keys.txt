@@ -1812,3 +1812,108 @@
 1810	Immer an: Er baut nichts ab, hinter dem Lava ist, nicht den Boden unter sich (außer darunter ist gleich wieder fester Boden) und nichts über dem Kopf, auf dem Sand oder Kies liegt. Fällt er in Lava, springt er zurück, ohne Luft taucht er auf, vor zischenden Creepern weicht er zurück. Ist Auto Eat an, isst Auto Eat. Bessere Werkzeuge holt er aus dem Inventar, fast kaputte nimmt er nicht. Ist das Inventar voll, hält er an.
 1811	Inventar voll – Abbau gestoppt
 1812	Kein passendes Werkzeug mehr – Abbau gestoppt
+1813	Status über der Hotbar
+1814	Immer an: Er baut nichts ab, hinter dem Lava ist, nicht den Boden unter sich (außer darunter ist gleich wieder fester Boden) und nichts über dem Kopf, auf dem Sand oder Kies liegt. Fällt er in Lava, springt er zurück, ohne Luft taucht er auf, vor zischenden Creepern weicht er zurück. Ist Auto Eat an, isst Auto Eat. Essen und bessere Werkzeuge holt er aus dem Inventar, fast kaputte nimmt er nicht. Ist das Inventar voll, hält er an.
+1815	Flüchtet
+1816	Kämpft
+1817	Der Server zeigt wohl falsche Erze (Anti-Xray) – er nimmt jetzt zuerst freiliegende
+1818	Sucht
+1819	Läuft hin
+1820	Block-Bot
+1821	# in der Nähe
+1822	Bester Gewinn: # (+% pro Stück)
+1823	Nur Gewinne
+1824	Mit Gewinn
+1825	Gewinn: +# pro Stück
+1826	kaufen bei # → verkaufen bei %
+1827	Noch kein Item gefunden, das ein Shop günstiger verkauft, als ein anderer dafür zahlt.
+1828	Links stehen alle Items, die ein Shop in der Nähe günstiger verkauft, als ein anderer dafür zahlt (pro Stück verglichen). Klick eins an: oben steht dann, wo du kaufst und wo du verkaufst.
+1829	/delhome kies; /sethome kies; /home lager
+1830	/home kies
+1831	Kies-Farm aus
+1832	Kies-Farm an
+1833	Kies-Farm
+1834	Inventar voll – ab ins Lager
+1835	Kommt nicht weiter – fängt von vorne an
+1836	Fährt ins Lager
+1837	Fährt zurück zum Kies
+1838	Wartet auf den Teleport
+1839	Kein Teleport – schickt die Befehle nochmal
+1840	Kein Teleport erkannt – macht trotzdem weiter
+1841	Legt Kies in die Kiste
+1842	Kies eingelagert – zurück zum Kies
+1843	Wartet auf Platz im Lager
+1844	Keine leere Kiste mehr im Lager – versucht es jede Minute wieder
+1845	Läuft zur Kiste
+1846	Öffnet die Kiste
+1847	Gestorben – steht wieder auf und fährt zurück zum Kies
+1848	Steht wieder auf
+1849	Baut Kies ab
+1850	Baut Kies ab, bis jeder Inventar-Platz (außer der Hotbar) 64 Kies hat. Dann schickt er die Befehle zum Lager, legt den Kies in leere Kisten, schickt die Befehle zurück und macht weiter. Er hört nie von selbst auf: Hängt er fest, fängt er von vorne an, findet er keinen Kies, gräbt er unter der Erde weiter.
+1851	Befehle
+1852	Zum Lager
+1853	Zurück zum Kies
+1854	Mehrere Befehle mit ; trennen, sie gehen nacheinander raus. Beispiel zum Lager: altes Home löschen, neues Home setzen, zum Lager teleportieren.
+1855	Pause zwischen Befehlen (Sekunden)
+1856	Auf den Teleport warten (Sekunden)
+1857	Lager
+1858	Kisten suchen im Umkreis (Blöcke)
+1859	In jedem Inventar-Platz 1 Kies lassen
+1860	Er legt nur in leere Kisten oder Kisten, in denen schon nur Kies liegt. Kisten mit anderen Sachen lässt er in Ruhe. Im Lager baut er nichts ab und setzt nichts.
+1861	Feuerstein wegwerfen
+1862	Von vorne, wenn er so lange hängt (Sekunden)
+1863	Kein Kies an Wasser, lieber unter der Erde, gräbt sich direkt zum nächsten Kies. Suche, Werkzeug, Essen, Monster und Fackeln wie im Block-Menü eingestellt.
+1864	Block-Einstellungen
+1865	Erkundet
+1866	Keine Schaufel mehr – baut mit der Hand weiter (langsam)
+1867	Hängt immer wieder fest – fährt zurück zum Kies-Home
+1868	Immer noch kein Teleport – versucht es weiter (Befehle im Kies-Farm-Menü prüfen)
+1869	Sucht Kisten
+1870	Kommt an die Kiste nicht ran – nimmt die nächste
+1871	Fahrt #: # Kies eingelagert – zurück zum Kies
+1872	~ min
+1873	Eingelagert: # Kies in # Fahrten · Tode: # · Läuft seit #
+1874	Fährt jetzt ins Lager
+1875	Ohne erkannten Teleport legt er nie etwas ab: Er schickt dann den Teleport-Befehl noch einmal.
+1876	Volle Kisten merken
+1877	Pause zwischen Klicks in der Kiste (Ticks)
+1878	Er legt nur in leere Kisten, Fässer oder Kisten, in denen schon nur Kies liegt. Kisten mit anderen Sachen lässt er in Ruhe. Im Lager baut er nichts ab und setzt nichts. Volle Kisten öffnet er bei den nächsten Fahrten nicht noch einmal (30 Minuten lang).
+1879	Kein Kies an Wasser, lieber unter der Erde, gräbt sich direkt zum nächsten Kies. Hängt er dreimal hintereinander fest, fährt er mit dem Befehl zurück zum Kies. Gestein wirft er weg, damit nur Kies ins Inventar kommt; eine Schaufel mit Behutsamkeit nimmt er lieber als eine mit Glück (sonst gibt es mehr Feuerstein).
+1880	Jetzt ins Lager
+1881	([\dkm])\s+(?=(?:buy|sell|b|s|k|v)\s*\d)
+1882	(?<=\d)(\s*(?:buy|sell|b|s|k|v))\s+(?=\d)
+1883	Steckt im Block – gräbt sich frei
+1884	Kein Teleport erkannt – baut hier weiter
+1885	Alles mit Namen
+1886	Item suchen oder Namen eingeben (auch umbenannte)
+1887	Auto Fish: Der Haken landet nicht im Wasser. Schau aufs Wasser und wirf einmal selbst aus.
+1888	Automatisch auswerfen
+1889	Hast du die Angel in der Hand und sie ist nicht ausgeworfen, wirft er sie nach der Pause selbst aus (aus der zweiten Hand nur, wenn die Haupthand leer ist). Landet der Haken an Land, holt er ihn ein und wirft noch mal, höchstens dreimal hintereinander.
+1890	Neu werfen, wenn so lange nichts beißt (Sekunden, 0 = aus)
+1891	Fang wegwerfen
+1892	AutoDrop-Liste öffnen
+1893	AutoDrop wirft gewählte Items weg, auch nach Namen: Umbenannte Items aus dem Inventar stehen dort ganz oben, oder einfach einen Namen ins Suchfeld tippen. AutoDrop muss dafür an sein.
+1894	Isst automatisch das beste Essen\naus der Hotbar oder dem Inventar.
+1895	Essen aus dem Inventar holen
+1896	Auto Eat: zwischendurch essen
+1897	Hat er Hunger, hört er kurz auf zu angeln, isst (Essen holt er auch aus dem Inventar) und wirft danach von selbst wieder aus. Wann er isst, stellst du bei Auto Eat ein.
+1898	Auch umbenannte
+1899	Name oder Item-ID suchen
+1900	AutoDrop: auch umbenannte Items (nach Item-ID)
+1901	AutoDrop geht nach der Item-ID. Ist der Schalter an, wirft er jedes Item mit einer gewählten ID weg, auch wenn es umbenannt ist; aus heißt, umbenannte Items behält er. Umbenannte Items aus dem Inventar stehen in der Liste ganz oben, mit ihrer ID. AutoDrop muss dafür an sein.
+1902	Auto Fish: Nicht am Angelplatz. Stell im Auto-Fish-Menü einen Befehl zurück ein (z.B. /home angeln) und wirf einmal selbst aus.
+1903	Auto Fish: Keine Angel mehr da.
+1904	Automatik
+1905	Nach dem Verbinden weiter angeln
+1906	Befehl zurück zum Angelplatz
+1907	/home angeln
+1908	Auto Reconnect: nach Rauswurf neu verbinden
+1909	Auto Respawn: nach dem Tod wiederbeleben
+1910	Nach einem Verbindungsabbruch, dem Tod oder einem Weltwechsel macht er von selbst weiter: kurz warten, bis die Welt geladen ist, zurück an den Angelplatz (bis 48 Blöcke läuft er, weiter weg schickt er den Befehl, mehrere mit ; trennen), in dieselbe Richtung schauen, Angel nehmen und auswerfen. Mit Auto Reconnect und Auto Respawn läuft das komplett allein.
+1911	Gefangen
+1912	Davon Fische
+1913	Würfe
+1914	Pro Stunde
+1915	Zähler anzeigen
+1916	Zähler zurücksetzen
+1917	Gefangen zählt jeden Fang, der wirklich im Inventar landet (auch Müll und Schätze), davon Fische nur Kabeljau, Lachs, Tropenfisch und Kugelfisch. Würfe zählt jedes Auswerfen. Ist die Info-Anzeige in derselben Ecke, kommen die Zähler direkt darunter.

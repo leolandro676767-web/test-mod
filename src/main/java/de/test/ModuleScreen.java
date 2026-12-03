@@ -31,11 +31,17 @@ public class ModuleScreen extends Form {
     }
 }
 
-/** AutoDrop: jedes Item des Spiels waehlbar, das automatisch aus dem Inventar gedroppt wird. */
+/**
+ * AutoDrop: jedes Item des Spiels waehlbar, das automatisch aus dem Inventar gedroppt wird. Es zaehlt die Item-ID;
+ * "Auch umbenannte" entscheidet, ob umbenannte Items mit dieser ID (z.B. besondere Fische vom Server) mitfliegen.
+ */
 class DropScreen extends PickerScreen {
     public DropScreen(Screen parent) {
         super(parent, "AutoDrop", Kind.ITEM, ofSet(TestClient.dropItems),
                 () -> TestClient.autoDrop, v -> TestClient.autoDrop = v);
+        showIds();
+        showRenamed();
+        extraToggle("Auch umbenannte", () -> TestClient.dropRenamed, v -> TestClient.dropRenamed = v);
     }
 }
 
@@ -117,23 +123,23 @@ class BlockPickScreen extends PickerScreen {
         return new Selection() {
             @Override
             public boolean contains(Object value) {
-                return value == TestClient.selectedBlock;
+                return value == TestClient.userBlock();
             }
 
             @Override
             public void add(Object value) {
-                TestClient.selectedBlock = (Block) value;
+                TestClient.setUserBlock((Block) value);
             }
 
             @Override
             public void remove(Object value) {
-                if (value == TestClient.selectedBlock) TestClient.selectedBlock = null;
+                if (value == TestClient.userBlock()) TestClient.setUserBlock(null);
             }
 
             @Override
             public List<Object> values() {
                 List<Object> out = new ArrayList<>();
-                if (TestClient.selectedBlock != null) out.add(TestClient.selectedBlock);
+                if (TestClient.userBlock() != null) out.add(TestClient.userBlock());
                 return out;
             }
         };

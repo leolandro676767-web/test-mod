@@ -315,6 +315,7 @@ public final class DebrisMiner {
             if (other != null) return Lang.t("Nicht gestartet – Spieler in der Nähe: ") + other.getName().getString();
         }
         TunnelMiner.stop(mc, null);
+        KiesFarm.off(mc);
         if (TestClient.areaActive) TestClient.stopArea(mc, null);
         TestClient.walking = false;
         clearState();

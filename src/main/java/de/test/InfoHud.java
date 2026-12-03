@@ -60,7 +60,14 @@ public final class InfoHud {
     public static void register() {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("test", "info_hud"),
                 Safe.hud("Info-Anzeige", InfoHud::render));
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("test", "fish_hud"),
+                Safe.hud("Auto Fish", InfoHud::renderFish));
     }
+
+    // zuletzt gezeichnete Info-Box: die Angel-Zaehler kommen in derselben Ecke darunter bzw. darueber
+    private static int lastCorner = -1;
+    private static float lastTop;
+    private static float lastBottom;
 
     /** Aus dem Netzwerk-Thread (ConnectionMixin): jedes ankommende Paket. */
     public static void onPacket(Object packet) {
@@ -129,6 +136,7 @@ public final class InfoHud {
             frames = 0;
             frameSecond = sec;
         }
+        lastCorner = -1;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         if (!enabled || p == null || mc.level == null || mc.gui.screen() instanceof TestScreen) return;
@@ -184,6 +192,9 @@ public final class InfoHud {
         float x = right ? sw - 3 - w * scale : 3;
         float y = bottom ? sh - 3 - h * scale - off : 3 + off;
         if (!right && !bottom && Theme.hudList && Theme.hudCorner == 0) y += 2; // neben der Modul-Liste
+        lastCorner = corner;
+        lastTop = y;
+        lastBottom = y + h * scale;
 
         float old = Ui.alpha;
         Ui.alpha = 1f;
@@ -197,6 +208,65 @@ public final class InfoHud {
             int ly = 5;
             for (String[] l : lines) {
                 // Werte enthalten Zahlen und Namen - nie durch die Uebersetzung schicken
+                g.text(font, l[0], 8, ly, Ui.mul(Ui.MUTED), true);
+                g.text(font, l[1], w - 8 - font.width(l[1]), ly, Ui.mul(0xFFFFFFFF), true);
+                ly += 11;
+            }
+        } finally {
+            pose.popMatrix();
+            Ui.alpha = old;
+        }
+    }
+
+    /** Auto Fish: Faenge, davon Fische, Wuerfe und Faenge pro Stunde - eigene kleine Box. */
+    private static void renderFish(GuiGraphicsExtractor g, DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer p = mc.player;
+        if (p == null || mc.level == null || mc.gui.screen() instanceof TestScreen || !PlayerMods.fishHudVisible(p)) {
+            return;
+        }
+        List<String[]> lines = new ArrayList<>();
+        lines.add(new String[] {Lang.t("Gefangen"), Integer.toString(PlayerMods.fishCatches)});
+        lines.add(new String[] {Lang.t("Davon Fische"), Integer.toString(PlayerMods.fishFish)});
+        lines.add(new String[] {Lang.t("Würfe"), Integer.toString(PlayerMods.fishCasts)});
+        if (PlayerMods.fishActiveTicks >= 1200) {
+            double perHour = PlayerMods.fishCatches * 72000.0 / PlayerMods.fishActiveTicks;
+            lines.add(new String[] {Lang.t("Pro Stunde"), String.format(Locale.ROOT, "%.0f", perHour)});
+        }
+        String title = "Auto Fish";
+        var font = mc.font;
+        int labelW = 0;
+        int valueW = 0;
+        for (String[] l : lines) {
+            labelW = Math.max(labelW, font.width(l[0]));
+            valueW = Math.max(valueW, font.width(l[1]));
+        }
+        int w = Math.max(8 + font.width(title) + 8, 8 + labelW + 8 + valueW + 8);
+        int h = 5 + 12 + lines.size() * 11 + 3;
+        float scale = Theme.HUD_SCALES[Math.max(0, Math.min(Theme.HUD_SCALES.length - 1, size))];
+        int sw = mc.getWindow().getGuiScaledWidth();
+        int sh = mc.getWindow().getGuiScaledHeight();
+        int c = Math.max(0, Math.min(3, PlayerMods.autoFishHudCorner));
+        boolean right = c == 1 || c == 3;
+        boolean bottom = c >= 2;
+        int off = Extras.infoOffset(mc, c);
+        float x = right ? sw - 3 - w * scale : 3;
+        float y = bottom ? sh - 3 - h * scale - off : 3 + off;
+        if (!right && !bottom && Theme.hudList && Theme.hudCorner == 0) y += 2;
+        if (lastCorner == c) y = bottom ? lastTop - 3 - h * scale : lastBottom + 3; // Info-Anzeige in derselben Ecke
+
+        float old = Ui.alpha;
+        Ui.alpha = 1f;
+        var pose = g.pose();
+        pose.pushMatrix();
+        pose.translate(x, y);
+        pose.scale(scale, scale);
+        try {
+            Ui.roundRect(g, 0, 0, w, h, 5, 0xB0101018);
+            Ui.fill(g, 3, 0, w - 3, 1, 0xFF000000 | Theme.accent());
+            g.text(font, title, 8, 5, Ui.mul(0xFF000000 | Theme.accent()), true);
+            int ly = 5 + 12;
+            for (String[] l : lines) {
                 g.text(font, l[0], 8, ly, Ui.mul(Ui.MUTED), true);
                 g.text(font, l[1], w - 8 - font.width(l[1]), ly, Ui.mul(0xFFFFFFFF), true);
                 ly += 11;
@@ -237,30 +307,17 @@ public final class InfoHud {
         return sb.toString();
     }
 
-    private static java.lang.reflect.Method dayTime;
-    private static boolean dayTimeLooked;
-
     /**
-     * Uhrzeit im Spiel (06:00 = Sonnenaufgang). Ueber Reflection, weil sich die Zeit-Methoden in 26.x
-     * geaendert haben (siehe Time Changer); gibt es keine, faellt die Zeile einfach weg.
+     * Uhrzeit im Spiel (06:00 = Sonnenaufgang). Seit 26.2 laeuft die Zeit ueber "Uhren" je Dimension;
+     * Nether und End haben keine Tages-Uhr - dann faellt die Zeile weg.
      */
     private static String clock(Level level) {
         try {
-            if (!dayTimeLooked) {
-                dayTimeLooked = true;
-                for (var m : level.getClass().getMethods()) {
-                    if (m.getName().equals("getDayTime") && m.getParameterCount() == 0) {
-                        dayTime = m;
-                        break;
-                    }
-                }
-            }
-            if (dayTime == null) return null;
-            long t = ((Number) dayTime.invoke(level)).longValue();
+            if (level.dimensionType().defaultClock().isEmpty()) return null;
+            long t = level.getDefaultClockTime();
             long d = Math.floorMod(t + 6000, 24000);
             return String.format(Locale.ROOT, "%02d:%02d", d / 1000, d % 1000 * 60 / 1000);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            dayTime = null;
+        } catch (RuntimeException e) {
             return null;
         }
     }

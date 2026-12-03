@@ -416,7 +416,7 @@ class BlockScreen extends Form {
     }
 
     private static String selectLabel() {
-        return "Block aus Liste w\u00e4hlen (" + TestClient.selectedBlockName() + ")";
+        return "Block aus Liste w\u00e4hlen (" + TestClient.userBlockName() + ")";
     }
 
     private static String startLabel() {
@@ -437,7 +437,7 @@ class BlockScreen extends Form {
         });
         section("Suche");
         slider("Reichweite (Chunks)", 1, 12, () -> TestClient.searchChunks, v -> TestClient.searchChunks = v, 6);
-        slider("H\u00f6he (Bl\u00f6cke)", 2, 20, () -> TestClient.searchHeight, v -> TestClient.searchHeight = v, 12);
+        slider("H\u00f6he (Bl\u00f6cke)", 2, 64, () -> TestClient.searchHeight, v -> TestClient.searchHeight = v, 12);
         toggle("Erze auch als Tiefenschiefer-Erz (und umgekehrt)", () -> TestClient.minerVariant,
                 v -> TestClient.minerVariant = v, true);
         toggle("Gestein wegwerfen, wenn das Inventar voll wird", () -> TestClient.minerJunk,
@@ -448,10 +448,11 @@ class BlockScreen extends Form {
         toggle("Gegen Monster wehren", () -> TestClient.minerDefend, v -> TestClient.minerDefend = v, true);
         toggle("Essen, wenn er Hunger hat", () -> TestClient.minerEat, v -> TestClient.minerEat = v, true);
         toggle("Im Dunkeln Fackeln setzen", () -> TestClient.minerTorches, v -> TestClient.minerTorches = v, true);
+        toggle("Status über der Hotbar", () -> TestClient.minerStatus, v -> TestClient.minerStatus = v, true);
         note("Immer an: Er baut nichts ab, hinter dem Lava ist, nicht den Boden unter sich (außer darunter ist "
                 + "gleich wieder fester Boden) und nichts über dem Kopf, auf dem Sand oder Kies liegt. Fällt er in "
                 + "Lava, springt er zurück, ohne Luft taucht er auf, vor zischenden Creepern weicht er zurück. "
-                + "Ist Auto Eat an, isst Auto Eat. Bessere Werkzeuge holt er aus dem Inventar, fast kaputte "
+                + "Ist Auto Eat an, isst Auto Eat. Essen und bessere Werkzeuge holt er aus dem Inventar, fast kaputte "
                 + "nimmt er nicht. Ist das Inventar voll, hält er an.");
         section("Einsammeln");
         toggle("Items einsammeln", () -> TestClient.blockCollect, v -> TestClient.blockCollect = v, true);
@@ -526,10 +527,11 @@ class AreaScreen extends Form {
         toggle("Gegen Monster wehren", () -> TestClient.minerDefend, v -> TestClient.minerDefend = v, true);
         toggle("Essen, wenn er Hunger hat", () -> TestClient.minerEat, v -> TestClient.minerEat = v, true);
         toggle("Im Dunkeln Fackeln setzen", () -> TestClient.minerTorches, v -> TestClient.minerTorches = v, true);
+        toggle("Status über der Hotbar", () -> TestClient.minerStatus, v -> TestClient.minerStatus = v, true);
         note("Immer an: Er baut nichts ab, hinter dem Lava ist, nicht den Boden unter sich (außer darunter ist "
                 + "gleich wieder fester Boden) und nichts über dem Kopf, auf dem Sand oder Kies liegt. Fällt er in "
                 + "Lava, springt er zurück, ohne Luft taucht er auf, vor zischenden Creepern weicht er zurück. "
-                + "Ist Auto Eat an, isst Auto Eat. Bessere Werkzeuge holt er aus dem Inventar, fast kaputte "
+                + "Ist Auto Eat an, isst Auto Eat. Essen und bessere Werkzeuge holt er aus dem Inventar, fast kaputte "
                 + "nimmt er nicht. Ist das Inventar voll, hält er an.");
         section("Einsammeln");
         toggle("Items einsammeln", () -> TestClient.areaCollect, v -> TestClient.areaCollect = v, true);

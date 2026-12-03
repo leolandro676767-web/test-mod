@@ -43,6 +43,8 @@ public final class Walker {
     public static boolean sprint = true;
     public static boolean showPath = true;
     public static int maxFall = 3;
+    /** Nichts abbauen und nichts setzen (z.B. im eigenen Lager). */
+    static boolean noGrief = false;
 
     /** Meldung, wenn das Ziel erreicht ist. */
     static final String ARRIVED = "Ziel erreicht";
@@ -372,10 +374,12 @@ public final class Walker {
 
     private static Pathfinder.Options options(Minecraft mc) {
         Pathfinder.Options o = new Pathfinder.Options();
-        o.allowBreak = TestClient.autoMine || miningMode || digMode;
+        o.allowBreak = !noGrief && (TestClient.autoMine || miningMode || digMode);
         o.mineGoal = miningMode;
         o.exactGoal = exactGoal;
-        o.allowPlace = allowPlace;
+        o.allowPlace = allowPlace && !noGrief;
+        // Kies-Farm: lieber direkt hingraben als aussen herum laufen
+        if (TestClient.farmMode && o.allowBreak) o.breakPenalty = 8.0;
         o.placeAvailable = TestClient.findBuildSlot(mc) >= 0;
         o.allowParkour = allowParkour;
         o.maxFall = Math.max(1, Math.min(10, maxFall));

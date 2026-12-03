@@ -52,12 +52,13 @@ public final class TestConfig {
         TestClient.logoutPlayers = bool(p, "logoutPlayers", TestClient.logoutPlayers);
         TestClient.logoutPlayerRange = Math.max(0, Math.min(256, num(p, "logoutPlayerRange", TestClient.logoutPlayerRange)));
         TestClient.autoDrop = bool(p, "autoDrop", TestClient.autoDrop);
+        TestClient.dropRenamed = bool(p, "dropRenamed", TestClient.dropRenamed);
         TestClient.autoClicker = bool(p, "autoClicker", TestClient.autoClicker);
         TestClient.clickerRandom = Math.max(0, Math.min(100, num(p, "clickerRandom", TestClient.clickerRandom)));
         TestClient.clickerHold = bool(p, "clickerHold", TestClient.clickerHold);
         TestClient.clickerEarly = bool(p, "clickerEarly", TestClient.clickerEarly);
         TestClient.searchChunks = Math.max(1, Math.min(12, num(p, "searchChunks", TestClient.searchChunks)));
-        TestClient.searchHeight = Math.max(2, Math.min(20, num(p, "searchHeight", TestClient.searchHeight)));
+        TestClient.searchHeight = Math.max(2, Math.min(64, num(p, "searchHeight", TestClient.searchHeight)));
         TestClient.blockCollect = bool(p, "blockCollect", TestClient.blockCollect);
         TestClient.minerTool = bool(p, "minerTool", TestClient.minerTool);
         TestClient.minerDefend = bool(p, "minerDefend", TestClient.minerDefend);
@@ -65,6 +66,7 @@ public final class TestConfig {
         TestClient.minerTorches = bool(p, "minerTorches", TestClient.minerTorches);
         TestClient.minerJunk = bool(p, "minerJunk", TestClient.minerJunk);
         TestClient.minerVariant = bool(p, "minerVariant", TestClient.minerVariant);
+        TestClient.minerStatus = bool(p, "minerStatus", TestClient.minerStatus);
         TestClient.blockCollectAll = bool(p, "blockCollectAll", TestClient.blockCollectAll);
         TestClient.blockCollectRadius = Math.max(2, Math.min(16, num(p, "blockCollectRadius",
                 TestClient.blockCollectRadius)));
@@ -204,6 +206,7 @@ public final class TestConfig {
         loadStatics(p, HudMods.class, "hm.");
         loadStatics(p, BaseFinder.class, "bf.");
         loadStatics(p, ShopScanner.class, "sh.");
+        loadStatics(p, KiesFarm.class, "kf.");
         readIds(p.getProperty("wo.nukerBlocks"), BuiltInRegistries.BLOCK, WorldMods.nukerBlocks);
         readIds(p.getProperty("wo.stealItems"), BuiltInRegistries.ITEM, WorldMods.stealItems);
         Keybinds.load(p);
@@ -298,6 +301,7 @@ public final class TestConfig {
         p.setProperty("minerTorches", Boolean.toString(TestClient.minerTorches));
         p.setProperty("minerJunk", Boolean.toString(TestClient.minerJunk));
         p.setProperty("minerVariant", Boolean.toString(TestClient.minerVariant));
+        p.setProperty("minerStatus", Boolean.toString(TestClient.minerStatus));
         p.setProperty("blockCollectAll", Boolean.toString(TestClient.blockCollectAll));
         p.setProperty("blockCollectRadius", Integer.toString(TestClient.blockCollectRadius));
         p.setProperty("areaCollect", Boolean.toString(TestClient.areaCollect));
@@ -327,6 +331,7 @@ public final class TestConfig {
             drops.add(BuiltInRegistries.ITEM.getKey(it).toString());
         }
         p.setProperty("dropItems", drops.toString());
+        p.setProperty("dropRenamed", Boolean.toString(TestClient.dropRenamed));
         p.setProperty("highJump", Boolean.toString(Movement.highJump));
         p.setProperty("jesus", Boolean.toString(Movement.jesus));
         p.setProperty("jesusLava", Boolean.toString(Movement.jesusLava));
@@ -424,6 +429,7 @@ public final class TestConfig {
         saveStatics(p, HudMods.class, "hm.");
         saveStatics(p, BaseFinder.class, "bf.");
         saveStatics(p, ShopScanner.class, "sh.");
+        saveStatics(p, KiesFarm.class, "kf.");
         p.setProperty("wo.nukerBlocks", writeIds(WorldMods.nukerBlocks, BuiltInRegistries.BLOCK));
         p.setProperty("wo.stealItems", writeIds(WorldMods.stealItems, BuiltInRegistries.ITEM));
         Keybinds.save(p);
@@ -447,8 +453,8 @@ public final class TestConfig {
         p.setProperty("espMobTypes", writeIds(Esp.mobTypes, BuiltInRegistries.ENTITY_TYPE));
         p.setProperty("espItemTypes", writeIds(Esp.itemTypes, BuiltInRegistries.ITEM));
         p.setProperty("espBlockTypes", writeIds(Esp.blockTypes, BuiltInRegistries.BLOCK));
-        if (TestClient.selectedBlock != null) {
-            p.setProperty("block", BuiltInRegistries.BLOCK.getKey(TestClient.selectedBlock).toString());
+        if (TestClient.userBlock() != null) {
+            p.setProperty("block", BuiltInRegistries.BLOCK.getKey(TestClient.userBlock()).toString());
         }
         p.setProperty("walkPlace", Boolean.toString(Walker.allowPlace));
         p.setProperty("walkParkour", Boolean.toString(Walker.allowParkour));
