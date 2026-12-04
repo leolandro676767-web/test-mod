@@ -554,7 +554,7 @@ public final class RenderMods {
         miningBlocks.clear();
         Level level = mc.level;
         BlockPos c = self.blockPosition();
-        if (miningHighlight && TestClient.blockMode && TestClient.selectedBlock != null) scanMining(level);
+        if (miningHighlight && TestClient.blockMode && !TestClient.targetSet.isEmpty()) scanMining(level);
     }
 
     private static boolean isStorage(BlockState s) {
@@ -794,17 +794,17 @@ public final class RenderMods {
         }
     }
 
-    /** Alle Bloecke des gewaehlten Typs im Suchbereich des Block-Modus (fuer die Anzeige). */
+    /** Alle Bloecke der gewaehlten Typen im Suchbereich des Block-Modus (fuer die Anzeige). */
     private static void scanMining(Level level) {
         int[] b = TestClient.miningBounds();
         if (b == null) return;
-        Block want = TestClient.selectedBlock;
+        Set<Block> want = Set.copyOf(TestClient.targetSet);
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int x = b[0]; x <= b[3]; x++) {
             for (int y = b[1]; y <= b[4]; y++) {
                 for (int z = b[2]; z <= b[5]; z++) {
                     m.set(x, y, z);
-                    if (level.getBlockState(m).getBlock() == want) {
+                    if (want.contains(level.getBlockState(m).getBlock())) {
                         miningBlocks.add(m.immutable());
                         if (miningBlocks.size() >= MAX_DRAW) return;
                     }

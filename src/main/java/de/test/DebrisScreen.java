@@ -408,15 +408,25 @@ class GotoScreen extends Form {
 
 /** Block waehlen und automatisch abbauen lassen. */
 class BlockScreen extends Form {
+    private final boolean farm; // aus dem Kies-Farm-Menue: die Bloecke der Kies-Farm statt der des Block-Bots
     private Button select;
     private Button start;
 
     public BlockScreen(Screen parent) {
-        super(Component.literal("Block abbauen"), parent);
+        this(parent, false);
     }
 
-    private static String selectLabel() {
-        return "Block aus Liste w\u00e4hlen (" + TestClient.userBlockName() + ")";
+    public BlockScreen(Screen parent, boolean farm) {
+        super(Component.literal(farm ? "Kies-Farm: Abbauen" : "Block abbauen"), parent);
+        this.farm = farm;
+    }
+
+    private java.util.Set<net.minecraft.world.level.block.Block> blocks() {
+        return farm ? KiesFarm.farmBlocks : TestClient.blockSet;
+    }
+
+    private String selectLabel() {
+        return Lang.t("Bl\u00f6cke w\u00e4hlen") + " (" + TestClient.blocksName(blocks()) + ")";
     }
 
     private static String startLabel() {
@@ -425,44 +435,71 @@ class BlockScreen extends Form {
 
     @Override
     protected void build() {
-        description("W\u00e4hle einen Block aus der Liste aller Bl\u00f6cke\noder \u00fcbernimm den anvisierten.");
-        select = wideButton(selectLabel(), false, () -> this.minecraft.gui.setScreen(new BlockPickScreen(this)));
-        wideButton("Anvisierten Block \u00fcbernehmen", false, () -> {
-            // Der Block, auf den man vor dem Oeffnen des Menues geschaut hat
-            if (TestClient.selectLookedAt(this.minecraft)) {
-                select.setMessage(Component.literal(selectLabel()));
-            } else {
-                select.setMessage(Component.literal("Erst einen Block anvisieren"));
+        if (farm) {
+            description("Was die Kies-Farm abbaut: einer oder mehrere Bl\u00f6cke. Die Einstellungen darunter gelten "
+                    + "f\u00fcr die Kies-Farm und den Block-Bot.");
+        } else {
+            description("W\u00e4hle einen oder mehrere Bl\u00f6cke aus der Liste aller Bl\u00f6cke oder nimm den "
+                    + "anvisierten dazu. Er baut alle gew\u00e4hlten ab, den n\u00e4chsten zuerst.");
+        }
+        select = wideButton(selectLabel(), false, () -> this.minecraft.gui.setScreen(new PickerScreen(this,
+                farm ? "Kies-Farm: Bl\u00f6cke (mehrere m\u00f6glich)" : "Block-Bot: Bl\u00f6cke (mehrere m\u00f6glich)",
+                PickerScreen.Kind.BLOCK, PickerScreen.ofSet(blocks()), null, null)));
+        wideButton("Anvisierten Block dazunehmen", false, () -> {
+            // der Block, auf den man vor dem Oeffnen des Menues geschaut hat
+            if (!(this.minecraft.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit)
+                    || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
+                select.setMessage(Component.literal(Lang.t("Erst einen Block anvisieren")));
+                return;
             }
+            TestClient.lookedAt(this.minecraft, blocks(), farm ? "Kies-Farm" : "Block-Bot", false);
+            select.setMessage(Component.literal(selectLabel()));
         });
         section("Suche");
         slider("Reichweite (Chunks)", 1, 12, () -> TestClient.searchChunks, v -> TestClient.searchChunks = v, 6);
         slider("H\u00f6he (Bl\u00f6cke)", 2, 64, () -> TestClient.searchHeight, v -> TestClient.searchHeight = v, 12);
-        toggle("Erze auch als Tiefenschiefer-Erz (und umgekehrt)", () -> TestClient.minerVariant,
-                v -> TestClient.minerVariant = v, true);
-        toggle("Gestein wegwerfen, wenn das Inventar voll wird", () -> TestClient.minerJunk,
-                v -> TestClient.minerJunk = v, true);
-        start = wideButton(startLabel(), true, this::startOrStop);
+        if (!farm) {
+            toggle("Erze auch als Tiefenschiefer-Erz (und umgekehrt)", () -> TestClient.minerVariant,
+                    v -> TestClient.minerVariant = v, true);
+            toggle("Gestein wegwerfen, wenn das Inventar voll wird", () -> TestClient.minerJunk,
+                    v -> TestClient.minerJunk = v, true);
+            start = wideButton(startLabel(), true, this::startOrStop);
+        }
         section("Sicherheit und Tempo");
         toggle("Bestes Werkzeug nehmen", () -> TestClient.minerTool, v -> TestClient.minerTool = v, true);
         toggle("Gegen Monster wehren", () -> TestClient.minerDefend, v -> TestClient.minerDefend = v, true);
         toggle("Essen, wenn er Hunger hat", () -> TestClient.minerEat, v -> TestClient.minerEat = v, true);
         toggle("Im Dunkeln Fackeln setzen", () -> TestClient.minerTorches, v -> TestClient.minerTorches = v, true);
         toggle("Status über der Hotbar", () -> TestClient.minerStatus, v -> TestClient.minerStatus = v, true);
-        note("Immer an: Er baut nichts ab, hinter dem Lava ist, nicht den Boden unter sich (außer darunter ist "
-                + "gleich wieder fester Boden) und nichts über dem Kopf, auf dem Sand oder Kies liegt. Fällt er in "
-                + "Lava, springt er zurück, ohne Luft taucht er auf, vor zischenden Creepern weicht er zurück. "
-                + "Ist Auto Eat an, isst Auto Eat. Essen und bessere Werkzeuge holt er aus dem Inventar, fast kaputte "
-                + "nimmt er nicht. Ist das Inventar voll, hält er an.");
+        if (farm) {
+            note("Immer an: Er baut nichts ab, hinter dem Lava ist, nicht den Boden unter sich (außer darunter ist "
+                    + "gleich wieder fester Boden) und nichts über dem Kopf, auf dem Sand oder Kies liegt. Fällt er in "
+                    + "Lava, springt er zurück, ohne Luft taucht er auf, vor zischenden Creepern weicht er zurück. "
+                    + "Ist Auto Eat an, isst Auto Eat. Essen und bessere Werkzeuge holt er aus dem Inventar, fast "
+                    + "kaputte nimmt er nicht. Ist das Inventar voll, fährt die Kies-Farm ins Lager.");
+        } else {
+            note("Immer an: Er baut nichts ab, hinter dem Lava ist, nicht den Boden unter sich (außer darunter ist "
+                    + "gleich wieder fester Boden) und nichts über dem Kopf, auf dem Sand oder Kies liegt. Fällt er in "
+                    + "Lava, springt er zurück, ohne Luft taucht er auf, vor zischenden Creepern weicht er zurück. "
+                    + "Ist Auto Eat an, isst Auto Eat. Essen und bessere Werkzeuge holt er aus dem Inventar, fast "
+                    + "kaputte nimmt er nicht. Ist das Inventar voll, hält er an.");
+        }
         section("Einsammeln");
-        toggle("Items einsammeln", () -> TestClient.blockCollect, v -> TestClient.blockCollect = v, true);
-        toggle("Auch Items vom Weg dorthin", () -> TestClient.blockCollectAll, v -> TestClient.blockCollectAll = v,
-                false);
+        if (!farm) {
+            toggle("Items einsammeln", () -> TestClient.blockCollect, v -> TestClient.blockCollect = v, true);
+            toggle("Auch Items vom Weg dorthin", () -> TestClient.blockCollectAll,
+                    v -> TestClient.blockCollectAll = v, false);
+        }
         slider("Umkreis (Blöcke)", 2, 16, () -> TestClient.blockCollectRadius,
                 v -> TestClient.blockCollectRadius = v, 8);
-        note("Sobald nichts mehr in Reichweite ist, holt er die Items, die beim Abbauen herausgefallen sind – nur "
-                + "seine eigenen, nichts von anderen Spielern. Ohne „Auch Items vom Weg dorthin“ nur die vom "
-                + "gesuchten Block, nicht z.B. Steine, die er auf dem Weg abbaut.");
+        if (farm) {
+            note("Die Kies-Farm sammelt immer ein: was beim Abbauen ihrer Blöcke herausfällt und was auf ihrer "
+                    + "Einlager-Liste steht. Nur ihre eigenen Items, nichts von anderen Spielern.");
+        } else {
+            note("Sobald nichts mehr in Reichweite ist, holt er die Items, die beim Abbauen herausgefallen sind – nur "
+                    + "seine eigenen, nichts von anderen Spielern. Ohne „Auch Items vom Weg dorthin“ nur die von "
+                    + "den gesuchten Blöcken, nicht z.B. Steine, die er auf dem Weg abbaut.");
+        }
         section("Anzeige");
         toggle("Ziele hervorheben", () -> RenderMods.miningHighlight, v -> RenderMods.miningHighlight = v, true);
         choice("Umriss-Stil", Render3D.STYLES, () -> RenderMods.outlineStyle, v -> RenderMods.outlineStyle = v, 2);

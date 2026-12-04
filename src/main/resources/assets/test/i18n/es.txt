@@ -1743,3 +1743,53 @@
 1915	Mostrar contador
 1916	Reiniciar contador
 1917	Pescado cuenta cada captura que de verdad acaba en el inventario (también basura y tesoros), de ellos peces solo bacalao, salmón, pez tropical y pez globo. Lanzamientos cuenta cada lanzamiento. Si la información está en la misma esquina, los contadores van justo debajo.
+1918	En lava – deja de andar y salta fuera
+1919	Lava delante – deja de andar
+1920	Lava detrás del bloque – deja de andar
+1921	Saliendo de la lava
+1922	# bloques
+1923	No hay herramienta adecuada para
+1924	lo deja hasta que haya una
+1925	Ningún bloque elegido
+1926	Granja de grava: elige primero un bloque (en el menú Granja de grava)
+1927	Esperando una herramienta adecuada
+1928	No queda ninguna herramienta rápida – sigue a mano (lento)
+1929	Vuelve a minar
+1930	Guardando en el cofre
+1931	Viaje #: # # guardado – de vuelta a minar
+1932	Murió – reaparece y vuelve a minar
+1933	Guardado: # # en # viajes · Muertes: # · En marcha desde hace #
+1934	Mina grava (o los bloques elegidos) hasta que cada hueco del inventario (salvo la barra rápida) esté lleno. Luego envía los comandos al almacén, guarda todo en cofres vacíos, envía los comandos de vuelta y sigue. Nunca para solo: si se atasca, empieza de nuevo; si no encuentra nada, sigue cavando bajo tierra.
+1935	Elegir bloques
+1936	Granja de grava: bloques
+1937	Tirar subproductos (p. ej. pedernal)
+1938	En vez de grava sirve cualquier bloque minable, incluso varios a la vez (p. ej. arena y arena roja). Guarda lo que cae al minar (con piedra, roca) - lo aprende solo la primera vez que mina. Si un bloque necesita herramienta (p. ej. un pico para piedra), solo lo mina mientras tenga una.
+1939	Volver a minar
+1940	Dejar 1 objeto en cada hueco del inventario
+1941	Solo guarda en cofres vacíos, barriles o cofres que ya solo contienen lo que cultiva. Deja en paz los cofres con otras cosas. En el almacén no rompe ni coloca nada. Los cofres llenos no los vuelve a abrir en los siguientes viajes (durante 30 minutos).
+1942	Nada junto al agua, mejor bajo tierra, cava directo al siguiente bloque. Si se atasca tres veces seguidas, usa el comando de vuelta a minar. Tira la piedra para que solo entre el botín en el inventario; con grava prefiere una pala con Toque de seda a una con Fortuna (Fortuna da más pedernal).
+1943	Granja de grava: minar
+1944	Lo que mina la granja de grava: uno o varios bloques. Los ajustes de abajo valen para la granja de grava y el bot de bloques.
+1945	Elige uno o varios bloques de la lista de todos los bloques o añade el que estás mirando. Mina todos los elegidos, primero el más cercano.
+1946	Granja de grava: bloques (varios posibles)
+1947	Bot de bloques: bloques (varios posibles)
+1948	Añadir el bloque apuntado
+1949	Siempre activo: No pica nada con lava detrás, nunca el suelo bajo sí mismo (salvo que justo debajo haya suelo firme) ni nada sobre su cabeza con arena o grava encima. Si cae en lava, salta hacia atrás; sin aire, sube a la superficie; se aleja de los creepers que sisean. Si Auto Eat está activo, come Auto Eat. Saca comida y mejores herramientas del inventario y no usa las casi rotas. Si el inventario está lleno, la granja de grava va al almacén.
+1950	La granja de grava siempre recoge: lo que cae al minar sus bloques y lo que está en su lista de guardado. Solo sus propios objetos, nada de otros jugadores.
+1951	En cuanto no queda nada a su alcance, recoge los objetos que han caído al picar: solo los suyos, nada de otros jugadores. Sin «También objetos del camino», solo los de los bloques buscados, no p. ej. la piedra que pica por el camino.
+1952	objetos
+1953	solo lo que cae
+1954	# objetos
+1955	Inventario lleno de otras cosas
+1956	Granja de grava: El inventario está lleno de cosas que no están en la lista de guardado – vacíalo o añádelas en «Guardar» del menú de la granja de grava
+1957	Minar y guardar
+1958	Granja de grava: minar (varios posibles)
+1959	Granja de grava: guardar (varios posibles)
+1960	Minar: uno o varios bloques (p. ej. grava y arena). Si uno necesita herramienta (p. ej. un pico para piedra), solo lo mina mientras tenga una.
+1961	Guardar: Lo que mete en los cofres del almacén y nunca tira – además siempre lo que cae al minar (con piedra, roca; lo aprende solo). Cada bloque que eliges para minar entra solo en la lista: así también guarda lo que aún queda en el inventario de antes. Quita ahí lo que ya no debe llevarse; puedes añadir hallazgos como el carbón.
+1962	Solo guarda en cofres vacíos, barriles o cofres que solo contienen cosas de su lista de guardado. Deja en paz los cofres con otras cosas. En el almacén no rompe ni coloca nada. Los cofres llenos no los vuelve a abrir en los siguientes viajes (durante 30 minutos).
+1963	Ajustes de minado
+1964	ya elegido:
+1965	Bloque quitado:
+1966	Bloque añadido:
+1967	Ya no hay ningún bloque elegido – minado detenido

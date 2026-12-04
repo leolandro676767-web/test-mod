@@ -1723,3 +1723,53 @@
 1915	Show counter
 1916	Reset counter
 1917	Caught counts every catch that really ends up in the inventory (also junk and treasure), of which fish only cod, salmon, tropical fish and pufferfish. Casts counts every cast. If the info display is in the same corner, the counters go right below it.
+1918	In lava – walking stopped, jumping out
+1919	Lava ahead – walking stopped
+1920	Lava behind the block – walking stopped
+1921	Getting out of the lava
+1922	# blocks
+1923	No suitable tool for
+1924	skips it until there is one
+1925	No block chosen
+1926	Gravel Farm: choose a block first (in the Gravel Farm menu)
+1927	Waiting for a suitable tool
+1928	No fast tool left – keeps mining by hand (slow)
+1929	Going back to mining
+1930	Storing in the chest
+1931	Trip #: # # stored – back to mining
+1932	Died – respawning and going back to mining
+1933	Stored: # # in # trips · Deaths: # · Running for #
+1934	Mines gravel (or the chosen blocks) until every inventory slot (except the hotbar) is full. Then it sends the commands to the storage, stores everything in empty chests, sends the commands back and carries on. It never stops by itself: if it gets stuck, it starts over; if it finds nothing, it digs on underground.
+1935	Choose blocks
+1936	Gravel Farm: blocks
+1937	Throw away by-products (e.g. flint)
+1938	Instead of gravel any mineable block works, even several at once (e.g. sand and red sand). It stores what drops when mining (so cobblestone for stone) - it learns that by itself the first time it mines. If a block needs a tool (e.g. a pickaxe for stone), it only mines it while it has one.
+1939	Back to mining
+1940	Leave 1 item in every inventory slot
+1941	It only stores in empty chests, barrels or chests that already hold only what it farms. Chests with other things are left alone. In the storage it breaks and places nothing. Full chests are not opened again on the next trips (for 30 minutes).
+1942	Nothing next to water, preferably underground, digs straight to the next block. If it gets stuck three times in a row, it uses the command back to mining. It throws stone away so only the yield ends up in the inventory; for gravel it prefers a Silk Touch shovel over a Fortune one (Fortune gives more flint).
+1943	Gravel Farm: mining
+1944	What the Gravel Farm mines: one or more blocks. The settings below apply to the Gravel Farm and the block bot.
+1945	Choose one or more blocks from the list of all blocks or add the one you are looking at. It mines all chosen ones, the nearest first.
+1946	Gravel Farm: blocks (several possible)
+1947	Block bot: blocks (several possible)
+1948	Add the targeted block
+1949	Always on: It never mines anything with lava behind it, never the floor under itself (unless there is solid ground right below) and nothing above its head with sand or gravel on top. If it falls into lava, it jumps back; out of air, it swims up; it backs away from hissing creepers. If Auto Eat is on, Auto Eat does the eating. It fetches food and better tools from the inventory and doesn't use almost broken ones. If the inventory is full, the Gravel Farm goes to the storage.
+1950	The Gravel Farm always collects: what drops when mining its blocks and what is on its storage list. Only its own items, nothing from other players.
+1951	As soon as nothing is in reach anymore, it fetches the items that dropped while mining – only its own, nothing from other players. Without "Also items from the way there" only the ones from the searched blocks, not e.g. stone it mines on the way.
+1952	items
+1953	only what drops
+1954	# items
+1955	Inventory full of other things
+1956	Gravel Farm: The inventory is full of things that are not on the storage list – clear it out or add them under "Store" in the Gravel Farm menu
+1957	Mining and storing
+1958	Gravel Farm: mining (several possible)
+1959	Gravel Farm: storing (several possible)
+1960	Mining: one or more blocks (e.g. gravel and sand). If one needs a tool (e.g. a pickaxe for stone), it only mines it while it has one.
+1961	Store: What it puts into the chests in the storage and never throws away – plus always whatever drops when mining (so cobblestone for stone, it learns that by itself). Every block you choose for mining is added to the list automatically: that way it also stores what is still in the inventory from before. Remove there what it should no longer take along; finds like coal can be added.
+1962	It only stores in empty chests, barrels or chests that hold only things from its storage list. Chests with other things are left alone. In the storage it breaks and places nothing. Full chests are not opened again on the next trips (for 30 minutes).
+1963	Mining settings
+1964	already chosen:
+1965	Block removed:
+1966	Block added:
+1967	No block chosen anymore – mining stopped

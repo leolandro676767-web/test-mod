@@ -208,6 +208,9 @@ public final class TestConfig {
         loadStatics(p, ShopScanner.class, "sh.");
         loadStatics(p, KiesFarm.class, "kf.");
         readIds(p.getProperty("wo.nukerBlocks"), BuiltInRegistries.BLOCK, WorldMods.nukerBlocks);
+        readIds(p.getProperty("kf.blocks"), BuiltInRegistries.BLOCK, KiesFarm.farmBlocks);
+        readIds(p.getProperty("kf.items"), BuiltInRegistries.ITEM, KiesFarm.depositItems);
+        if (p.getProperty("kf.items") == null) KiesFarm.seedDeposit(); // aeltere Version: das bisher Gewaehlte
         readIds(p.getProperty("wo.stealItems"), BuiltInRegistries.ITEM, WorldMods.stealItems);
         Keybinds.load(p);
         InvLayout.load(p);
@@ -240,12 +243,14 @@ public final class TestConfig {
                 if (it != Items.AIR) TestClient.dropItems.add(it);
             }
         }
-        String blockId = p.getProperty("block");
-        if (blockId != null) {
+        readIds(p.getProperty("blocks"), BuiltInRegistries.BLOCK, TestClient.blockSet);
+        String blockId = p.getProperty("block"); // aeltere Version: nur ein Block
+        if (p.getProperty("blocks") == null && blockId != null) {
             Identifier id = Identifier.tryParse(blockId.trim());
-            if (id != null) {
+            if (id != null && BuiltInRegistries.BLOCK.containsKey(id)) {
                 Block b = BuiltInRegistries.BLOCK.getValue(id);
-                TestClient.selectedBlock = b == Blocks.AIR ? null : b;
+                TestClient.blockSet.clear();
+                if (b != Blocks.AIR) TestClient.blockSet.add(b);
             }
         }
         Walker.allowPlace = bool(p, "walkPlace", Walker.allowPlace);
@@ -431,6 +436,8 @@ public final class TestConfig {
         saveStatics(p, ShopScanner.class, "sh.");
         saveStatics(p, KiesFarm.class, "kf.");
         p.setProperty("wo.nukerBlocks", writeIds(WorldMods.nukerBlocks, BuiltInRegistries.BLOCK));
+        p.setProperty("kf.blocks", writeIds(KiesFarm.farmBlocks, BuiltInRegistries.BLOCK));
+        p.setProperty("kf.items", writeIds(KiesFarm.depositItems, BuiltInRegistries.ITEM));
         p.setProperty("wo.stealItems", writeIds(WorldMods.stealItems, BuiltInRegistries.ITEM));
         Keybinds.save(p);
         InvLayout.save(p);
@@ -453,9 +460,7 @@ public final class TestConfig {
         p.setProperty("espMobTypes", writeIds(Esp.mobTypes, BuiltInRegistries.ENTITY_TYPE));
         p.setProperty("espItemTypes", writeIds(Esp.itemTypes, BuiltInRegistries.ITEM));
         p.setProperty("espBlockTypes", writeIds(Esp.blockTypes, BuiltInRegistries.BLOCK));
-        if (TestClient.userBlock() != null) {
-            p.setProperty("block", BuiltInRegistries.BLOCK.getKey(TestClient.userBlock()).toString());
-        }
+        p.setProperty("blocks", writeIds(TestClient.blockSet, BuiltInRegistries.BLOCK));
         p.setProperty("walkPlace", Boolean.toString(Walker.allowPlace));
         p.setProperty("walkParkour", Boolean.toString(Walker.allowParkour));
         p.setProperty("walkSprint", Boolean.toString(Walker.sprint));

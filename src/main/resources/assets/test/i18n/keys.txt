@@ -1917,3 +1917,53 @@
 1915	Zähler anzeigen
 1916	Zähler zurücksetzen
 1917	Gefangen zählt jeden Fang, der wirklich im Inventar landet (auch Müll und Schätze), davon Fische nur Kabeljau, Lachs, Tropenfisch und Kugelfisch. Würfe zählt jedes Auswerfen. Ist die Info-Anzeige in derselben Ecke, kommen die Zähler direkt darunter.
+1918	In Lava – Laufen gestoppt, springt raus
+1919	Lava voraus – Laufen gestoppt
+1920	Lava hinter dem Block – Laufen gestoppt
+1921	Raus aus der Lava
+1922	# Blöcke
+1923	Kein passendes Werkzeug für
+1924	lässt ihn aus, bis eins da ist
+1925	Kein Block gewählt
+1926	Kies-Farm: erst einen Block wählen (im Kies-Farm-Menü)
+1927	Wartet auf ein passendes Werkzeug
+1928	Kein schnelles Werkzeug mehr – baut mit der Hand weiter (langsam)
+1929	Fährt zurück zum Abbau
+1930	Lagert in die Kiste ein
+1931	Fahrt #: # # eingelagert – zurück zum Abbau
+1932	Gestorben – steht wieder auf und fährt zurück zum Abbau
+1933	Eingelagert: # # in # Fahrten · Tode: # · Läuft seit #
+1934	Baut Kies ab (oder die gewählten Blöcke), bis jeder Inventar-Platz (außer der Hotbar) voll ist. Dann schickt er die Befehle zum Lager, lagert alles in leere Kisten ein, schickt die Befehle zurück und macht weiter. Er hört nie von selbst auf: Hängt er fest, fängt er von vorne an, findet er nichts, gräbt er unter der Erde weiter.
+1935	Blöcke wählen
+1936	Kies-Farm: Blöcke
+1937	Nebenprodukte wegwerfen (z.B. Feuerstein)
+1938	Statt Kies geht jeder abbaubare Block, auch mehrere zugleich (z.B. Sand und roter Sand). Er lagert ein, was beim Abbauen herausfällt (bei Stein also Bruchstein) - das lernt er beim ersten Abbauen selbst. Braucht ein Block ein Werkzeug (z.B. eine Spitzhacke für Stein), baut er ihn nur ab, solange eins da ist.
+1939	Zurück zum Abbau
+1940	In jedem Inventar-Platz 1 Stück lassen
+1941	Er legt nur in leere Kisten, Fässer oder Kisten, in denen schon nur das liegt, was er farmt. Kisten mit anderen Sachen lässt er in Ruhe. Im Lager baut er nichts ab und setzt nichts. Volle Kisten öffnet er bei den nächsten Fahrten nicht noch einmal (30 Minuten lang).
+1942	Nichts an Wasser, lieber unter der Erde, gräbt sich direkt zum nächsten Block. Hängt er dreimal hintereinander fest, fährt er mit dem Befehl zurück zum Abbau. Gestein wirft er weg, damit nur die Ausbeute ins Inventar kommt; bei Kies nimmt er eine Schaufel mit Behutsamkeit lieber als eine mit Glück (sonst gibt es mehr Feuerstein).
+1943	Kies-Farm: Abbauen
+1944	Was die Kies-Farm abbaut: einer oder mehrere Blöcke. Die Einstellungen darunter gelten für die Kies-Farm und den Block-Bot.
+1945	Wähle einen oder mehrere Blöcke aus der Liste aller Blöcke oder nimm den anvisierten dazu. Er baut alle gewählten ab, den nächsten zuerst.
+1946	Kies-Farm: Blöcke (mehrere möglich)
+1947	Block-Bot: Blöcke (mehrere möglich)
+1948	Anvisierten Block dazunehmen
+1949	Immer an: Er baut nichts ab, hinter dem Lava ist, nicht den Boden unter sich (außer darunter ist gleich wieder fester Boden) und nichts über dem Kopf, auf dem Sand oder Kies liegt. Fällt er in Lava, springt er zurück, ohne Luft taucht er auf, vor zischenden Creepern weicht er zurück. Ist Auto Eat an, isst Auto Eat. Essen und bessere Werkzeuge holt er aus dem Inventar, fast kaputte nimmt er nicht. Ist das Inventar voll, fährt die Kies-Farm ins Lager.
+1950	Die Kies-Farm sammelt immer ein: was beim Abbauen ihrer Blöcke herausfällt und was auf ihrer Einlager-Liste steht. Nur ihre eigenen Items, nichts von anderen Spielern.
+1951	Sobald nichts mehr in Reichweite ist, holt er die Items, die beim Abbauen herausgefallen sind – nur seine eigenen, nichts von anderen Spielern. Ohne „Auch Items vom Weg dorthin“ nur die von den gesuchten Blöcken, nicht z.B. Steine, die er auf dem Weg abbaut.
+1952	Stück
+1953	nur, was herausfällt
+1954	# Items
+1955	Inventar voll mit anderen Sachen
+1956	Kies-Farm: Das Inventar ist voll mit Sachen, die nicht auf der Einlager-Liste stehen – ausräumen oder im Kies-Farm-Menü bei „Einlagern“ dazunehmen
+1957	Abbauen und Einlagern
+1958	Kies-Farm: Abbauen (mehrere möglich)
+1959	Kies-Farm: Einlagern (mehrere möglich)
+1960	Abbauen: ein oder mehrere Blöcke (z.B. Kies und Sand). Braucht einer ein Werkzeug (z.B. eine Spitzhacke für Stein), baut er ihn nur ab, solange eins da ist.
+1961	Einlagern: Was er im Lager in die Kisten legt und nie wegwirft – dazu immer, was beim Abbauen herausfällt (bei Stein also Bruchstein, das lernt er selbst). Jeder Block, den du zum Abbauen wählst, kommt von selbst auf die Liste: So legt er auch das ab, was noch von vorher im Inventar ist. Was er nicht mehr mitnehmen soll, nimmst du dort heraus; Fundstücke wie Kohle kannst du dazunehmen.
+1962	Er legt nur in leere Kisten, Fässer oder Kisten, in denen nur Sachen von seiner Einlager-Liste liegen. Kisten mit anderen Sachen lässt er in Ruhe. Im Lager baut er nichts ab und setzt nichts. Volle Kisten öffnet er bei den nächsten Fahrten nicht noch einmal (30 Minuten lang).
+1963	Abbau-Einstellungen
+1964	schon gewählt:
+1965	Block entfernt:
+1966	Block dazu:
+1967	Kein Block mehr gewählt – Abbau gestoppt

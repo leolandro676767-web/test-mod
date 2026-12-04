@@ -50,6 +50,8 @@ final class Pathfinder {
     static final int FALLING = 128;
     /** Enthaelt Fluessigkeit (Wasser oder Lava, auch in Bloecken). */
     static final int FLUID = 256;
+    /** Lava (Quelle oder fliessend). */
+    static final int LAVA = 512;
 
     interface World {
         int cell(int x, int y, int z);
@@ -88,6 +90,10 @@ final class Pathfinder {
     static final double PILLAR = 30.0;
     /** Maximale Fallhoehe, wenn unten Wasser ist (Wasser faengt den Fall ab). */
     static final int MAX_WATER_FALL = 23;
+    /** Zuschlag fuer einen Stand direkt neben Lava (ein Rutscher waere toedlich): lieber mit Abstand vorbei. */
+    static final double LAVA_SIDE = WALK * 4;
+    /** Lava nur schraeg daneben. */
+    static final double LAVA_CORNER = WALK * 1.5;
 
     /**
      * Ist der Knoten (Fuesse bei x,y,z) am Ziel? Normal: auf dem Zielfeld oder direkt daneben, hoechstens
@@ -178,6 +184,45 @@ final class Pathfinder {
             this.o = o;
         }
 
+        private final HashMap<Long, Double> lavaCache = new HashMap<>();
+
+        /** Lava (auch fliessend) in dieser Zelle? */
+        boolean lava(int x, int y, int z) {
+            int c = w.cell(x, y, z);
+            return (c & LAVA) != 0 || (c & AVOID) != 0 && (c & FLUID) != 0;
+        }
+
+        /**
+         * Zuschlag fuer einen Stand mit den Fuessen bei (x,y,z) neben Lava: auf gleicher Hoehe, am Kopf, eine
+         * Stufe tiefer oder in einem Loch daneben. 0 = keine Lava nah.
+         */
+        double lavaRisk(int x, int y, int z) {
+            long k = key(x, y, z);
+            Double cached = lavaCache.get(k);
+            if (cached != null) return cached;
+            double risk = 0;
+            for (int[] d : CARDINAL) {
+                int nx = x + d[0];
+                int nz = z + d[1];
+                boolean hole = has(nx, y - 1, nz, PASS)
+                        && (lava(nx, y - 2, nz) || has(nx, y - 2, nz, PASS) && lava(nx, y - 3, nz));
+                if (lava(nx, y, nz) || lava(nx, y + 1, nz) || lava(nx, y - 1, nz) || hole) {
+                    risk = LAVA_SIDE;
+                    break;
+                }
+            }
+            if (risk == 0) {
+                for (int[] d : DIAGONALS) {
+                    if (lava(x + d[0], y, z + d[1]) || lava(x + d[0], y - 1, z + d[1])) {
+                        risk = LAVA_CORNER;
+                        break;
+                    }
+                }
+            }
+            lavaCache.put(k, risk);
+            return risk;
+        }
+
         private boolean has(int x, int y, int z, int flag) {
             return (w.cell(x, y, z) & flag) != 0;
         }
@@ -245,7 +290,13 @@ final class Pathfinder {
          * Alle Nachbarn eines Knotens. ownFloor: Boden unter dem Knoten ist fest (auch wenn er erst
          * gesetzt wird, z.B. nach einer Saeule).
          */
-        void neighbours(int x, int y, int z, boolean ownFloor, Sink out) {
+        void neighbours(int x, int y, int z, boolean ownFloor, Sink sink) {
+            // neben Lava: Zuschlag (lieber mit Abstand vorbei), dorthin keine Spruenge und keine tiefen Faelle
+            Sink out = (tx, ty, tz, m, cost) -> {
+                double r = lavaRisk(tx, ty, tz);
+                if (r > 0 && (m == Move.PARKOUR || m == Move.FALL && y - ty >= 2)) return;
+                sink.add(tx, ty, tz, m, cost + r);
+            };
             boolean inWater = has(x, y, z, WATER);
             breakFactor = inWater ? 5.0 : 1.0;
             for (int[] d : CARDINAL) {
@@ -689,7 +740,7 @@ final class PathWorld implements Pathfinder.World {
         // nicht geladene Chunks und alles ausserhalb der Welt liefern "Void-Luft"
         if (bs.is(Blocks.VOID_AIR)) return Pathfinder.UNLOADED;
         if (bs.isAir()) return Pathfinder.PASS;
-        if (bs.is(Blocks.LAVA)) return Pathfinder.AVOID | Pathfinder.FLUID;
+        if (bs.is(Blocks.LAVA)) return Pathfinder.AVOID | Pathfinder.FLUID | Pathfinder.LAVA;
 
         Block b = bs.getBlock();
         boolean fluid = !bs.getFluidState().isEmpty();

@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.level.block.Block;
 
 /** Einstellungs-Menue fuer ein Modul; der Inhalt kommt als Lambda (siehe Movement). */
 public class ModuleScreen extends Form {
@@ -109,40 +108,6 @@ class ClickerScreen extends Form {
             TestClient.rollClickerFactor();
         }, 20);
         footer(() -> TestClient.autoClicker, v -> TestClient.autoClicker = v);
-    }
-}
-
-/** Block-Modus: jeden Block des Spiels aus der Liste waehlen, der dann abgebaut wird. */
-class BlockPickScreen extends PickerScreen {
-    public BlockPickScreen(Screen parent) {
-        super(parent, "Block w\u00e4hlen", Kind.BLOCK, single(), null, null);
-    }
-
-    /** Einzelauswahl: ein neuer Block ersetzt den alten. */
-    private static Selection single() {
-        return new Selection() {
-            @Override
-            public boolean contains(Object value) {
-                return value == TestClient.userBlock();
-            }
-
-            @Override
-            public void add(Object value) {
-                TestClient.setUserBlock((Block) value);
-            }
-
-            @Override
-            public void remove(Object value) {
-                if (value == TestClient.userBlock()) TestClient.setUserBlock(null);
-            }
-
-            @Override
-            public List<Object> values() {
-                List<Object> out = new ArrayList<>();
-                if (TestClient.userBlock() != null) out.add(TestClient.userBlock());
-                return out;
-            }
-        };
     }
 }
 

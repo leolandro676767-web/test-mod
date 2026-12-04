@@ -142,7 +142,16 @@ public final class Pickup {
                 best = b;
             }
         }
+        if (best != null && TestClient.farmMode) KiesFarm.learnDrop(best.block(), ie.getItem());
         return new Seen(now, best == null ? null : best.block());
+    }
+
+    /** Lava am Item: im Block, darunter oder daneben. */
+    private static boolean nearLava(Level level, BlockPos pos) {
+        for (BlockPos n : new BlockPos[] {pos, pos.below(), pos.north(), pos.south(), pos.east(), pos.west()}) {
+            if (level.getFluidState(n).is(net.minecraft.tags.FluidTags.LAVA)) return true;
+        }
+        return false;
     }
 
     private static double d2(double ax, double ay, double az, double bx, double by, double bz) {
@@ -318,6 +327,7 @@ public final class Pickup {
             if ((w.dirX != 0 || w.dirZ != 0) && dx * w.dirX + dz * w.dirZ > 0.5) continue;
             ItemStack st = ie.getItem();
             if (st.isEmpty() || !canTake(p, st) || !w.ok.test(st, s.source)) continue;
+            if (nearLava(mc.level, ie.blockPosition())) continue; // verbrennt eh - und daneben ist es gefaehrlich
             double dy = ie.getY() - p.getY();
             double d = dx * dx + dy * dy + dz * dz;
             if (d < bd) {

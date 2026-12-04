@@ -11,6 +11,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -128,6 +129,14 @@ public final class Walker {
     private static boolean digging;
     private static String action = "";
 
+    // Lava: in der Naehe vorsichtig laufen, drin sofort zurueck zum letzten sicheren Stand
+    private static boolean lavaClose;   // Lava im Umkreis von 2 Bloecken
+    private static boolean lavaEdge;    // Lava direkt daneben auf Fuss-Hoehe oder tiefer
+    private static boolean hasSafe;
+    private static double safeX;
+    private static double safeZ;
+    private static int lavaTicks;
+
     // Tasten fuer diesen Tick (werden am Ende des Ticks alle auf einmal gesetzt)
     private static boolean kFwd;
     private static boolean kBack;
@@ -179,6 +188,8 @@ public final class Walker {
     /** Zustand verwerfen, ohne Tasten anzufassen (z.B. beim Verlassen der Welt). */
     static void reset() {
         active = false;
+        hasSafe = false;
+        lavaTicks = 0;
         path = null;
         next = null;
         search = null;
@@ -263,8 +274,107 @@ public final class Walker {
         return result;
     }
 
+    /** Lava rundherum? (2 Bloecke zur Seite, 3 nach unten, 1 nach oben) */
+    private static void scanLava(Level level, LocalPlayer p) {
+        lavaClose = false;
+        lavaEdge = false;
+        int px = Mth.floor(p.getX());
+        int py = Mth.floor(p.getY() + 0.01);
+        int pz = Mth.floor(p.getZ());
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                for (int dy = -3; dy <= 1; dy++) {
+                    m.set(px + dx, py + dy, pz + dz);
+                    if (!level.getFluidState(m).is(FluidTags.LAVA)) continue;
+                    lavaClose = true;
+                    // direkt daneben und von hier aus hineinzufallen (nichts Festes dazwischen)?
+                    if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1 && dy <= 0 && openAbove(level, px + dx, py + dy, py, pz + dz)) {
+                        lavaEdge = true;
+                    }
+                }
+            }
+        }
+    }
+
+    /** Zwischen der Lava (bei y) und der Fusshoehe ist alles frei? */
+    private static boolean openAbove(Level level, int x, int y, int feetY, int z) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int yy = y + 1; yy <= feetY; yy++) {
+            m.set(x, yy, z);
+            if (!level.getBlockState(m).getCollisionShape(level, m).isEmpty()) return false;
+        }
+        return true;
+    }
+
+    private static boolean lavaAt(Level level, int x, int y, int z) {
+        return level.getFluidState(new BlockPos(x, y, z)).is(FluidTags.LAVA);
+    }
+
+    /**
+     * In Lava: springen und zurueck zum letzten sicheren Stand (nicht sprinten, das geht dort nicht). Ist er
+     * senkrecht hineingefallen (sicherer Stand direkt darueber), zum naechsten festen Rand daneben.
+     */
+    private static void lavaEscape(Level level, LocalPlayer p) {
+        action = "Raus aus der Lava";
+        lavaTicks++;
+        kJump = true;
+        if (p.isSprinting()) p.setSprinting(false);
+        double tx = safeX;
+        double tz = safeZ;
+        if (!hasSafe || Math.abs(safeX - p.getX()) < 0.6 && Math.abs(safeZ - p.getZ()) < 0.6) {
+            BlockPos exit = lavaExit(level, p);
+            if (exit == null) return; // nur hochspringen
+            tx = exit.getX() + 0.5;
+            tz = exit.getZ() + 0.5;
+        }
+        double dx = tx - p.getX();
+        double dz = tz - p.getZ();
+        float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+        Look.turn(p, yaw, 0.0f, 60.0f, 30.0f, 0.0f);
+        kFwd = Math.abs(Mth.wrapDegrees(yaw - p.getYRot())) < 90.0f;
+    }
+
+    /** Ein fester Rand neben der Lava, auf den er steigen kann (gleich hoch oder eine Stufe hoeher). */
+    static BlockPos lavaExit(Level level, LocalPlayer p) {
+        int px = Mth.floor(p.getX());
+        int py = Mth.floor(p.getY() + 0.01);
+        int pz = Mth.floor(p.getZ());
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+        for (int up = 0; up <= 1; up++) {
+            for (int[] d : dirs) {
+                BlockPos feet = new BlockPos(px + d[0], py + up, pz + d[1]);
+                BlockPos floor = feet.below();
+                if (!passable(level, feet) || !passable(level, feet.above())) continue;
+                if (lavaAt(level, feet.getX(), feet.getY(), feet.getZ())) continue;
+                BlockState f = level.getBlockState(floor);
+                if (passable(level, floor) || f.is(Blocks.MAGMA_BLOCK) || !f.getFluidState().isEmpty()) continue;
+                return feet;
+            }
+        }
+        return null;
+    }
+
     private static String run(Minecraft mc, Level level, LocalPlayer p) {
         tickWorld.reset(level, p);
+        scanLava(level, p);
+        if (p.isInLava()) {
+            lavaEscape(level, p);
+            return null;
+        }
+        if (lavaTicks > 0) {
+            // draussen: den Schritt, der hineingefuehrt hat, meiden und neu planen
+            lavaTicks = 0;
+            replan(true);
+        }
+        if (p.onGround() && !p.isOnFire()) {
+            BlockPos under = BlockPos.containing(p.getX(), p.getY() - 0.05, p.getZ());
+            if (!level.getFluidState(under).is(FluidTags.LAVA) && !level.getBlockState(under).is(Blocks.MAGMA_BLOCK)) {
+                hasSafe = true;
+                safeX = Mth.floor(p.getX()) + 0.5;
+                safeZ = Mth.floor(p.getZ()) + 0.5;
+            }
+        }
         Pathfinder.Options opt = options(mc);
         Pathfinder.Mover mover = new Pathfinder.Mover(tickWorld, opt);
         int[] node = playerNode(mover, p);
@@ -364,6 +474,11 @@ public final class Walker {
                 replan(false);
                 return null;
             }
+        }
+        // Lava ist inzwischen dorthin geflossen: nicht weiterlaufen, anders planen
+        if (lavaClose && (lavaAt(level, s.tx, s.ty, s.tz) || lavaAt(level, s.tx, s.ty + 1, s.tz))) {
+            replan(true);
+            return null;
         }
         stepTicks++;
         execute(mc, level, p, mover, s);
@@ -623,7 +738,8 @@ public final class Walker {
         boolean flat = (s.move == Move.WALK || s.move == Move.DIAGONAL) && s.ty == s.fy;
         lookahead = -1;
         onLine = false;
-        if (flat && (p.onGround() || p.isInWater())) {
+        // neben Lava keine Abkuerzungen: Schritt fuer Schritt und genau anhalten
+        if (flat && (p.onGround() || p.isInWater()) && !lavaClose) {
             int k = farthestVisible(level, m, p, s.fy);
             if (k >= index) {
                 lookahead = k;
@@ -637,10 +753,12 @@ public final class Walker {
         double dz = tz - p.getZ();
         double len = Math.max(1e-6, Math.sqrt(dx * dx + dz * dz));
         // Danach eine Kurve, eine Kante oder eine Aktion? Dann genau am Punkt anhalten.
-        boolean precise = needsStop(m, lookahead >= 0 ? lookahead : index, dx / len, dz / len);
+        boolean precise = needsStop(m, lookahead >= 0 ? lookahead : index, dx / len, dz / len) || lavaClose;
         boolean falling = s.move == Move.FALL || s.move == Move.DESCEND;
         if (falling) Look.releaseSneak(); // geduckt kaeme er nicht ueber die Kante
         drive(p, tx, tz, precise || falling, !falling && !p.isInWater());
+        // Lava direkt daneben: geduckt laufen, dann rutscht er nicht ueber die Kante hinein
+        if (flat && lavaEdge && p.onGround()) kSneak = true;
         if (falling && !p.onGround()) {
             // ueber der Landestelle nicht weiter nach vorne druecken
             double ox = p.getX() - (s.tx + 0.5);
@@ -944,8 +1062,10 @@ public final class Walker {
         Look.turn(p, yaw, WALK_PITCH, 35.0f, 8.0f, 0.0f);
         if (precise && dist < 0.3) return;
         float err = Math.abs(Mth.wrapDegrees(yaw - p.getYRot()));
-        kFwd = err < 60.0f;
-        kSprint = kFwd && mayRun && sprint && err < 15.0f && (dist > 2.5 || !precise);
+        // neben Lava erst fertig drehen, dann laufen (sonst laeuft er im Bogen) - und nie sprinten
+        kFwd = err < (lavaClose ? 25.0f : 60.0f);
+        kSprint = kFwd && mayRun && sprint && !lavaClose && err < 15.0f && (dist > 2.5 || !precise);
+        if (lavaClose && p.isSprinting()) p.setSprinting(false);
         // Sprinten endet im Spiel erst beim Loslassen: vor einem genauen Halt selbst beenden
         if (!kSprint && precise && dist < 2.0 && p.isSprinting()) p.setSprinting(false);
     }

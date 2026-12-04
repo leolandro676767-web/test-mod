@@ -1739,3 +1739,53 @@
 1915	Afficher le compteur
 1916	Réinitialiser le compteur
 1917	Attrapé compte chaque prise qui arrive vraiment dans l'inventaire (aussi les déchets et les trésors), dont poissons seulement morue, saumon, poisson tropical et poisson-globe. Lancers compte chaque lancer. Si l'affichage d'infos est dans le même coin, les compteurs vont juste en dessous.
+1918	Dans la lave – marche arrêtée, il saute dehors
+1919	Lave devant – marche arrêtée
+1920	Lave derrière le bloc – marche arrêtée
+1921	Sort de la lave
+1922	# blocs
+1923	Pas d'outil adapté pour
+1924	le laisse de côté jusqu'à en avoir un
+1925	Aucun bloc choisi
+1926	Ferme à gravier : choisis d'abord un bloc (dans le menu Ferme à gravier)
+1927	Attend un outil adapté
+1928	Plus d'outil rapide – continue à la main (lent)
+1929	Retourne miner
+1930	Range dans le coffre
+1931	Trajet # : # # rangé – retour au minage
+1932	Mort – réapparaît et retourne miner
+1933	Rangé : # # en # trajets · Morts : # · En marche depuis #
+1934	Mine du gravier (ou les blocs choisis) jusqu'à ce que chaque case de l'inventaire (sauf la barre d'action) soit pleine. Ensuite il envoie les commandes vers l'entrepôt, range tout dans des coffres vides, renvoie les commandes de retour et continue. Il ne s'arrête jamais de lui-même : s'il est bloqué, il recommence ; s'il ne trouve rien, il continue à creuser sous terre.
+1935	Choisir des blocs
+1936	Ferme à gravier : blocs
+1937	Jeter les sous-produits (p. ex. silex)
+1938	Au lieu du gravier, tout bloc minable convient, même plusieurs à la fois (p. ex. sable et sable rouge). Il range ce qui tombe en minant (pour la pierre, de la pierre taillée) - il l'apprend tout seul la première fois. Si un bloc demande un outil (p. ex. une pioche pour la pierre), il ne le mine que tant qu'il en a un.
+1939	Retour au minage
+1940	Laisser 1 objet dans chaque case de l'inventaire
+1941	Il ne range que dans des coffres vides, des tonneaux ou des coffres qui ne contiennent déjà que ce qu'il farme. Les coffres avec d'autres objets sont laissés tranquilles. Dans l'entrepôt, il ne casse et ne pose rien. Les coffres pleins ne sont plus ouverts lors des trajets suivants (pendant 30 minutes).
+1942	Rien près de l'eau, de préférence sous terre, creuse tout droit vers le prochain bloc. S'il reste bloqué trois fois de suite, il utilise la commande de retour au minage. Il jette la pierre pour que seul le butin entre dans l'inventaire ; pour le gravier, il préfère une pelle Toucher de soie à une pelle Fortune (Fortune donne plus de silex).
+1943	Ferme à gravier : minage
+1944	Ce que mine la ferme à gravier : un ou plusieurs blocs. Les réglages ci-dessous valent pour la ferme à gravier et le bot de blocs.
+1945	Choisis un ou plusieurs blocs dans la liste de tous les blocs ou ajoute celui que tu vises. Il mine tous ceux choisis, le plus proche d'abord.
+1946	Ferme à gravier : blocs (plusieurs possibles)
+1947	Bot de blocs : blocs (plusieurs possibles)
+1948	Ajouter le bloc visé
+1949	Toujours actif : Il ne mine rien qui ait de la lave derrière, jamais le sol sous lui (sauf s'il y a un sol solide juste en dessous) et rien au-dessus de sa tête avec du sable ou du gravier dessus. S'il tombe dans la lave, il saute en arrière ; sans air, il remonte ; il recule devant les creepers qui sifflent. Si Auto Eat est actif, c'est Auto Eat qui mange. Il prend de la nourriture et de meilleurs outils dans l'inventaire et n'utilise pas ceux presque cassés. Si l'inventaire est plein, la ferme à gravier va à l'entrepôt.
+1950	La ferme à gravier ramasse toujours : ce qui tombe en minant ses blocs et ce qui est sur sa liste de rangement. Seulement ses propres objets, rien des autres joueurs.
+1951	Dès qu'il n'y a plus rien à portée, il ramasse les objets tombés pendant le minage – seulement les siens, rien des autres joueurs. Sans « Aussi les objets du chemin », seulement ceux des blocs recherchés, pas p. ex. la pierre qu'il casse en chemin.
+1952	objets
+1953	seulement ce qui tombe
+1954	# objets
+1955	Inventaire plein d'autres choses
+1956	Ferme à gravier : L'inventaire est plein de choses qui ne sont pas sur la liste de rangement – vide-le ou ajoute-les sous « Ranger » dans le menu de la ferme à gravier
+1957	Minage et rangement
+1958	Ferme à gravier : minage (plusieurs possibles)
+1959	Ferme à gravier : rangement (plusieurs possibles)
+1960	Minage : un ou plusieurs blocs (p. ex. gravier et sable). Si l'un demande un outil (p. ex. une pioche pour la pierre), il ne le mine que tant qu'il en a un.
+1961	Ranger : Ce qu'il met dans les coffres de l'entrepôt et ne jette jamais – plus toujours ce qui tombe en minant (pour la pierre, de la pierre taillée ; il l'apprend tout seul). Chaque bloc que tu choisis pour le minage s'ajoute tout seul à la liste : ainsi il range aussi ce qui reste encore dans l'inventaire d'avant. Retire-y ce qu'il ne doit plus emporter ; tu peux ajouter des trouvailles comme le charbon.
+1962	Il ne range que dans des coffres vides, des tonneaux ou des coffres qui ne contiennent que des choses de sa liste de rangement. Les coffres avec d'autres objets sont laissés tranquilles. Dans l'entrepôt, il ne casse et ne pose rien. Les coffres pleins ne sont plus ouverts lors des trajets suivants (pendant 30 minutes).
+1963	Réglages du minage
+1964	déjà choisi :
+1965	Bloc retiré :
+1966	Bloc ajouté :
+1967	Plus aucun bloc choisi – minage arrêté
