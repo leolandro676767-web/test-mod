@@ -129,7 +129,7 @@ public final class Movement2 {
         LocalPlayer p = mc.player;
         if (p == null || mc.level == null) return;
 
-        boolean bot = TestClient.areaActive;
+        boolean bot = TestClient.areaActive || TravelMods.follow || WorldMods.strip;
         boolean canMove = screenAllowsMovement(mc);
         boolean fwd = canMove && mc.options.keyUp.isDown();
         boolean back = canMove && mc.options.keyDown.isDown();

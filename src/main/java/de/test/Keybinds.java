@@ -61,7 +61,9 @@ public final class Keybinds {
 
     /** Umbenannte Module: alter Name -> neuer Name (fuer alte Einstellungen und kopierte Texte). */
     static String current(String name) {
-        return "Item Highlight".equals(name) ? "Item Esp" : name;
+        if ("Item Highlight".equals(name)) return "Item Esp";
+        if ("Kies-Farm".equals(name)) return "Rohstoff-Farm";
+        return name;
     }
 
     static void load(Properties p) {

@@ -423,11 +423,7 @@ public class TestScreen extends Screen {
                 () -> WorldMods.tree = !WorldMods.tree, () -> WorldMods.screen("Baum-F\u00e4ller", this)));
 
         Column world = new Column("Welt");
-        world.entries.add(toggle("Bl\u00f6cke abbauen", () -> TestClient.autoMine,
-                () -> TestClient.autoMine = !TestClient.autoMine));
-        world.entries.add(open("Bereich", () -> new AreaScreen(this)));
-        world.entries.add(open("Block", () -> new BlockScreen(this)));
-        world.entries.add(open("Koordinaten", () -> new GotoScreen(this)));
+        // Bloecke suchen, Bereich und Koordinaten sind jetzt Modi der Rohstoff-Farm
         world.entries.add(new Entry(Keybinds.STOP_NAME, null, () -> TestClient.stopOrWalk(Minecraft.getInstance())));
         world.entries.add(new Entry(Keybinds.SELECT_NAME, null, () -> TestClient.selectLookedAt(Minecraft.getInstance())));
         world.entries.add(module("Auto-Logout", () -> TestClient.autoLogout,
@@ -461,8 +457,12 @@ public class TestScreen extends Screen {
                 () -> new DebrisScreen(this)));
         world.entries.add(module("Tunnel Miner", TunnelMiner::isRunning, TunnelMiner::toggle,
                 () -> new TunnelScreen(this)));
-        world.entries.add(module("Kies-Farm", () -> KiesFarm.enabled, KiesFarm::toggle,
+        world.entries.add(module("Rohstoff-Farm", () -> KiesFarm.enabled, KiesFarm::toggle,
                 () -> KiesFarm.screen(this)));
+        world.entries.add(module("Spieler folgen", () -> TravelMods.follow, TravelMods::followToggle,
+                () -> TravelMods.screen("Spieler folgen", this)));
+        world.entries.add(module("Holz entrinden", () -> WorldMods.strip, WorldMods::stripToggle,
+                () -> WorldMods.screen("Holz entrinden", this)));
 
         Column inv = new Column("Inventar");
         inv.entries.add(module("AutoDrop", () -> TestClient.autoDrop,
@@ -570,8 +570,7 @@ public class TestScreen extends Screen {
             "Middle Click Extra", "Multitask", "Name Protect", "No Interact", "No Status Effects", "Portals",
             "Todespunkt"},
         {"Welt", "Air Place", "Auto Farm", "Auto Light", "Auto Sign", "Auto Tool", "Auto-Logout", "Baum-F\u00e4ller",
-            "Bereich", "Block", "Bl\u00f6cke abbauen", "Bonemeal Aura", "Debris Miner", "Ghost Hand", "Kies-Farm", "Koordinaten",
-            "No Mining Trace", "Nuker", "Speed Mine", "Tier-Automatik", "Tunnel Miner", "Villager Roller"},
+            "Bonemeal Aura", "Debris Miner", "Ghost Hand", "Holz entrinden", "No Mining Trace", "Nuker", "Rohstoff-Farm", "Speed Mine", "Spieler folgen", "Tier-Automatik", "Tunnel Miner", "Villager Roller"},
         {"Anzeige", "Better Tab", "Better Tooltips", "Block Selection", "Blur", "Breadcrumbs", "Camera Tweaks",
             "Entity Owner", "Fadenkreuz", "Free Look", "Fullbright", "Hand View", "Info-Anzeige", "Item Physics",
             "Light Overlay", "Marker", "Minimap", "No Render", "Tasten-Anzeige", "Time Changer", "Trail", "Waypoints"},

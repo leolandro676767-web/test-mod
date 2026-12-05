@@ -1773,3 +1773,135 @@
 1965	Block removed:
 1966	Block added:
 1967	No block chosen anymore – mining stopped
+1968	Put away nearly broken tools
+1969	Put away at remaining durability (%)
+1970	Before a tool breaks, it moves it from the hotbar into the inventory and takes another one – you can repair the old one later. If a block needs a tool and none is left, it stops (the Gravel Farm waits).
+1971	Move the camera freely and watch yourself.\nMovement keys, jump = up, sneak = down,\nsprint = twice as fast.
+1972	Your body doesn't follow your keys and mouse, but every module keeps controlling it: Auto Fish, Gravel Farm, block bot, Debris Miner, Auto Eat and all others. That way you can watch them from outside. Aiming and mining go where your body looks, not the camera. For the server you move completely normally.
+1973	Tool almost broken – put away:
+1974	Only nearly broken tools left (put away) – mining stopped
+1975	Resource Farm: mining
+1976	What the Resource Farm mines: one or more blocks. The settings below apply to the Resource Farm and the block bot.
+1977	Resource Farm: blocks (several possible)
+1978	Resource Farm
+1979	Before a tool breaks, it moves it from the hotbar into the inventory and takes another one – you can repair the old one later. If a block needs a tool and none is left, it stops (the Resource Farm waits).
+1980	Always on: It never mines anything with lava behind it, never the floor under itself (unless there is solid ground right below) and nothing above its head with sand or gravel on top. If it falls into lava, it jumps back; out of air, it swims up; it backs away from hissing creepers. If Auto Eat is on, Auto Eat does the eating. It fetches food and better tools from the inventory and doesn't use almost broken ones. If the inventory is full, the Resource Farm goes to the storage.
+1981	The Resource Farm always collects: what drops when mining its blocks and what is on its storage list. Only its own items, nothing from other players.
+1984	Resource Farm off
+1985	Resource Farm on
+1986	Counting the storage first
+1987	Resource Farm: choose a block first (in the Resource Farm menu)
+1988	Resource Farm: The inventory is full of things that are not on the storage list – clear it out or add them under "Store" in the Resource Farm menu
+1989	Keeps getting stuck – going back to the farm home
+1990	Still no teleport – keeps trying (check the commands in the Resource Farm menu)
+1991	Counting the storage (#/#)
+1992	Storage counted: # # in # chests
+1993	Storage counted – going to mine
+1994	Farmed
+1995	Running for
+1996	Total
+1997	In inventory
+1998	In storage
+1999	counting #/#
+2000	not counted yet
+2001	Going to the storage and counting all chests
+2002	Mines the chosen blocks (e.g. gravel, sand or wood) until every inventory slot (except the hotbar) is full. Then it sends the commands to the storage, stores everything in empty chests, sends the commands back and carries on. It never stops by itself: if it gets stuck, it starts over; if it finds nothing, it keeps digging underground.
+2003	Resource Farm: mining (several possible)
+2004	Resource Farm: storing (several possible)
+2005	Display and storage count
+2006	Window on screen
+2007	Count storage
+2008	The window shows how much it has farmed this round, how long it has been running, how much in total (over all rounds), how much is in the inventory right now and how much is in the storage.
+2009	"Count storage": On start it first goes to the storage and looks through all chests and barrels. After that it keeps count with every chest it stores into. So start the farm where it should mine.
+2010	Count storage again now
+2011	Reset "Total" to 0
+2012	Your body doesn't follow your keys and mouse, but every module keeps controlling it: Auto Fish, Resource Farm, block bot, Debris Miner, Auto Eat and all others. That way you can watch them from outside. Aiming and mining go where your body looks, not the camera. For the server you move completely normally.
+2013	How the Resource Farm mines – when searching for blocks and in the area.
+2014	Search blocks
+2015	To coordinates
+2016	Resource Farm on: walking to # # #
+2017	taking the rest to storage
+2018	waiting until there is one
+2019	Arrived at # # # – Resource Farm off
+2020	trying again shortly
+2021	Waiting briefly
+2022	Area done, # # stored – Resource Farm off
+2023	Distance
+2024	Left to mine
+2025	at the first storage trip
+2026	Died – respawning and walking on
+2027	Mining and storing in one module: "Search blocks" mines the chosen blocks nearby (e.g. gravel, sand, wood or ores), "Area" everything between two corners, "To coordinates" only walks there. When the inventory is full, it sends the commands to the storage, puts everything into chests, sends the commands back and carries on. If it gets stuck, it starts over.
+2028	What it does
+2029	It mines all chosen blocks, the nearest first – preferably underground and nothing next to water. If one needs a tool (e.g. a pickaxe for stone), it only mines it while there is one. If it finds nothing more, it keeps digging underground until it finds something again.
+2030	Throw away stone and dirt
+2031	Mines everything between the two corners and stores what drops. Once everything is mined, it takes the rest to storage and turns itself off. If part of it is too far away, it walks there first. It never mines chests, barrels or other containers. "Throw away stone and dirt": it throws away cobblestone, dirt, gravel and the like instead of storing them (unless they are on the storage list).
+2032	Mine blocks on the way
+2033	Finds the best path to the target: walks straight stretches in one go, jumps up steps and over gaps, swims and only mines when there is no other way. Once it arrives, it turns itself off. If it dies, it respawns and walks on. "Mine blocks on the way" also applies to Auto Walk.
+2034	In the area it stores everything that drops while mining (it learns that by itself), plus everything on the storage list. Never tools, weapons, armor or torches.
+2035	Digs straight to the next block. If it gets stuck three times in a row, it uses the command back to mining. It throws stone away so only the yield ends up in the inventory; for gravel it prefers a Silk Touch shovel over a Fortune one (Fortune gives more flint).
+2036	If there are only nearly broken tools left for a block, it waits until there is one again. If it has no suitable one at all (e.g. obsidian without a diamond pickaxe), it skips the block.
+2037	The window shows the target, how far it still is and how long it has been walking.
+2038	The window shows how much it has farmed this round, how long it has been running, how much in total (over all rounds), how much is in the inventory and the storage right now and how much is still left to mine in the area.
+2039	"Count storage": On start it first goes to the storage and looks through all chests and barrels (in the area, the very first time only on the first storage trip, once it knows what drops there). After that it keeps count with every chest it stores into. So start the farm where it should mine.
+2040	Your body doesn't follow your keys and mouse, but every module keeps controlling it: Auto Fish, Resource Farm, Debris Miner, Tunnel Miner, Auto Eat and all others. That way you can watch them from outside. Aiming and mining go where your body looks, not the camera. For the server you move completely normally.
+2041	First set the two corners of the area (button "Here")
+2042	Walking to the area
+2043	skips it
+2044	# left
+2045	Follow Player
+2046	Follow Player off
+2047	Follow Player on
+2048	Follow Player off – another bot is running
+2049	Choose a player first
+2050	Follow Player: choose a player first (in the Follow Player menu)
+2051	is out of sight – walking to where they were last
+2052	Waiting for them to show up
+2053	Standing with them
+2054	Following
+2055	Walking to where they were last
+2056	Walks after a player until you turn it off – with pathfinding: jumps, swims and only mines or places blocks if you allow it below. Once it is close enough, it stops.
+2057	Whom to follow
+2058	Use the player you are aiming at
+2059	No player targeted
+2060	Separate several names with commas: it follows the nearest one it can see. If it loses sight of them, it walks to where it last saw them and waits there. Turned on by key with the crosshair on a player, it follows that player.
+2061	Follow
+2062	Look at the player
+2063	Eat and fight off monsters
+2064	When it is close enough, it stops; when the player moves on, it walks after them. While standing it eats and defends itself like the Resource Farm (adjustable in its mining settings).
+2065	These settings apply to all bots that walk (including the Resource Farm). The "Stop / Auto Walk" key stops it.
+2066	Strip Wood
+2067	Died – Strip Wood off
+2068	Strip Wood off (# logs stripped)
+2069	Strip Wood: No axe in the inventory (it doesn't use nearly broken ones)
+2070	Strip Wood: No free spot next to you to put the logs down – stand on a free spot next to the chests
+2071	Strip Wood on: # chests nearby
+2072	puts everything back and stops
+2073	# done
+2074	# logs stripped
+2075	Chests done: #
+2076	Strip Wood off – another bot is running
+2077	Strip Wood off – you are somewhere else
+2078	Strip Wood off – no room left in the chests
+2079	Round #: # logs stripped – back into the chest
+2080	Done: # logs stripped – there is no more wood to strip in the chests
+2081	Going to the work spot
+2082	Can't get back to the work spot
+2083	No free spot left to put the logs down
+2084	No usable axe left (it doesn't use nearly broken ones)
+2085	No free hotbar slot for the wood
+2086	It can't place blocks here (protected?)
+2087	Stripping doesn't work here
+2088	Can't break the log
+2089	Stripping the logs
+2090	Taking the wood to the chest
+2091	Getting wood from a chest
+2092	Strip Wood: Can't reach a chest – skipping it
+2093	Putting the wood back
+2094	Taking wood out
+2095	Strip Wood off – no room in the inventory (free up a few slots)
+2096	Takes logs out of the chests nearby, strips them with the axe and puts them back – one inventory full at a time, until no chest has any wood left to strip.
+2097	Chests within (blocks)
+2098	Wood types
+2099	Strip Wood: wood types (empty = all)
+2100	How it works: Stand on a free spot next to the chests and turn it on. It puts each log down next to itself, strips it with the axe, breaks it again and picks it up. Then it puts the stripped wood back into the chest it came from and fetches the next inventory full.
+2101	It needs an axe in the inventory (it doesn't use nearly broken ones). Each log costs the axe 2 durability. When no usable axe is left, it puts everything back and stops. Wood you carry yourself gets stripped too. It sneaks while working (otherwise a shield in the offhand would prevent stripping).

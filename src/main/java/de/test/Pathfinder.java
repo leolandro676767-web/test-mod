@@ -52,6 +52,8 @@ final class Pathfinder {
     static final int FLUID = 256;
     /** Lava (Quelle oder fliessend). */
     static final int LAVA = 512;
+    /** Selbst gesetzt (Saeule, Bruecke): bleibt stehen - nur zum Runtergraben von der eigenen Saeule darf er weg. */
+    static final int OWN = 1024;
 
     interface World {
         int cell(int x, int y, int z);
@@ -250,6 +252,16 @@ final class Pathfinder {
             if (!o.allowBreak) return false;
             int c = w.cell(x, y, z);
             if ((c & BREAKABLE) == 0 || (c & (AVOID | UNLOADED)) != 0) return false;
+            if (has(x, y + 1, z, FALLING | FLUID)) return false;
+            return !has(x + 1, y, z, FLUID) && !has(x - 1, y, z, FLUID)
+                    && !has(x, y, z + 1, FLUID) && !has(x, y, z - 1, FLUID);
+        }
+
+        /** Selbst gesetzter Block unter den Fuessen (eigene Saeule): zum Runtergraben darf er weg. */
+        boolean canBreakOwn(int x, int y, int z) {
+            if (!o.allowBreak) return false;
+            int c = w.cell(x, y, z);
+            if ((c & OWN) == 0 || (c & (AVOID | UNLOADED)) != 0) return false;
             if (has(x, y + 1, z, FALLING | FLUID)) return false;
             return !has(x + 1, y, z, FLUID) && !has(x - 1, y, z, FLUID)
                     && !has(x, y, z + 1, FLUID) && !has(x, y, z - 1, FLUID);
@@ -454,7 +466,8 @@ final class Pathfinder {
         }
 
         double down(int x, int y, int z, Step detail) {
-            if (!o.allowBreak || !canBreak(x, y - 1, z)) return INF;
+            // auch die eigene Saeule: sonst steht er ohne Baubloecke oben fest
+            if (!o.allowBreak || !canBreak(x, y - 1, z) && !canBreakOwn(x, y - 1, z)) return INF;
             if (!floor(x, y - 1, z)) return INF; // darunter muss wieder fester Boden kommen
             if (detail != null) detail.breaks.add(new int[] {x, y - 1, z});
             return breakCost(x, y - 1, z) + fallCost(1);
@@ -761,14 +774,16 @@ final class PathWorld implements Pathfinder.World {
         } else if (top <= 1.001) {
             c |= Pathfinder.STAND;  // volle Bloecke, Stufen, Truhen, Ackerboden ...
         }                           // hoeher (Zaun, Mauer): weder frei noch begehbar
-        if ((c & Pathfinder.PASS) == 0 && !fluid && breakable(bs, b, x, y, z)) c |= Pathfinder.BREAKABLE;
+        if ((c & Pathfinder.PASS) == 0 && !fluid && breakable(bs, b)) {
+            // eigene Bruecken und Saeulen bleiben stehen (nur zum Runtergraben von der Saeule duerfen sie weg)
+            c |= TestClient.isPlaced(BlockPos.asLong(x, y, z)) ? Pathfinder.OWN : Pathfinder.BREAKABLE;
+        }
         return c;
     }
 
-    private boolean breakable(BlockState bs, Block b, int x, int y, int z) {
+    private boolean breakable(BlockState bs, Block b) {
         if (bs.hasBlockEntity()) return false;                         // Kisten, Oefen, Schilder ...
         if (b == Blocks.ICE || b == Blocks.FROSTED_ICE) return false;  // wird zu Wasser
-        if (TestClient.isPlaced(BlockPos.asLong(x, y, z))) return false; // eigene Bruecken und Saeulen
         float hardness = bs.getDestroySpeed(level, pos);
         if (hardness < 0.0f) return false;                             // Grundgestein, Barriere
         return ticksFor(bs, hardness) <= MAX_BREAK_TICKS;

@@ -1,5 +1,6 @@
 package de.test.mixin;
 
+import de.test.CameraMods;
 import de.test.PlayerMods;
 import de.test.Safe;
 import de.test.Walker;
@@ -33,9 +34,13 @@ public abstract class MinecraftMixin {
         if (Safe.test("Abbauen", WorldMods::digging)) ci.cancel();
     }
 
-    /** No Mining Trace: nach dem normalen Zielen ein Wesen durch den Block dahinter ersetzen (26.2: pick ist hier). */
+    /**
+     * Nach dem normalen Zielen (26.2: pick ist hier): in Freecam vom Koerper aus zielen statt von der Kamera,
+     * dann No Mining Trace (ein Wesen durch den Block dahinter ersetzen).
+     */
     @Inject(method = "pick(F)V", at = @At("TAIL"), require = 0)
     private void test$afterPick(float partialTicks, CallbackInfo ci) {
+        Safe.run("Freecam", () -> CameraMods.afterPick((Minecraft) (Object) this, partialTicks));
         Safe.run("No Mining Trace", () -> PlayerMods.afterPick((Minecraft) (Object) this));
     }
 }

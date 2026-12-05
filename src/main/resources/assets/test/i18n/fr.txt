@@ -1789,3 +1789,135 @@
 1965	Bloc retiré :
 1966	Bloc ajouté :
 1967	Plus aucun bloc choisi – minage arrêté
+1968	Ranger les outils presque cassés
+1969	Ranger à durabilité restante (%)
+1970	Avant qu'un outil ne casse, il le déplace de la barre rapide vers l'inventaire et en prend un autre – tu pourras réparer l'ancien plus tard. Si un bloc demande un outil et qu'il n'en reste plus, il s'arrête (la ferme à gravier attend).
+1971	Déplace la caméra librement et regarde-toi.\nTouches de déplacement, sauter = monter, s'accroupir = descendre,\nsprinter = deux fois plus vite.
+1972	Ton corps n'obéit plus à tes touches ni à la souris, mais chaque module continue de le contrôler : Auto Fish, ferme à gravier, bot de blocs, Debris Miner, Auto Eat et tous les autres. Tu peux ainsi les regarder de l'extérieur. On vise et on mine là où regarde ton corps, pas la caméra. Pour le serveur, tu te déplaces tout à fait normalement.
+1973	Outil presque cassé – rangé :
+1974	Il ne reste que des outils presque cassés (rangés) – minage arrêté
+1975	Ferme à ressources : minage
+1976	Ce que mine la ferme à ressources : un ou plusieurs blocs. Les réglages ci-dessous valent pour la ferme à ressources et le bot de blocs.
+1977	Ferme à ressources : blocs (plusieurs possibles)
+1978	Ferme à ressources
+1979	Avant qu'un outil ne casse, il le déplace de la barre rapide vers l'inventaire et en prend un autre – tu pourras réparer l'ancien plus tard. Si un bloc demande un outil et qu'il n'en reste plus, il s'arrête (la ferme à ressources attend).
+1980	Toujours actif : Il ne mine rien qui ait de la lave derrière, jamais le sol sous lui (sauf s'il y a un sol solide juste en dessous) et rien au-dessus de sa tête avec du sable ou du gravier dessus. S'il tombe dans la lave, il saute en arrière ; sans air, il remonte ; il recule devant les creepers qui sifflent. Si Auto Eat est actif, c'est Auto Eat qui mange. Il prend de la nourriture et de meilleurs outils dans l'inventaire et n'utilise pas ceux presque cassés. Si l'inventaire est plein, la ferme à ressources va à l'entrepôt.
+1981	La ferme à ressources ramasse toujours : ce qui tombe en minant ses blocs et ce qui est sur sa liste de rangement. Seulement ses propres objets, rien des autres joueurs.
+1984	Ferme à ressources désactivée
+1985	Ferme à ressources activée
+1986	Compte d'abord l'entrepôt
+1987	Ferme à ressources : choisis d'abord un bloc (dans le menu de la ferme à ressources)
+1988	Ferme à ressources : L'inventaire est plein de choses qui ne sont pas sur la liste de rangement – vide-le ou ajoute-les sous « Ranger » dans le menu de la ferme à ressources
+1989	Reste coincé encore et encore – retourne au home de la ferme
+1990	Toujours pas de téléportation – continue d'essayer (vérifie les commandes dans le menu de la ferme à ressources)
+1991	Compte l'entrepôt (#/#)
+1992	Entrepôt compté : # # dans # coffres
+1993	Entrepôt compté – part miner
+1994	Récolté
+1995	En marche depuis
+1996	Total
+1997	Dans l'inventaire
+1998	Dans l'entrepôt
+1999	compte #/#
+2000	pas encore compté
+2001	Va à l'entrepôt et compte tous les coffres
+2002	Mine les blocs choisis (p. ex. gravier, sable ou bois) jusqu'à ce que chaque case de l'inventaire (sauf la barre rapide) soit pleine. Ensuite il envoie les commandes vers l'entrepôt, range tout dans des coffres vides, renvoie les commandes du retour et continue. Il ne s'arrête jamais tout seul : s'il reste coincé, il recommence ; s'il ne trouve rien, il continue de creuser sous terre.
+2003	Ferme à ressources : minage (plusieurs possibles)
+2004	Ferme à ressources : rangement (plusieurs possibles)
+2005	Affichage et comptage de l'entrepôt
+2006	Fenêtre à l'écran
+2007	Compter l'entrepôt
+2008	La fenêtre montre combien il a récolté pendant cette session, depuis combien de temps il tourne, combien au total (sur toutes les sessions), combien il y a maintenant dans l'inventaire et combien dans l'entrepôt.
+2009	« Compter l'entrepôt » : Au démarrage, il va d'abord à l'entrepôt et parcourt tous les coffres et tonneaux. Ensuite, il tient le compte à chaque coffre dans lequel il range. Lance donc la ferme là où il doit miner.
+2010	Recompter l'entrepôt maintenant
+2011	Remettre « Total » à 0
+2012	Ton corps n'obéit plus à tes touches ni à la souris, mais chaque module continue de le contrôler : Auto Fish, ferme à ressources, bot de blocs, Debris Miner, Auto Eat et tous les autres. Tu peux ainsi les regarder de l'extérieur. On vise et on mine là où regarde ton corps, pas la caméra. Pour le serveur, tu te déplaces tout à fait normalement.
+2013	Comment la ferme à ressources mine – en cherchant des blocs et dans la zone.
+2014	Chercher des blocs
+2015	Vers des coordonnées
+2016	Ferme à ressources activée : marche vers # # #
+2017	apporte le reste à l'entrepôt
+2018	attend d'en avoir un
+2019	Arrivé à # # # – ferme à ressources désactivée
+2020	réessaie dans un instant
+2021	Attend un instant
+2022	Zone terminée, # # rangé – ferme à ressources désactivée
+2023	Distance
+2024	Reste à miner
+2025	au premier trajet à l'entrepôt
+2026	Mort – réapparaît et continue de marcher
+2027	Miner et ranger dans un seul module : « Chercher des blocs » mine les blocs choisis à proximité (p. ex. gravier, sable, bois ou minerais), « Zone » tout ce qui se trouve entre deux coins, « Vers des coordonnées » y marche seulement. Quand l'inventaire est plein, il envoie les commandes vers l'entrepôt, range tout dans des coffres, envoie les commandes de retour et continue. S'il reste bloqué, il recommence.
+2028	Ce qu'il fait
+2029	Il mine tous les blocs choisis, le plus proche d'abord – de préférence sous terre et rien près de l'eau. Si l'un demande un outil (p. ex. une pioche pour la pierre), il ne le mine que tant qu'il en a un. S'il ne trouve plus rien, il continue de creuser sous terre jusqu'à retrouver quelque chose.
+2030	Jeter la pierre et la terre
+2031	Mine tout ce qui se trouve entre les deux coins et range ce qui tombe. Quand tout est miné, il apporte le reste à l'entrepôt et s'éteint. Si une partie est trop loin, il y va d'abord. Il ne mine jamais les coffres, tonneaux ni autres conteneurs. « Jeter la pierre et la terre » : il jette la pierre taillée, la terre, le gravier et autres au lieu de les ranger (sauf s'ils sont sur la liste de rangement).
+2032	Miner des blocs en chemin
+2033	Cherche le meilleur chemin vers la cible : marche d'une traite en ligne droite, saute les marches et les trous, nage et ne mine que s'il n'y a pas d'autre moyen. Une fois arrivé, il s'éteint. S'il meurt, il réapparaît et continue de marcher. « Miner des blocs en chemin » vaut aussi pour Auto Walk.
+2034	Dans la zone, il range tout ce qui tombe en minant (il l'apprend tout seul), plus tout ce qui est sur la liste de rangement. Jamais les outils, armes, armures ni torches.
+2035	Creuse tout droit vers le prochain bloc. S'il reste bloqué trois fois de suite, il utilise la commande de retour au minage. Il jette la pierre pour que seul le butin entre dans l'inventaire ; pour le gravier, il préfère une pelle Toucher de soie à une pelle Fortune (Fortune donne plus de silex).
+2036	S'il ne reste que des outils presque cassés pour un bloc, il attend d'en avoir de nouveau un. S'il n'en a aucun d'adapté (p. ex. de l'obsidienne sans pioche en diamant), il saute le bloc.
+2037	La fenêtre montre la cible, la distance restante et depuis combien de temps il marche.
+2038	La fenêtre montre combien il a récolté pendant cette session, depuis combien de temps il tourne, combien au total (sur toutes les sessions), combien il y a maintenant dans l'inventaire et dans l'entrepôt et combien il reste à miner dans la zone.
+2039	« Compter l'entrepôt » : Au démarrage, il va d'abord à l'entrepôt et parcourt tous les coffres et tonneaux (dans la zone, la toute première fois seulement au premier trajet à l'entrepôt, quand il sait ce qui y tombe). Ensuite, il tient le compte à chaque coffre dans lequel il range. Lance donc la ferme là où il doit miner.
+2040	Ton corps n'obéit plus à tes touches ni à la souris, mais chaque module continue de le contrôler : Auto Fish, ferme à ressources, Debris Miner, Tunnel Miner, Auto Eat et tous les autres. Tu peux ainsi les regarder de l'extérieur. On vise et on mine là où regarde ton corps, pas la caméra. Pour le serveur, tu te déplaces tout à fait normalement.
+2041	Place d'abord les deux coins de la zone (bouton « Ici »)
+2042	Marche vers la zone
+2043	le saute
+2044	reste #
+2045	Suivre un joueur
+2046	Suivre un joueur désactivé
+2047	Suivre un joueur activé
+2048	Suivre un joueur désactivé – un autre bot tourne
+2049	Choisis d'abord un joueur
+2050	Suivre un joueur : choisis d'abord un joueur (dans le menu de Suivre un joueur)
+2051	n'est plus visible – marche jusqu'à l'endroit où il était en dernier
+2052	Attend qu'il apparaisse
+2053	Se tient près de lui
+2054	Le suit
+2055	Marche jusqu'à l'endroit où il était en dernier
+2056	Marche derrière un joueur jusqu'à ce que tu l'éteignes – avec la recherche de chemin : saute, nage et ne mine ou ne pose des blocs que si tu l'autorises plus bas. Quand il est assez près, il s'arrête.
+2057	Qui suivre
+2058	Prendre le joueur visé
+2059	Aucun joueur visé
+2060	Sépare plusieurs noms par des virgules : il suit le plus proche qu'il voit. S'il le perd de vue, il marche jusqu'à l'endroit où il l'a vu en dernier et y attend. Activé par touche avec le réticule sur un joueur, il suit ce joueur.
+2061	Suivre
+2062	Regarder le joueur
+2063	Manger et se défendre contre les monstres
+2064	Quand il est assez près, il s'arrête ; si le joueur repart, il le suit. À l'arrêt, il mange et se défend comme la ferme à ressources (réglable dans ses réglages du minage).
+2065	Ces réglages valent pour tous les bots qui marchent (y compris la ferme à ressources). La touche « Stop / Auto Walk » l'arrête.
+2066	Écorcer le bois
+2067	Mort – Écorcer le bois désactivé
+2068	Écorcer le bois désactivé (# bûches écorcées)
+2069	Écorcer le bois : Pas de hache dans l'inventaire (il ne prend pas celles presque cassées)
+2070	Écorcer le bois : Pas de place libre à côté de toi pour poser les bûches – mets-toi sur une place libre près des coffres
+2071	Écorcer le bois activé : # coffres à proximité
+2072	remet tout en place et s'arrête
+2073	# faites
+2074	# bûches écorcées
+2075	Coffres terminés : #
+2076	Écorcer le bois désactivé – un autre bot tourne
+2077	Écorcer le bois désactivé – tu es ailleurs
+2078	Écorcer le bois désactivé – plus de place dans les coffres
+2079	Tour # : # bûches écorcées – retour dans le coffre
+2080	Terminé : # bûches écorcées – il n'y a plus de bois à écorcer dans les coffres
+2081	Va au poste de travail
+2082	N'arrive pas à revenir au poste de travail
+2083	Plus de place libre pour poser les bûches
+2084	Plus de hache utilisable (il ne prend pas celles presque cassées)
+2085	Pas de case libre dans la barre rapide pour le bois
+2086	Il ne peut pas poser de blocs ici (protégé ?)
+2087	L'écorçage ne fonctionne pas ici
+2088	N'arrive pas à casser la bûche
+2089	Écorce les bûches
+2090	Apporte le bois au coffre
+2091	Prend du bois dans un coffre
+2092	Écorcer le bois : N'atteint pas un coffre – le laisse de côté
+2093	Remet le bois en place
+2094	Sort du bois
+2095	Écorcer le bois désactivé – pas de place dans l'inventaire (libère quelques cases)
+2096	Sort les bûches des coffres à proximité, les écorce avec la hache et les remet en place – un inventaire plein à la fois, jusqu'à ce qu'il n'y ait plus de bois à écorcer dans aucun coffre.
+2097	Coffres dans un rayon de (blocs)
+2098	Types de bois
+2099	Écorcer le bois : types de bois (vide = tous)
+2100	Comment ça marche : Mets-toi sur une place libre près des coffres et active-le. Il pose chaque bûche à côté de lui, l'écorce avec la hache, la casse de nouveau et la ramasse. Ensuite il remet le bois écorcé dans le coffre d'où il venait et prend le prochain inventaire plein.
+2101	Il lui faut une hache dans l'inventaire (il ne prend pas celles presque cassées). Chaque bûche coûte 2 de durabilité à la hache. S'il n'y a plus de hache utilisable, il remet tout en place et s'arrête. Le bois que tu portes toi-même est écorcé aussi. Il s'accroupit pendant le travail (sinon un bouclier dans la seconde main empêcherait l'écorçage).

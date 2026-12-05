@@ -1967,3 +1967,137 @@
 1965	Block entfernt:
 1966	Block dazu:
 1967	Kein Block mehr gewählt – Abbau gestoppt
+1968	Fast kaputte Werkzeuge weglegen
+1969	Weglegen ab Rest-Haltbarkeit (%)
+1970	Bevor ein Werkzeug kaputtgeht, legt er es aus der Hotbar ins Inventar und nimmt ein anderes – das alte kannst du später reparieren. Braucht ein Block ein Werkzeug und es ist keins mehr da, hält er an (die Kies-Farm wartet).
+1971	Kamera frei bewegen und dir selbst zuschauen.\nLaufen-Tasten, Springen = hoch, Schleichen = runter,\nSprinten = doppelt so schnell.
+1972	Dein Körper hört nicht auf deine Tasten und die Maus, aber jedes Modul steuert ihn weiter: Auto Fish, Kies-Farm, Block-Bot, Debris Miner, Auto Eat und alle anderen. So kannst du ihnen von außen zuschauen. Gezielt und abgebaut wird, wohin dein Körper schaut, nicht die Kamera. Für den Server bewegst du dich ganz normal.
+1973	Werkzeug fast kaputt – weggelegt:
+1974	Nur noch fast kaputte Werkzeuge (weggelegt) – Abbau gestoppt
+1975	Rohstoff-Farm: Abbauen
+1976	Was die Rohstoff-Farm abbaut: einer oder mehrere Blöcke. Die Einstellungen darunter gelten für die Rohstoff-Farm und den Block-Bot.
+1977	Rohstoff-Farm: Blöcke (mehrere möglich)
+1978	Rohstoff-Farm
+1979	Bevor ein Werkzeug kaputtgeht, legt er es aus der Hotbar ins Inventar und nimmt ein anderes – das alte kannst du später reparieren. Braucht ein Block ein Werkzeug und es ist keins mehr da, hält er an (die Rohstoff-Farm wartet).
+1980	Immer an: Er baut nichts ab, hinter dem Lava ist, nicht den Boden unter sich (außer darunter ist gleich wieder fester Boden) und nichts über dem Kopf, auf dem Sand oder Kies liegt. Fällt er in Lava, springt er zurück, ohne Luft taucht er auf, vor zischenden Creepern weicht er zurück. Ist Auto Eat an, isst Auto Eat. Essen und bessere Werkzeuge holt er aus dem Inventar, fast kaputte nimmt er nicht. Ist das Inventar voll, fährt die Rohstoff-Farm ins Lager.
+1981	Die Rohstoff-Farm sammelt immer ein: was beim Abbauen ihrer Blöcke herausfällt und was auf ihrer Einlager-Liste steht. Nur ihre eigenen Items, nichts von anderen Spielern.
+1982	/delhome farm; /sethome farm; /home lager
+1983	/home farm
+1984	Rohstoff-Farm aus
+1985	Rohstoff-Farm an
+1986	Zählt zuerst das Lager
+1987	Rohstoff-Farm: erst einen Block wählen (im Rohstoff-Farm-Menü)
+1988	Rohstoff-Farm: Das Inventar ist voll mit Sachen, die nicht auf der Einlager-Liste stehen – ausräumen oder im Rohstoff-Farm-Menü bei „Einlagern“ dazunehmen
+1989	Hängt immer wieder fest – fährt zurück zum Farm-Home
+1990	Immer noch kein Teleport – versucht es weiter (Befehle im Rohstoff-Farm-Menü prüfen)
+1991	Zählt das Lager (#/#)
+1992	Lager gezählt: # # in # Kisten
+1993	Lager gezählt – fährt zum Abbau
+1994	Gefarmt
+1995	Läuft seit
+1996	Insgesamt
+1997	Im Inventar
+1998	Im Lager
+1999	zählt #/#
+2000	noch nicht gezählt
+2001	Fährt ins Lager und zählt alle Kisten
+2002	Baut die gewählten Blöcke ab (z.B. Kies, Sand oder Holz), bis jeder Inventar-Platz (außer der Hotbar) voll ist. Dann schickt er die Befehle zum Lager, lagert alles in leere Kisten ein, schickt die Befehle zurück und macht weiter. Er hört nie von selbst auf: Hängt er fest, fängt er von vorne an, findet er nichts, gräbt er unter der Erde weiter.
+2003	Rohstoff-Farm: Abbauen (mehrere möglich)
+2004	Rohstoff-Farm: Einlagern (mehrere möglich)
+2005	Anzeige und Lager zählen
+2006	Fenster im Bild
+2007	Lager zählen
+2008	Das Fenster zeigt, wie viel er in dieser Runde gefarmt hat, wie lange er schon läuft, wie viel insgesamt (über alle Runden), wie viel gerade im Inventar und wie viel im Lager liegt.
+2009	„Lager zählen“: Beim Start fährt er zuerst ins Lager und schaut alle Kisten und Fässer durch. Danach zählt er bei jeder Kiste mit, in die er einlagert. Starte die Farm deshalb dort, wo abgebaut werden soll.
+2010	Lager jetzt neu zählen
+2011	„Insgesamt“ auf 0 setzen
+2012	Dein Körper hört nicht auf deine Tasten und die Maus, aber jedes Modul steuert ihn weiter: Auto Fish, Rohstoff-Farm, Block-Bot, Debris Miner, Auto Eat und alle anderen. So kannst du ihnen von außen zuschauen. Gezielt und abgebaut wird, wohin dein Körper schaut, nicht die Kamera. Für den Server bewegst du dich ganz normal.
+2013	Wie die Rohstoff-Farm abbaut – beim Blöcke-Suchen und im Bereich.
+2014	Blöcke suchen
+2015	Zu Koordinaten
+2016	Rohstoff-Farm an: läuft zu # # #
+2017	bringt den Rest ins Lager
+2018	wartet, bis eins da ist
+2019	Angekommen bei # # # – Rohstoff-Farm aus
+2020	versucht es gleich noch einmal
+2021	Wartet kurz
+2022	Bereich fertig, # # eingelagert – Rohstoff-Farm aus
+2023	Entfernung
+2024	Noch abzubauen
+2025	beim ersten Einlagern
+2026	Gestorben – steht wieder auf und läuft weiter
+2027	Abbauen und einlagern in einem Modul: „Blöcke suchen“ baut die gewählten Blöcke in der Nähe ab (z.B. Kies, Sand, Holz oder Erze), „Bereich“ alles zwischen zwei Ecken, „Zu Koordinaten“ läuft nur hin. Ist das Inventar voll, schickt er die Befehle zum Lager, lagert alles in Kisten ein, schickt die Befehle zurück und macht weiter. Hängt er fest, fängt er von vorne an.
+2028	Was er macht
+2029	Er baut alle gewählten Blöcke ab, den nächsten zuerst – lieber unter der Erde und nichts an Wasser. Braucht einer ein Werkzeug (z.B. eine Spitzhacke für Stein), baut er ihn nur ab, solange eins da ist. Findet er nichts mehr, gräbt er unter der Erde weiter, bis er wieder etwas findet.
+2030	Gestein und Erde wegwerfen
+2031	Baut alles zwischen den beiden Ecken ab und lagert ein, was herausfällt. Ist alles abgebaut, bringt er den Rest ins Lager und schaltet sich aus. Ist ein Teil zu weit weg, läuft er erst hin. Kisten, Fässer und andere Behälter baut er nie ab. „Gestein und Erde wegwerfen“: Bruchstein, Erde, Kies und Co. wirft er weg, statt sie einzulagern (außer sie stehen auf der Einlager-Liste).
+2032	Unterwegs Blöcke abbauen
+2033	Sucht den besten Weg zum Ziel: läuft gerade Strecken am Stück, springt auf Stufen und über Lücken, schwimmt und baut nur ab, wenn es nicht anders geht. Angekommen, schaltet er sich aus. Stirbt er, steht er wieder auf und läuft weiter. „Unterwegs Blöcke abbauen“ gilt auch für Auto Walk.
+2034	Im Bereich lagert er alles ein, was beim Abbauen herausfällt (das lernt er selbst), dazu alles von der Einlager-Liste. Werkzeug, Waffen, Rüstung und Fackeln nie.
+2035	Gräbt sich direkt zum nächsten Block. Hängt er dreimal hintereinander fest, fährt er mit dem Befehl zurück zum Abbau. Gestein wirft er weg, damit nur die Ausbeute ins Inventar kommt; bei Kies nimmt er eine Schaufel mit Behutsamkeit lieber als eine mit Glück (sonst gibt es mehr Feuerstein).
+2036	Gibt es für einen Block nur noch fast kaputte Werkzeuge, wartet er, bis wieder eins da ist. Hat er gar kein passendes (z.B. Obsidian ohne Diamant-Spitzhacke), lässt er den Block aus.
+2037	Das Fenster zeigt das Ziel, wie weit es noch ist und wie lange er schon läuft.
+2038	Das Fenster zeigt, wie viel er in dieser Runde gefarmt hat, wie lange er schon läuft, wie viel insgesamt (über alle Runden), wie viel gerade im Inventar und im Lager liegt und wie viel im Bereich noch abzubauen ist.
+2039	„Lager zählen“: Beim Start fährt er zuerst ins Lager und schaut alle Kisten und Fässer durch (im Bereich beim allerersten Mal erst bei der ersten Fahrt ins Lager, wenn er weiß, was dort herausfällt). Danach zählt er bei jeder Kiste mit, in die er einlagert. Starte die Farm deshalb dort, wo abgebaut werden soll.
+2040	Dein Körper hört nicht auf deine Tasten und die Maus, aber jedes Modul steuert ihn weiter: Auto Fish, Rohstoff-Farm, Debris Miner, Tunnel Miner, Auto Eat und alle anderen. So kannst du ihnen von außen zuschauen. Gezielt und abgebaut wird, wohin dein Körper schaut, nicht die Kamera. Für den Server bewegst du dich ganz normal.
+2041	Erst die zwei Ecken des Bereichs setzen (Knopf „Hier“)
+2042	Läuft zum Bereich
+2043	lässt ihn aus
+2044	noch #
+2045	Spieler folgen
+2046	Spieler folgen aus
+2047	Spieler folgen an
+2048	Spieler folgen aus – ein anderer Bot läuft
+2049	Erst einen Spieler wählen
+2050	Spieler folgen: erst einen Spieler wählen (im Menü von Spieler folgen)
+2051	ist nicht mehr zu sehen – läuft dorthin, wo er zuletzt war
+2052	Wartet, bis er auftaucht
+2053	Steht bei ihm
+2054	Läuft hinterher
+2055	Läuft dorthin, wo er zuletzt war
+2056	Läuft einem Spieler hinterher, bis du es ausschaltest – mit der Wegsuche: springt, schwimmt und baut nur ab oder setzt Blöcke, wenn du es unten erlaubst. Ist er nah genug, bleibt er stehen.
+2057	Wem folgen
+2058	Anvisierten Spieler nehmen
+2059	Kein Spieler anvisiert
+2060	Mehrere Namen mit Komma trennen: Er folgt dem nächsten davon, den er sieht. Verliert er ihn aus den Augen, läuft er dorthin, wo er ihn zuletzt gesehen hat, und wartet dort. Per Taste mit dem Fadenkreuz auf einem Spieler eingeschaltet, folgt er diesem Spieler.
+2061	Folgen
+2062	Zum Spieler schauen
+2063	Essen und gegen Monster wehren
+2064	Ist er nah genug, bleibt er stehen; geht der Spieler weiter, läuft er hinterher. Im Stehen isst er und wehrt sich wie die Rohstoff-Farm (einstellbar in ihren Abbau-Einstellungen).
+2065	Diese Einstellungen gelten für alle Bots, die laufen (auch für die Rohstoff-Farm). Die Taste „Stopp / Auto Walk“ hält ihn an.
+2066	Holz entrinden
+2067	Gestorben – Holz entrinden aus
+2068	Holz entrinden aus (# Stämme entrindet)
+2069	Holz entrinden: Keine Axt im Inventar (fast kaputte nimmt er nicht)
+2070	Holz entrinden: Kein freier Platz neben dir zum Abstellen der Stämme – stell dich auf einen freien Platz neben den Kisten
+2071	Holz entrinden an: # Kisten im Umkreis
+2072	legt alles zurück und hört auf
+2073	# fertig
+2074	# Stämme entrindet
+2075	Kisten fertig: #
+2076	Holz entrinden aus – ein anderer Bot läuft
+2077	Holz entrinden aus – du bist woanders
+2078	Holz entrinden aus – in den Kisten ist kein Platz mehr
+2079	Runde #: # Stämme entrindet – zurück in die Kiste
+2080	Fertig: # Stämme entrindet – in den Kisten ist kein Holz zum Entrinden mehr
+2081	Geht zum Arbeitsplatz
+2082	Kommt nicht zurück zum Arbeitsplatz
+2083	Kein freier Platz mehr zum Abstellen der Stämme
+2084	Keine brauchbare Axt mehr (fast kaputte nimmt er nicht)
+2085	Kein freier Platz in der Hotbar für das Holz
+2086	Hier kann er keine Blöcke setzen (geschützt?)
+2087	Das Entrinden klappt hier nicht
+2088	Kann den Stamm nicht abbauen
+2089	Entrindet die Stämme
+2090	Bringt das Holz zur Kiste
+2091	Holt Holz aus einer Kiste
+2092	Holz entrinden: Kommt an eine Kiste nicht ran – lässt sie aus
+2093	Legt das Holz zurück
+2094	Nimmt Holz heraus
+2095	Holz entrinden aus – kein Platz im Inventar (mach ein paar Plätze frei)
+2096	Nimmt Stämme aus den Kisten in der Nähe, entrindet sie mit der Axt und legt sie wieder zurück – immer ein Inventar voll, bis in keiner Kiste mehr Holz zum Entrinden liegt.
+2097	Kisten im Umkreis (Blöcke)
+2098	Holzsorten
+2099	Holz entrinden: Holzsorten (leer = alle)
+2100	So geht's: Stell dich auf einen freien Platz neben den Kisten und schalte es ein. Er stellt jeden Stamm neben sich ab, entrindet ihn mit der Axt, baut ihn wieder ab und sammelt ihn ein. Danach legt er das entrindete Holz in die Kiste zurück, aus der es kam, und holt das nächste Inventar voll.
+2101	Er braucht eine Axt im Inventar (fast kaputte nimmt er nicht). Jeder Stamm kostet die Axt 2 Haltbarkeit. Ist keine brauchbare mehr da, legt er alles zurück und hört auf. Holz, das du selbst dabeihast, entrindet er mit. Beim Arbeiten duckt er sich (sonst würde ein Schild in der zweiten Hand das Entrinden verhindern).

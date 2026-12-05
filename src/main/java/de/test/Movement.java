@@ -127,8 +127,9 @@ public final class Movement {
     public static void endTick(Minecraft mc) {
         LocalPlayer p = mc.player;
         if (p == null || mc.level == null) return;
-        // Der Abbau-Bot steuert selbst; da wuerden Speed & Co. nur stoeren
-        boolean bot = TestClient.areaActive;
+        // Ein Bot steuert selbst: da wuerden Speed & Co. nur stoeren - und Sneak oder Safe Walk hielten ihn an
+        // jeder Kante fest, dann kaeme er keine Stufe hinunter
+        boolean bot = botMoving();
         boolean inScreen = !Movement2.screenAllowsMovement(mc);
 
         boolean fwd = !inScreen && mc.options.keyUp.isDown();
@@ -164,6 +165,12 @@ public final class Movement {
                 && edgeAhead(mc.level, p, Look.moveDir(p, fwd, back, left, right), safeWalkDist / 10.0);
         runSneak(mc, (sneak && !bot && (!sneakOnlyMoving || moving)) || edge);
         wasOnGround = p.onGround();
+    }
+
+    /** Steuert gerade ein Bot den Spieler (Rohstoff-Farm, Laufen, Spieler folgen, Debris/Tunnel Miner)? */
+    static boolean botMoving() {
+        return TestClient.areaActive || Walker.driving() || KiesFarm.enabled || TravelMods.follow
+                || WorldMods.strip || DebrisMiner.isRunning() || TunnelMiner.isRunning();
     }
 
     private static void runSneak(Minecraft mc, boolean wantShift) {

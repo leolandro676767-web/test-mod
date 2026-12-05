@@ -155,7 +155,8 @@ public final class KillAura {
 
     /** Laeuft gerade ein Bot, der selbst den Blick steuert? */
     private static boolean otherBotActive() {
-        return DebrisMiner.isRunning() || Walker.isActive() || TestClient.areaActive;
+        return DebrisMiner.isRunning() || Walker.isActive() || TestClient.areaActive || TravelMods.follow
+                || WorldMods.strip;
     }
 
     // ---------- Ziele ----------

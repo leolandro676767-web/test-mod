@@ -1793,3 +1793,135 @@
 1965	Bloque quitado:
 1966	Bloque añadido:
 1967	Ya no hay ningún bloque elegido – minado detenido
+1968	Guardar herramientas casi rotas
+1969	Guardar con durabilidad restante (%)
+1970	Antes de que una herramienta se rompa, la pasa de la barra rápida al inventario y toma otra; la vieja puedes repararla después. Si un bloque necesita herramienta y no queda ninguna, se detiene (la granja de grava espera).
+1971	Mueve la cámara libremente y mírate a ti mismo.\nTeclas de movimiento, saltar = subir, agacharse = bajar,\nesprintar = el doble de rápido.
+1972	Tu cuerpo no obedece a tus teclas ni al ratón, pero cada módulo lo sigue controlando: Auto Fish, granja de grava, bot de bloques, Debris Miner, Auto Eat y todos los demás. Así puedes verlos desde fuera. Se apunta y se pica hacia donde mira tu cuerpo, no la cámara. Para el servidor te mueves con total normalidad.
+1973	Herramienta casi rota – guardada:
+1974	Solo quedan herramientas casi rotas (guardadas) – minado detenido
+1975	Granja de recursos: minar
+1976	Lo que mina la granja de recursos: uno o varios bloques. Los ajustes de abajo valen para la granja de recursos y el bot de bloques.
+1977	Granja de recursos: bloques (varios posibles)
+1978	Granja de recursos
+1979	Antes de que una herramienta se rompa, la pasa de la barra rápida al inventario y toma otra; la vieja puedes repararla después. Si un bloque necesita herramienta y no queda ninguna, se detiene (la granja de recursos espera).
+1980	Siempre activo: No pica nada con lava detrás, nunca el suelo bajo sí mismo (salvo que justo debajo haya suelo firme) ni nada sobre su cabeza con arena o grava encima. Si cae en lava, salta hacia atrás; sin aire, sube a la superficie; se aleja de los creepers que sisean. Si Auto Eat está activo, come Auto Eat. Saca comida y mejores herramientas del inventario y no usa las casi rotas. Si el inventario está lleno, la granja de recursos va al almacén.
+1981	La granja de recursos siempre recoge: lo que cae al minar sus bloques y lo que está en su lista de guardado. Solo sus propios objetos, nada de otros jugadores.
+1984	Granja de recursos desactivada
+1985	Granja de recursos activada
+1986	Primero cuenta el almacén
+1987	Granja de recursos: elige primero un bloque (en el menú de la granja de recursos)
+1988	Granja de recursos: El inventario está lleno de cosas que no están en la lista de guardado – vacíalo o añádelas en «Guardar» del menú de la granja de recursos
+1989	Se atasca una y otra vez – vuelve al hogar de la granja
+1990	Sigue sin teletransporte – lo sigue intentando (revisa los comandos en el menú de la granja de recursos)
+1991	Contando el almacén (#/#)
+1992	Almacén contado: # # en # cofres
+1993	Almacén contado – va a minar
+1994	Cosechado
+1995	En marcha desde hace
+1996	Total
+1997	En el inventario
+1998	En el almacén
+1999	contando #/#
+2000	aún sin contar
+2001	Va al almacén y cuenta todos los cofres
+2002	Mina los bloques elegidos (p. ej. grava, arena o madera) hasta que cada hueco del inventario (salvo la barra rápida) esté lleno. Luego envía los comandos al almacén, guarda todo en cofres vacíos, envía los comandos de vuelta y sigue. Nunca para por sí solo: si se atasca, empieza de nuevo; si no encuentra nada, sigue cavando bajo tierra.
+2003	Granja de recursos: minar (varios posibles)
+2004	Granja de recursos: guardar (varios posibles)
+2005	Pantalla y conteo del almacén
+2006	Ventana en pantalla
+2007	Contar el almacén
+2008	La ventana muestra cuánto ha cosechado en esta ronda, cuánto tiempo lleva en marcha, cuánto en total (en todas las rondas), cuánto hay ahora en el inventario y cuánto hay en el almacén.
+2009	«Contar el almacén»: Al empezar, primero va al almacén y revisa todos los cofres y barriles. Después lleva la cuenta con cada cofre en el que guarda. Por eso, empieza la granja donde deba minar.
+2010	Volver a contar el almacén ahora
+2011	Poner «Total» a 0
+2012	Tu cuerpo no obedece a tus teclas ni al ratón, pero cada módulo lo sigue controlando: Auto Fish, granja de recursos, bot de bloques, Debris Miner, Auto Eat y todos los demás. Así puedes verlos desde fuera. Se apunta y se pica hacia donde mira tu cuerpo, no la cámara. Para el servidor te mueves con total normalidad.
+2013	Cómo mina la granja de recursos – al buscar bloques y en el área.
+2014	Buscar bloques
+2015	A coordenadas
+2016	Granja de recursos activada: camina a # # #
+2017	lleva el resto al almacén
+2018	espera hasta que haya una
+2019	Llegó a # # # – granja de recursos desactivada
+2020	lo vuelve a intentar enseguida
+2021	Espera un momento
+2022	Área terminada, # # guardado – granja de recursos desactivada
+2023	Distancia
+2024	Falta por minar
+2025	en el primer viaje al almacén
+2026	Murió – reaparece y sigue caminando
+2027	Minar y guardar en un solo módulo: «Buscar bloques» mina los bloques elegidos cercanos (p. ej. grava, arena, madera o minerales), «Área» todo lo que hay entre dos esquinas, «A coordenadas» solo camina hasta allí. Cuando el inventario está lleno, envía los comandos al almacén, guarda todo en cofres, envía los comandos de vuelta y sigue. Si se atasca, empieza de nuevo.
+2028	Qué hace
+2029	Mina todos los bloques elegidos, primero el más cercano – mejor bajo tierra y nada junto al agua. Si uno necesita herramienta (p. ej. un pico para la piedra), solo lo mina mientras haya una. Si ya no encuentra nada, sigue cavando bajo tierra hasta volver a encontrar algo.
+2030	Tirar piedra y tierra
+2031	Mina todo lo que hay entre las dos esquinas y guarda lo que cae. Cuando todo está minado, lleva el resto al almacén y se desactiva. Si una parte está demasiado lejos, primero camina hasta allí. Nunca mina cofres, barriles ni otros contenedores. «Tirar piedra y tierra»: tira roca, tierra, grava y similares en lugar de guardarlos (salvo que estén en la lista de guardado).
+2032	Minar bloques por el camino
+2033	Busca el mejor camino al objetivo: recorre tramos rectos de una vez, salta escalones y huecos, nada y solo mina cuando no hay otra opción. Al llegar, se desactiva. Si muere, reaparece y sigue caminando. «Minar bloques por el camino» también vale para Auto Walk.
+2034	En el área guarda todo lo que cae al minar (eso lo aprende solo), además de todo lo de la lista de guardado. Nunca herramientas, armas, armadura ni antorchas.
+2035	Cava directo al siguiente bloque. Si se atasca tres veces seguidas, usa el comando de vuelta a minar. Tira la piedra para que solo entre el botín en el inventario; con grava prefiere una pala con Toque de seda a una con Fortuna (Fortuna da más pedernal).
+2036	Si para un bloque solo quedan herramientas casi rotas, espera hasta que vuelva a haber una. Si no tiene ninguna adecuada (p. ej. obsidiana sin pico de diamante), se salta el bloque.
+2037	La ventana muestra el objetivo, cuánto falta y cuánto tiempo lleva caminando.
+2038	La ventana muestra cuánto ha cosechado en esta ronda, cuánto tiempo lleva en marcha, cuánto en total (en todas las rondas), cuánto hay ahora en el inventario y en el almacén y cuánto falta por minar en el área.
+2039	«Contar el almacén»: Al empezar, primero va al almacén y revisa todos los cofres y barriles (en el área, la primera vez solo en el primer viaje al almacén, cuando ya sabe qué cae allí). Después lleva la cuenta con cada cofre en el que guarda. Por eso, empieza la granja donde deba minar.
+2040	Tu cuerpo no obedece a tus teclas ni al ratón, pero cada módulo lo sigue controlando: Auto Fish, granja de recursos, Debris Miner, Tunnel Miner, Auto Eat y todos los demás. Así puedes verlos desde fuera. Se apunta y se pica hacia donde mira tu cuerpo, no la cámara. Para el servidor te mueves con total normalidad.
+2041	Primero pon las dos esquinas del área (botón «Aquí»)
+2042	Camina hacia el área
+2043	lo omite
+2044	quedan #
+2045	Seguir jugador
+2046	Seguir jugador desactivado
+2047	Seguir jugador activado
+2048	Seguir jugador desactivado – otro bot está en marcha
+2049	Primero elige un jugador
+2050	Seguir jugador: primero elige un jugador (en el menú de Seguir jugador)
+2051	ya no se ve – camina hasta donde estuvo por última vez
+2052	Espera a que aparezca
+2053	Está a su lado
+2054	Lo sigue
+2055	Camina hasta donde estuvo por última vez
+2056	Camina detrás de un jugador hasta que lo desactives – con búsqueda de camino: salta, nada y solo mina o coloca bloques si lo permites abajo. Cuando está lo bastante cerca, se detiene.
+2057	A quién seguir
+2058	Usar el jugador al que apuntas
+2059	Ningún jugador apuntado
+2060	Separa varios nombres con comas: sigue al más cercano que vea. Si lo pierde de vista, camina hasta donde lo vio por última vez y espera allí. Si lo activas con la tecla mientras apuntas a un jugador, sigue a ese jugador.
+2061	Seguir
+2062	Mirar al jugador
+2063	Comer y defenderse de monstruos
+2064	Cuando está lo bastante cerca, se detiene; si el jugador sigue andando, va detrás. Parado come y se defiende como la granja de recursos (ajustable en sus ajustes de minado).
+2065	Estos ajustes valen para todos los bots que caminan (también para la granja de recursos). La tecla «Parar / Auto Walk» lo detiene.
+2066	Descortezar madera
+2067	Murió – Descortezar madera desactivado
+2068	Descortezar madera desactivado (# troncos descortezados)
+2069	Descortezar madera: No hay hacha en el inventario (las casi rotas no las usa)
+2070	Descortezar madera: No hay sitio libre a tu lado para dejar los troncos – ponte en un sitio libre junto a los cofres
+2071	Descortezar madera activado: # cofres cerca
+2072	devuelve todo y se detiene
+2073	# listos
+2074	# troncos descortezados
+2075	Cofres listos: #
+2076	Descortezar madera desactivado – otro bot está en marcha
+2077	Descortezar madera desactivado – estás en otro sitio
+2078	Descortezar madera desactivado – ya no hay sitio en los cofres
+2079	Ronda #: # troncos descortezados – de vuelta al cofre
+2080	Listo: # troncos descortezados – en los cofres ya no queda madera por descortezar
+2081	Va al sitio de trabajo
+2082	No puede volver al sitio de trabajo
+2083	No queda sitio libre para dejar los troncos
+2084	No queda hacha utilizable (las casi rotas no las usa)
+2085	No hay hueco libre en la barra rápida para la madera
+2086	Aquí no puede colocar bloques (¿protegido?)
+2087	Aquí no funciona descortezar
+2088	No puede romper el tronco
+2089	Descortezando los troncos
+2090	Lleva la madera al cofre
+2091	Saca madera de un cofre
+2092	Descortezar madera: No llega a un cofre – lo omite
+2093	Devuelve la madera
+2094	Saca madera
+2095	Descortezar madera desactivado – no hay sitio en el inventario (libera algunos huecos)
+2096	Saca troncos de los cofres cercanos, los descorteza con el hacha y los vuelve a guardar – un inventario lleno cada vez, hasta que en ningún cofre quede madera por descortezar.
+2097	Cofres en un radio de (bloques)
+2098	Tipos de madera
+2099	Descortezar madera: tipos de madera (vacío = todos)
+2100	Así funciona: Ponte en un sitio libre junto a los cofres y actívalo. Deja cada tronco a su lado, lo descorteza con el hacha, lo vuelve a romper y lo recoge. Después devuelve la madera descortezada al cofre del que salió y saca el siguiente inventario lleno.
+2101	Necesita un hacha en el inventario (las casi rotas no las usa). Cada tronco le cuesta 2 de durabilidad al hacha. Si no queda ninguna utilizable, devuelve todo y se detiene. La madera que lleves tú también la descorteza. Mientras trabaja se agacha (si no, un escudo en la segunda mano impediría descortezar).

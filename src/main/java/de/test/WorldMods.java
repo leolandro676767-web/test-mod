@@ -58,7 +58,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Auto Farm, Nuker, Chest Stealer, Baum-Fäller, Auto Light, Bonemeal Aura, Tier-Automatik, Villager Roller,
- * Auto Smelt und Auto Sign.
+ * Auto Smelt, Auto Sign und Holz entrinden.
  */
 public final class WorldMods {
     private WorldMods() {
@@ -158,11 +158,23 @@ public final class WorldMods {
     public static String sign4 = "";
     public static boolean signOnlyEmpty = true;
 
+    // --- Holz entrinden (an/aus wird nicht gespeichert: nach dem Neustart laeuft er nicht von selbst los) ---
+    static boolean strip = false;
+    public static int stripRange = 16;             // Kisten in diesem Umkreis um den Arbeitsplatz
+    /** Nur diese Holzsorten entrinden (leer = alle). Gespeichert als "wo.stripItems". */
+    public static final Set<net.minecraft.world.item.Item> stripItems = new LinkedHashSet<>();
+
     static final String[] NUKER_MODES = {"Alles", "Nur sofort abbaubare", "Nur ausgewählte Blöcke"};
 
     private static final Random RNG = new Random();
 
     static void reset() {
+        if (strip) {
+            // getrennt: nach dem Wiederverbinden von vorne (die Kiste ist zu, der Weg weg)
+            sp = SP.NEXT;
+            sMenu = -1;
+            sStep = 0;
+        }
         dig = null;
         toolPrev = -1;
         treeLogs.clear();
@@ -174,16 +186,18 @@ public final class WorldMods {
     /** Laeuft schon ein Bot, der selbst laeuft und abbaut? Dann machen wir nichts. */
     private static boolean otherBot() {
         boolean ours = farmCollecting || treeStage == 2 || treeStage == 3; // da laufen wir selbst
-        return DebrisMiner.isRunning() || TunnelMiner.isRunning() || TestClient.areaActive
-                || Walker.isActive() && !ours;
+        return DebrisMiner.isRunning() || TunnelMiner.isRunning() || TestClient.areaActive || TravelMods.follow
+                || strip || Walker.isActive() && !ours;
     }
 
     static void tick(Minecraft mc) {
         LocalPlayer p = mc.player;
         if (p == null || mc.level == null || mc.gameMode == null || !p.isAlive()) {
+            if (strip && p != null && mc.level != null && !p.isAlive()) stripOff(mc, "Gestorben – Holz entrinden aus");
             reset();
             return;
         }
+        Safe.run("Holz entrinden", () -> stripTick(mc, p));
         Safe.run("Chest Stealer", () -> stealTick(mc, p));
         Safe.run("Auto Smelt", () -> smeltTick(mc, p));
         Safe.run("Auto Sign", () -> signTick(mc, p));
@@ -621,8 +635,8 @@ public final class WorldMods {
 
     private static void stealTick(Minecraft mc, LocalPlayer p) {
         Screen screen = mc.gui.screen();
-        if (!stealer || !(screen instanceof AbstractContainerScreen<?> acs)) {
-            stealMenu = -1;
+        if (!stealer || strip || !(screen instanceof AbstractContainerScreen<?> acs)) {
+            stealMenu = -1; // Holz entrinden raeumt die Kisten selbst
             return;
         }
         AbstractContainerMenu menu = acs.getMenu();
@@ -1352,6 +1366,895 @@ public final class WorldMods {
                 + "zusammen.");
     }
 
+    // =====================================================================================
+    // Holz entrinden: Staemme aus den Kisten nehmen, mit der Axt entrinden, zurueck in die Kisten
+    // =====================================================================================
+
+    private enum SP { NEXT, TO_HOME, WORK, COLLECT, TO_CHEST, IN_CHEST }
+
+    private static SP sp = SP.NEXT;
+    private static boolean sDeposit;          // TO_CHEST/IN_CHEST: einlagern statt herausnehmen
+    private static boolean sFinish;           // aufhoeren: erst alles zurueck in die Kisten, dann aus
+    private static String sFinishMsg = "";
+    private static BlockPos sHome;            // Arbeitsplatz (wo er eingeschaltet wurde)
+    private static String sDim = "";
+    private static BlockPos sChest;           // Kiste, zu der er gerade geht bzw. die offen ist
+    private static BlockPos sSource;          // aus dieser Kiste hat er zuletzt Holz genommen
+    private static final Set<Long> sDone = new HashSet<>();   // kein Holz mehr drin (oder nicht erreichbar)
+    private static final Set<Long> sFull = new HashSet<>();   // beim Einlagern voll
+    private static int sMenu = -1;
+    private static int sWait;
+    private static int sOpenWait;
+    private static int sOpenTries;
+    private static long sSince;
+    private static int sTook;
+    private static BlockPos sSpot;            // hier stellt er die Staemme ab
+    private static final Set<Long> sBadSpots = new HashSet<>();
+    private static int sStep;                 // 0 abstellen, 1 entrinden, 2 abbauen, 10/11 auf den Server warten
+    private static int sStepTicks;
+    private static int sTries;
+    private static int sOutBefore = -1;       // entrindetes Holz im Inventar beim letzten Pruefen
+    private static int sCycles;               // seitdem abgebaute Staemme (kommt wirklich etwas an?)
+    private static int sLastSlot = -1;        // letzter Klick in der Kiste: hat er etwas bewegt?
+    private static int sLastCount;
+    private static int sSame;
+    private static int sCollectTicks;
+    private static int sForeign;
+    private static long sTotal;               // seit dem Einschalten entrindet
+    private static int sRound;                // in dieser Runde
+    private static int sRounds;
+    private static int sSelected = -1;        // ausgewaehlter Hotbar-Platz beim Einschalten
+    private static int sStatusTicks;
+    private static String sState = "";
+    private static final Pickup.Want S_WANT = new Pickup.Want();
+
+    /** Die entrindete Sorte zu einem Item (z.B. Eichenstamm: entrindeter Eichenstamm), sonst null. */
+    static net.minecraft.world.item.Item strippedOf(net.minecraft.world.item.Item it) {
+        net.minecraft.resources.Identifier id = BuiltInRegistries.ITEM.getKey(it);
+        if (id == null || id.getPath().startsWith("stripped_")) return null;
+        net.minecraft.resources.Identifier sid =
+                net.minecraft.resources.Identifier.fromNamespaceAndPath(id.getNamespace(), "stripped_" + id.getPath());
+        if (!BuiltInRegistries.ITEM.containsKey(sid)) return null;
+        net.minecraft.world.item.Item out = BuiltInRegistries.ITEM.getValue(sid);
+        return out == net.minecraft.world.item.Items.AIR ? null : out;
+    }
+
+    /** Holz zum Entrinden (Stamm, Holz, Stiel, Bambusblock) einer der gewaehlten Sorten (leere Liste = alle)? */
+    static boolean strippable(ItemStack st) {
+        if (st == null || st.isEmpty() || !(st.getItem() instanceof net.minecraft.world.item.BlockItem)) return false;
+        if (!stripItems.isEmpty() && !stripItems.contains(st.getItem())) return false;
+        return strippedOf(st.getItem()) != null;
+    }
+
+    /** Entrindetes Holz einer der gewaehlten Sorten: das kommt zurueck in die Kisten. */
+    static boolean stripOutput(ItemStack st) {
+        if (st == null || st.isEmpty()) return false;
+        net.minecraft.resources.Identifier id = BuiltInRegistries.ITEM.getKey(st.getItem());
+        if (id == null || !id.getPath().startsWith("stripped_")) return false;
+        net.minecraft.resources.Identifier base =
+                net.minecraft.resources.Identifier.fromNamespaceAndPath(id.getNamespace(), id.getPath().substring(9));
+        if (!BuiltInRegistries.ITEM.containsKey(base)) return false;
+        return stripItems.isEmpty() || stripItems.contains(BuiltInRegistries.ITEM.getValue(base));
+    }
+
+    private static boolean strippedBlock(BlockState st) {
+        return BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath().startsWith("stripped_");
+    }
+
+    private static boolean strippableBlock(BlockState st) {
+        return strippable(new ItemStack(st.getBlock().asItem()));
+    }
+
+    private static int countInv(LocalPlayer p, java.util.function.Predicate<ItemStack> f) {
+        var inv = p.getInventory();
+        int n = 0;
+        for (int i = 0; i < 36; i++) {
+            ItemStack st = inv.getItem(i);
+            if (f.test(st)) n += st.getCount();
+        }
+        return n;
+    }
+
+    private static boolean isAxe(ItemStack st) {
+        return !st.isEmpty() && st.is(net.minecraft.tags.ItemTags.AXES);
+    }
+
+    private static boolean usableAxe(ItemStack st) {
+        return isAxe(st) && !TestClient.worn(st);
+    }
+
+    private static boolean hasAxe(LocalPlayer p) {
+        var inv = p.getInventory();
+        for (int i = 0; i < 36; i++) {
+            if (usableAxe(inv.getItem(i))) return true;
+        }
+        return false;
+    }
+
+    /** Hotbar-Platz, den er belegen darf: frei, sonst etwas Unwichtiges (nie die Axt avoid). -1 = keiner. */
+    private static int spareSlot(LocalPlayer p, int avoid) {
+        var inv = p.getInventory();
+        for (int i = 0; i < 9; i++) {
+            if (i != avoid && inv.getItem(i).isEmpty()) return i;
+        }
+        for (int i = 8; i >= 0; i--) {
+            if (i == avoid) continue;
+            ItemStack st = inv.getItem(i);
+            if (stripOutput(st)) return i; // entrindetes Holz darf ins Inventar
+        }
+        for (int i = 8; i >= 0; i--) {
+            if (i == avoid) continue;
+            ItemStack st = inv.getItem(i);
+            boolean needed = st.isDamageableItem() || st.get(DataComponents.FOOD) != null
+                    || st.is(net.minecraft.world.item.Items.TORCH) || strippable(st);
+            if (!needed) return i;
+        }
+        return -1;
+    }
+
+    /** Beste brauchbare Axt in der Hotbar; liegt nur im Inventar eine, holt er sie (-2). -1 = keine. */
+    private static int axeSlot(LocalPlayer p) {
+        var inv = p.getInventory();
+        BlockState log = Blocks.OAK_LOG.defaultBlockState();
+        int best = -1;
+        float bestSpeed = 0f;
+        for (int i = 0; i < 9; i++) {
+            ItemStack st = inv.getItem(i);
+            if (!usableAxe(st)) continue;
+            float sp = st.getDestroySpeed(log);
+            if (best < 0 || sp > bestSpeed) {
+                best = i;
+                bestSpeed = sp;
+            }
+        }
+        if (best >= 0) return best;
+        for (int i = 9; i < 36; i++) {
+            if (!usableAxe(inv.getItem(i))) continue;
+            int to = spareSlot(p, -1);
+            if (to < 0) to = inv.getSelectedSlot();
+            PlayerMods.click(p, i, to, "SWAP");
+            return -2;
+        }
+        return -1;
+    }
+
+    /**
+     * Hotbar-Platz mit Holz zum Entrinden; liegt keins in der Hotbar, holt er eins (-2). -1 = keins mehr, -3 = Holz
+     * da, aber kein Platz in der Hotbar.
+     */
+    private static int logSlot(LocalPlayer p, int axe) {
+        var inv = p.getInventory();
+        for (int i = 0; i < 9; i++) {
+            if (strippable(inv.getItem(i))) return i;
+        }
+        for (int i = 9; i < 36; i++) {
+            if (!strippable(inv.getItem(i))) continue;
+            int to = spareSlot(p, axe);
+            if (to < 0) return -3; // Holz da, aber kein Platz in der Hotbar
+            PlayerMods.click(p, i, to, "SWAP");
+            return -2;
+        }
+        return -1;
+    }
+
+    private static boolean isStorageBlock(Block b) {
+        return b instanceof net.minecraft.world.level.block.ChestBlock
+                || b instanceof net.minecraft.world.level.block.BarrelBlock;
+    }
+
+    /** Kennung einer Kiste: bei Doppelkisten fuer beide Haelften dieselbe. */
+    private static long chestKey(Level level, BlockPos q) {
+        BlockState st = level.getBlockState(q);
+        if (st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock
+                && st.hasProperty(net.minecraft.world.level.block.ChestBlock.TYPE)
+                && st.getValue(net.minecraft.world.level.block.ChestBlock.TYPE)
+                        != net.minecraft.world.level.block.state.properties.ChestType.SINGLE) {
+            long other = q.relative(net.minecraft.world.level.block.ChestBlock.getConnectedDirection(st)).asLong();
+            return Math.min(q.asLong(), other);
+        }
+        return q.asLong();
+    }
+
+    /** Alle Kisten und Faesser im Umkreis des Arbeitsplatzes (Doppelkisten einmal), die aufgehen. */
+    private static List<BlockPos> chests(Level level) {
+        List<BlockPos> out = new ArrayList<>();
+        if (sHome == null) return out;
+        int r = Math.max(4, Math.min(32, stripRange));
+        Set<Long> seen = new HashSet<>();
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dy = -6; dy <= 6; dy++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    m.set(sHome.getX() + dx, sHome.getY() + dy, sHome.getZ() + dz);
+                    BlockState st = level.getBlockState(m);
+                    if (!isStorageBlock(st.getBlock())) continue;
+                    // eine Kiste mit festem Block darueber geht nicht auf (Faesser schon)
+                    if (st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock
+                            && level.getBlockState(m.above()).isSolidRender()) {
+                        continue;
+                    }
+                    if (seen.add(chestKey(level, m))) out.add(m.immutable());
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Naechste Kiste: zum Herausnehmen eine, die noch nicht fertig ist; zum Einlagern eine, die nicht voll ist. */
+    private static BlockPos nearestChest(Level level, LocalPlayer p, boolean deposit) {
+        BlockPos best = null;
+        double bd = Double.MAX_VALUE;
+        for (BlockPos c : chests(level)) {
+            long k = chestKey(level, c);
+            if (deposit ? sFull.contains(k) : sDone.contains(k)) continue;
+            double d = p.distanceToSqr(Vec3.atCenterOf(c));
+            if (d < bd) {
+                bd = d;
+                best = c;
+            }
+        }
+        return best;
+    }
+
+    /** Die gewaehlten Holzsorten als Bloecke (fuer die Beschriftung). */
+    private static Set<Block> stripBlocks() {
+        Set<Block> out = new LinkedHashSet<>();
+        for (net.minecraft.world.item.Item it : stripItems) {
+            if (it instanceof net.minecraft.world.item.BlockItem bi) out.add(bi.getBlock());
+        }
+        return out;
+    }
+
+    /** Freier Platz neben dem Spieler zum Abstellen: Luft, darunter fest, nicht auf einer Kiste, kein Wesen drin. */
+    private static boolean spotOk(Level level, LocalPlayer p, BlockPos q) {
+        BlockState st = level.getBlockState(q);
+        if (!st.isAir() && !(st.canBeReplaced() && st.getFluidState().isEmpty())) return false;
+        if (!st.getFluidState().isEmpty()) return false;
+        BlockPos below = q.below();
+        BlockState b = level.getBlockState(below);
+        if (!b.isFaceSturdy(level, below, Direction.UP) || isStorageBlock(b.getBlock())) return false;
+        net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(q);
+        if (box.intersects(p.getBoundingBox())) return false;
+        if (!level.getEntities(p, box, e -> !(e instanceof net.minecraft.world.entity.item.ItemEntity)
+                && !e.isSpectator()).isEmpty()) {
+            return false;
+        }
+        return p.getEyePosition().distanceToSqr(Vec3.atCenterOf(q)) <= 4.0 * 4.0;
+    }
+
+    private static BlockPos findSpot(Level level, LocalPlayer p) {
+        BlockPos feet = BlockPos.containing(p.getX(), p.getY() + 0.01, p.getZ());
+        Direction look = p.getDirection();
+        Direction[] dirs = {look, look.getClockWise(), look.getCounterClockWise(), look.getOpposite()};
+        for (int dy = 0; dy <= 1; dy++) {
+            for (Direction d : dirs) {
+                BlockPos q = feet.relative(d).above(dy);
+                if (!sBadSpots.contains(q.asLong()) && spotOk(level, p, q)) return q;
+            }
+        }
+        return null;
+    }
+
+    private static void stripSay(Minecraft mc, String text) {
+        if (mc.player != null) mc.player.sendSystemMessage(Lang.literal("1912: " + Lang.t(text)));
+    }
+
+    private static String num(String text, long... values) {
+        String out = text;
+        for (long v : values) {
+            int i = out.indexOf('#');
+            if (i < 0) break;
+            out = out.substring(0, i) + v + out.substring(i + 1);
+        }
+        return out;
+    }
+
+    /** Menue und Taste: an/aus. */
+    static void stripToggle() {
+        Minecraft mc = Minecraft.getInstance();
+        if (strip) {
+            stripOff(mc, num(Lang.t("Holz entrinden aus (# Stämme entrindet)"), sTotal));
+            return;
+        }
+        LocalPlayer p = mc.player;
+        Level level = mc.level;
+        if (p == null || level == null) return;
+        // andere Bots aus: es kann immer nur einer den Spieler steuern
+        KiesFarm.off(mc);
+        DebrisMiner.stop(mc, null);
+        TunnelMiner.stop(mc, null);
+        TravelMods.followOff(mc, null);
+        if (TestClient.areaActive) TestClient.stopArea(mc, null);
+        TestClient.walking = false;
+        if (!hasAxe(p)) {
+            stripSay(mc, "Holz entrinden: Keine Axt im Inventar (fast kaputte nimmt er nicht)");
+            return;
+        }
+        sHome = p.blockPosition();
+        sBadSpots.clear();
+        if (findSpot(level, p) == null) {
+            stripSay(mc, "Holz entrinden: Kein freier Platz neben dir zum Abstellen der Stämme – stell dich auf "
+                    + "einen freien Platz neben den Kisten");
+            return;
+        }
+        strip = true;
+        sDim = level.dimension().identifier().toString();
+        sp = SP.NEXT;
+        sFinish = false;
+        sFinishMsg = "";
+        sChest = null;
+        sSource = null;
+        sDone.clear();
+        sFull.clear();
+        sMenu = -1;
+        sSpot = null;
+        sStep = 0;
+        sTries = 0;
+        sOutBefore = -1;
+        sCycles = 0;
+        sTotal = 0;
+        sRound = 0;
+        sRounds = 0;
+        sState = "";
+        sSelected = p.getInventory().getSelectedSlot();
+        Walker.noGrief = true; // bei den Kisten nichts abbauen und nichts setzen
+        stripSay(mc, num(Lang.t("Holz entrinden an: # Kisten im Umkreis"), chests(level).size()));
+    }
+
+    /** Ausschalten (message null: ohne Meldung): Kiste zu, Tasten los, Hotbar-Platz wie vorher. */
+    static void stripOff(Minecraft mc, String message) {
+        if (!strip) return;
+        strip = false;
+        LocalPlayer p = mc.player;
+        if (p != null) {
+            if (mc.gameMode != null && mc.gameMode.isDestroying()) mc.gameMode.stopDestroyBlock();
+            if (mc.gui.screen() instanceof AbstractContainerScreen<?> acs && acs.getMenu() != p.inventoryMenu
+                    && acs.getMenu().containerId == sMenu) {
+                p.closeContainer();
+            }
+            if (sSelected >= 0 && sSelected < 9) p.getInventory().setSelectedSlot(sSelected);
+        }
+        if (sp == SP.COLLECT) Pickup.stop(mc);
+        Walker.stop(mc);
+        Walker.noGrief = false;
+        mc.options.keyShift.setDown(false);
+        mc.options.keyAttack.setDown(false);
+        Look.releaseSneak();
+        sp = SP.NEXT;
+        sMenu = -1;
+        sState = "";
+        if (message != null) stripSay(mc, message);
+    }
+
+    /** Es geht nicht weiter: erst alles (auch nicht entrindetes Holz) zurueck in die Kisten, dann aus. */
+    private static void stripFinish(Minecraft mc, String message) {
+        if (!sFinish) stripSay(mc, message + " – " + Lang.t("legt alles zurück und hört auf"));
+        sFinish = true;
+        sFinishMsg = message;
+        if (mc.gameMode != null && mc.gameMode.isDestroying()) mc.gameMode.stopDestroyBlock();
+        mc.options.keyShift.setDown(false);
+        Look.releaseSneak();
+        sp = SP.NEXT;
+    }
+
+    private static void stripStatus(Minecraft mc, String text) {
+        sState = text;
+        if (++sStatusTicks < 10) return;
+        sStatusTicks = 0;
+        TestClient.showLine(mc, Lang.t("Holz entrinden") + " · " + text + " · " + num(Lang.t("# fertig"), sTotal));
+    }
+
+    /** Fuer das Menue: was er gerade macht. */
+    static String stripNote() {
+        if (!strip) return Lang.t("Aus");
+        return Lang.t("Läuft") + ": " + (sState.isEmpty() ? Lang.t("Bereit") : sState) + " · "
+                + num(Lang.t("# Stämme entrindet"), sTotal) + " · " + num(Lang.t("Kisten fertig: #"), sDone.size());
+    }
+
+    /** Jeden Tick (vor den anderen Bots). */
+    private static void stripTick(Minecraft mc, LocalPlayer p) {
+        if (!strip) return;
+        Level level = mc.level;
+        // ein anderer Bot hat uebernommen: dann aus
+        if (KiesFarm.enabled || DebrisMiner.isRunning() || TunnelMiner.isRunning() || TravelMods.follow
+                || TestClient.areaActive || TestClient.walking) {
+            stripOff(mc, "Holz entrinden aus – ein anderer Bot läuft");
+            return;
+        }
+        if (!level.dimension().identifier().toString().equals(sDim) || sHome == null) {
+            stripOff(mc, "Holz entrinden aus – du bist woanders");
+            return;
+        }
+        Screen sc = mc.gui.screen();
+        boolean ourMenu = sc instanceof AbstractContainerScreen<?> acs && acs.getMenu() != p.inventoryMenu
+                && sp == SP.IN_CHEST;
+        if (sc != null && !ourMenu && sp != SP.TO_CHEST) {
+            // ein Menue ist offen (Inventar, Chat, 1912-Menue): kurz Pause
+            if (Walker.isActive()) Walker.release(mc);
+            mc.options.keyShift.setDown(false);
+            mc.options.keyAttack.setDown(false);
+            return;
+        }
+        switch (sp) {
+            case NEXT -> stripNext(mc, p, level);
+            case TO_HOME -> stripToHome(mc, p, level);
+            case WORK -> stripWork(mc, p, level);
+            case COLLECT -> stripCollect(mc, p, level);
+            case TO_CHEST -> stripToChest(mc, p, level);
+            case IN_CHEST -> stripInChest(mc, p, level);
+        }
+    }
+
+    /** Was als Naechstes: Holz da = entrinden, entrindetes da = einlagern, sonst Holz aus der naechsten Kiste. */
+    private static void stripNext(Minecraft mc, LocalPlayer p, Level level) {
+        mc.options.keyShift.setDown(false);
+        boolean logs = countInv(p, WorldMods::strippable) > 0;
+        boolean out = countInv(p, WorldMods::stripOutput) > 0;
+        if (logs && !sFinish) {
+            sp = p.blockPosition().distManhattan(sHome) <= 1 && findSpot(level, p) != null ? SP.WORK : SP.TO_HOME;
+            sSince = System.currentTimeMillis();
+            sStep = 0;
+            sSpot = null;
+            sOutBefore = -1; // neue Runde: die Pruefung "kommt etwas an?" beginnt von vorne
+            sCycles = 0;
+            if (sp == SP.TO_HOME) Walker.startDigExact(sHome.getX(), sHome.getY(), sHome.getZ());
+            return;
+        }
+        if (out || sFinish && logs) {
+            BlockPos c = sSource != null && !sFull.contains(chestKey(level, sSource))
+                    && isStorageBlock(level.getBlockState(sSource).getBlock()) ? sSource : nearestChest(level, p, true);
+            if (c == null) {
+                stripOff(mc, "Holz entrinden aus – in den Kisten ist kein Platz mehr");
+                return;
+            }
+            if (sRound > 0) {
+                sRounds++;
+                stripSay(mc, num(Lang.t("Runde #: # Stämme entrindet – zurück in die Kiste"), sRounds, sRound));
+                sRound = 0;
+            }
+            sDeposit = true;
+            goChest(c);
+            return;
+        }
+        if (sFinish) {
+            stripOff(mc, sFinishMsg.isEmpty() ? null : num(Lang.t("Holz entrinden aus (# Stämme entrindet)"), sTotal));
+            return;
+        }
+        BlockPos c = nearestChest(level, p, false);
+        if (c == null) {
+            stripOff(mc, num(Lang.t("Fertig: # Stämme entrindet – in den Kisten ist kein Holz zum Entrinden mehr"),
+                    sTotal));
+            return;
+        }
+        sDeposit = false;
+        goChest(c);
+    }
+
+    private static void goChest(BlockPos c) {
+        sChest = c;
+        sp = SP.TO_CHEST;
+        sSince = System.currentTimeMillis();
+        sOpenWait = 0;
+        sOpenTries = 0;
+        sMenu = -1;
+        Walker.start(c.getX(), c.getY(), c.getZ(), true);
+    }
+
+    private static void stripToHome(Minecraft mc, LocalPlayer p, Level level) {
+        stripStatus(mc, Lang.t("Geht zum Arbeitsplatz"));
+        if (p.blockPosition().equals(sHome) || p.blockPosition().distManhattan(sHome) <= 1 && findSpot(level, p) != null) {
+            Walker.stop(mc);
+            sp = SP.WORK;
+            return;
+        }
+        if (!Walker.isActive()) Walker.startDigExact(sHome.getX(), sHome.getY(), sHome.getZ());
+        String r;
+        try {
+            r = Walker.tick(mc, level, p);
+        } catch (RuntimeException | LinkageError e) {
+            Safe.report("Holz entrinden", e);
+            r = "Fehler";
+        }
+        if (r != null) {
+            Walker.stop(mc);
+            if (findSpot(level, p) != null) {
+                sp = SP.WORK;
+            } else {
+                stripFinish(mc, Lang.t("Kommt nicht zurück zum Arbeitsplatz"));
+            }
+        } else if (System.currentTimeMillis() - sSince > 60_000L) {
+            Walker.stop(mc);
+            stripFinish(mc, Lang.t("Kommt nicht zurück zum Arbeitsplatz"));
+        }
+    }
+
+    /** Ein Stamm nach dem anderen: abstellen, entrinden (Rechtsklick mit der Axt), abbauen. Geduckt (Schild). */
+    private static void stripWork(Minecraft mc, LocalPlayer p, Level level) {
+        // geduckt: sonst blockt ein Schild in der zweiten Hand das Entrinden, und nichts oeffnet sich aus Versehen
+        mc.options.keyShift.setDown(true);
+        if (!p.isShiftKeyDown() || p.isUsingItem()) return; // erst ducken; isst gerade (Auto Eat): warten
+        if (sWait > 0) {
+            sWait--;
+            return;
+        }
+        if (sSpot == null) {
+            sSpot = findSpot(level, p);
+            if (sSpot == null) {
+                if (p.blockPosition().equals(sHome)) {
+                    stripFinish(mc, Lang.t("Kein freier Platz mehr zum Abstellen der Stämme"));
+                } else {
+                    mc.options.keyShift.setDown(false);
+                    sp = SP.TO_HOME;
+                    sSince = System.currentTimeMillis();
+                    Walker.startDigExact(sHome.getX(), sHome.getY(), sHome.getZ());
+                }
+                return;
+            }
+            sStep = 0;
+            sTries = 0;
+        }
+        BlockState at = level.getBlockState(sSpot);
+        Vec3 c = Vec3.atCenterOf(sSpot);
+        switch (sStep) {
+            case 0 -> { // abstellen
+                if (strippedBlock(at)) {
+                    sStep = 2; // steht noch von vorher: abbauen
+                    return;
+                }
+                if (strippableBlock(at)) {
+                    sStep = 1;
+                    return;
+                }
+                if (!spotOk(level, p, sSpot)) {
+                    sSpot = null;
+                    return;
+                }
+                int axe = axeSlot(p);
+                if (axe == -2) {
+                    sWait = 3;
+                    return;
+                }
+                if (axe < 0) {
+                    stripFinish(mc, Lang.t("Keine brauchbare Axt mehr (fast kaputte nimmt er nicht)"));
+                    return;
+                }
+                int log = logSlot(p, axe);
+                if (log == -2) {
+                    sWait = 3;
+                    return;
+                }
+                if (log == -3) {
+                    stripFinish(mc, Lang.t("Kein freier Platz in der Hotbar für das Holz"));
+                    return;
+                }
+                if (log < 0) {
+                    // alles entrindet: was noch herumliegt einsammeln, dann einlagern
+                    mc.options.keyShift.setDown(false);
+                    sp = SP.COLLECT;
+                    sCollectTicks = 0;
+                    return;
+                }
+                // kommt wirklich entrindetes Holz an? Sonst setzt der Server nichts (geschuetzter Bereich)
+                int outNow = countInv(p, WorldMods::stripOutput);
+                if (sOutBefore < 0 || outNow > sOutBefore) {
+                    sOutBefore = outNow;
+                    sCycles = 0;
+                } else if (sCycles >= 8) {
+                    stripFinish(mc, Lang.t("Hier kann er keine Blöcke setzen (geschützt?)"));
+                    return;
+                }
+                BlockPos below = sSpot.below();
+                Vec3 top = new Vec3(below.getX() + 0.5, below.getY() + 1.0, below.getZ() + 0.5);
+                if (!Look.aim(p, top.x, top.y, top.z, 6.0f)) return;
+                p.getInventory().setSelectedSlot(log);
+                mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(top, Direction.UP, below, false));
+                p.swing(InteractionHand.MAIN_HAND);
+                sStep = 10;
+                sStepTicks = 0;
+                sTries++;
+            }
+            case 10 -> { // wartet, bis der Stamm steht
+                if (strippableBlock(at)) {
+                    sStep = 1;
+                    sTries = 0;
+                } else if (++sStepTicks > 10) {
+                    sStep = 0;
+                    if (sTries >= 3) {
+                        sBadSpots.add(sSpot.asLong()); // hier geht es nicht: anderer Platz
+                        sSpot = null;
+                        sTries = 0;
+                        if (sBadSpots.size() >= 8) stripFinish(mc, Lang.t("Hier kann er keine Blöcke setzen (geschützt?)"));
+                    }
+                }
+            }
+            case 1 -> { // entrinden: Rechtsklick mit der Axt
+                if (strippedBlock(at)) {
+                    sStep = 2;
+                    return;
+                }
+                if (!strippableBlock(at)) {
+                    sStep = 0;
+                    return;
+                }
+                int axe = axeSlot(p);
+                if (axe == -2) {
+                    sWait = 3;
+                    return;
+                }
+                if (axe < 0) {
+                    stripFinish(mc, Lang.t("Keine brauchbare Axt mehr (fast kaputte nimmt er nicht)"));
+                    return;
+                }
+                Direction face = faceTo(p, c);
+                Vec3 hit = c.add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
+                if (!Look.aim(p, hit.x, hit.y, hit.z, 6.0f)) return;
+                p.getInventory().setSelectedSlot(axe);
+                mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(hit, face, sSpot, false));
+                p.swing(InteractionHand.MAIN_HAND);
+                sStep = 11;
+                sStepTicks = 0;
+                sTries++;
+            }
+            case 11 -> { // wartet, bis er entrindet ist
+                if (strippedBlock(at)) {
+                    sStep = 2;
+                    sTries = 0;
+                    sStepTicks = 0;
+                } else if (at.isAir()) {
+                    sStep = 0;
+                } else if (++sStepTicks > 10) {
+                    sStep = 1;
+                    if (sTries >= 3) stripFinish(mc, Lang.t("Das Entrinden klappt hier nicht"));
+                }
+            }
+            case 2 -> { // abbauen
+                if (at.isAir()) {
+                    if (mc.gameMode.isDestroying()) mc.gameMode.stopDestroyBlock();
+                    sTotal++;
+                    sRound++;
+                    sCycles++;
+                    sStep = 0;
+                    sTries = 0;
+                    return;
+                }
+                int axe = axeSlot(p);
+                if (axe == -2) {
+                    sWait = 3;
+                    return;
+                }
+                if (axe < 0) {
+                    stripFinish(mc, Lang.t("Keine brauchbare Axt mehr (fast kaputte nimmt er nicht)"));
+                    return;
+                }
+                Direction face = faceTo(p, c);
+                Vec3 hit = c.add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
+                boolean aimed = Look.aim(p, hit.x, hit.y, hit.z, 8.0f);
+                if (p.getInventory().getSelectedSlot() != axe) p.getInventory().setSelectedSlot(axe);
+                if (aimed && mc.gameMode.continueDestroyBlock(sSpot, face)) p.swing(InteractionHand.MAIN_HAND);
+                if (++sStepTicks > 400) stripFinish(mc, Lang.t("Kann den Stamm nicht abbauen"));
+            }
+            default -> sStep = 0;
+        }
+        stripStatus(mc, Lang.t("Entrindet die Stämme"));
+    }
+
+    private static Direction faceTo(LocalPlayer p, Vec3 c) {
+        Vec3 e = p.getEyePosition();
+        double dx = e.x - c.x;
+        double dy = e.y - c.y;
+        double dz = e.z - c.z;
+        if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > Math.abs(dz)) return dy > 0 ? Direction.UP : Direction.DOWN;
+        if (Math.abs(dx) > Math.abs(dz)) return dx > 0 ? Direction.EAST : Direction.WEST;
+        return dz > 0 ? Direction.SOUTH : Direction.NORTH;
+    }
+
+    /** Was beim Abbauen nicht gleich aufgehoben wurde, einsammeln (nur entrindetes Holz). */
+    private static void stripCollect(Minecraft mc, LocalPlayer p, Level level) {
+        stripStatus(mc, Lang.t("Sammelt ein"));
+        mc.options.keyShift.setDown(false);
+        if (++sCollectTicks < 25) return; // erst aufheben lassen (die Items fliegen kurz)
+        if (sCollectTicks == 25) {
+            S_WANT.radius = 5;
+            S_WANT.minAge = 10;
+            S_WANT.ok = (st, source) -> stripOutput(st);
+            Pickup.begin();
+        }
+        boolean more;
+        try {
+            more = Pickup.collect(mc, level, p, S_WANT);
+        } catch (RuntimeException | LinkageError e) {
+            Safe.report("Holz entrinden", e);
+            more = false;
+        }
+        if (more && sCollectTicks < 25 + 20 * 15) return;
+        Pickup.stop(mc);
+        sp = SP.NEXT;
+    }
+
+    private static void stripToChest(Minecraft mc, LocalPlayer p, Level level) {
+        stripStatus(mc, Lang.t(sDeposit ? "Bringt das Holz zur Kiste" : "Holt Holz aus einer Kiste"));
+        if (!isStorageBlock(level.getBlockState(sChest).getBlock())) {
+            Walker.stop(mc);
+            sp = SP.NEXT; // Kiste ist weg
+            return;
+        }
+        Screen sc = mc.gui.screen();
+        if (sc instanceof AbstractContainerScreen<?> acs && acs.getMenu() != p.inventoryMenu) {
+            // aufgegangen
+            Walker.stop(mc);
+            sMenu = acs.getMenu().containerId;
+            sWait = 5; // erst warten, bis der Inhalt angekommen ist
+            sTook = 0;
+            sForeign = 0;
+            sLastSlot = -1;
+            sSame = 0;
+            sp = SP.IN_CHEST;
+            return;
+        }
+        if (sc != null) {
+            if (Walker.isActive()) Walker.release(mc);
+            return; // anderes Menue offen: warten
+        }
+        long now = System.currentTimeMillis();
+        if (now - sSince > 30_000L) {
+            // kommt nicht hin oder sie geht nicht auf: auslassen
+            Walker.stop(mc);
+            long k = chestKey(level, sChest);
+            if (sDeposit) sFull.add(k);
+            else sDone.add(k);
+            stripSay(mc, "Holz entrinden: Kommt an eine Kiste nicht ran – lässt sie aus");
+            sp = SP.NEXT;
+            return;
+        }
+        Vec3 c = Vec3.atCenterOf(sChest);
+        if (p.getEyePosition().distanceToSqr(c) > 4.0 * 4.0) {
+            if (!Walker.isActive()) Walker.start(sChest.getX(), sChest.getY(), sChest.getZ(), true);
+            String r;
+            try {
+                r = Walker.tick(mc, level, p);
+            } catch (RuntimeException | LinkageError e) {
+                Safe.report("Holz entrinden", e);
+                r = "Fehler";
+            }
+            if (r != null) Walker.stop(mc);
+            return;
+        }
+        Walker.stop(mc);
+        mc.options.keyShift.setDown(false);
+        Look.releaseSneak();
+        if (p.isShiftKeyDown()) return; // geduckt wuerde er den Stamm auf die Kiste setzen statt sie zu oeffnen
+        if (sOpenWait > 0) {
+            if (--sOpenWait == 0 && ++sOpenTries >= 3) {
+                long k = chestKey(level, sChest);
+                if (sDeposit) sFull.add(k);
+                else sDone.add(k);
+                sp = SP.NEXT; // geht nicht auf (z.B. geschuetzt): auslassen
+            }
+            return;
+        }
+        if (!Look.aim(p, c.x, c.y, c.z, 10.0f)) return;
+        Direction face = faceTo(p, c);
+        Vec3 hit = c.add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
+        mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(hit, face, sChest, false));
+        p.swing(InteractionHand.MAIN_HAND);
+        sOpenWait = 30;
+    }
+
+    /** Platz in der Kiste fuer diese Sorte: ein angefangener Stapel davon oder ein leerer Platz. */
+    private static Slot stripRoom(AbstractContainerMenu menu, ItemStack want) {
+        Slot empty = null;
+        for (Slot s : menu.slots) {
+            if (s.container instanceof Inventory || !s.mayPlace(want)) continue;
+            ItemStack st = s.getItem();
+            if (st.isEmpty()) {
+                if (empty == null) empty = s;
+            } else if (ItemStack.isSameItemSameComponents(st, want) && st.getCount() < st.getMaxStackSize()) {
+                return s;
+            }
+        }
+        return empty;
+    }
+
+    private static void stripInChest(Minecraft mc, LocalPlayer p, Level level) {
+        Screen sc = mc.gui.screen();
+        if (!(sc instanceof AbstractContainerScreen<?> acs) || acs.getMenu() == p.inventoryMenu) {
+            sp = SP.NEXT; // zu (z.B. vom Server)
+            return;
+        }
+        AbstractContainerMenu menu = acs.getMenu();
+        if (menu.containerId != sMenu || !(menu instanceof ChestMenu)) {
+            if (++sForeign > 40) p.closeContainer(); // nicht unsere Kiste: zumachen
+            return;
+        }
+        stripStatus(mc, Lang.t(sDeposit ? "Legt das Holz zurück" : "Nimmt Holz heraus"));
+        if (sWait > 0) {
+            sWait--;
+            return;
+        }
+        if (!menu.getCarried().isEmpty()) return;
+        long key = chestKey(level, sChest);
+        // hat der letzte Klick etwas bewegt? Dreimal nicht: diese Kiste lassen (voll bzw. fertig)
+        if (sLastSlot >= 0 && sLastSlot < menu.slots.size()) {
+            ItemStack last = menu.slots.get(sLastSlot).getItem();
+            if (!last.isEmpty() && last.getCount() == sLastCount) {
+                if (++sSame >= 3) {
+                    if (sDeposit) sFull.add(key);
+                    else sDone.add(key);
+                    sLastSlot = -1;
+                    sSame = 0;
+                    if (sTook > 0) sSource = sChest;
+                    p.closeContainer();
+                    sMenu = -1;
+                    sp = SP.NEXT;
+                    return;
+                }
+            } else {
+                sSame = 0;
+            }
+        }
+        if (sDeposit) {
+            for (Slot s : menu.slots) {
+                if (!(s.container instanceof Inventory) || s.getContainerSlot() >= 36) continue;
+                ItemStack st = s.getItem();
+                if (!(stripOutput(st) || sFinish && strippable(st))) continue;
+                if (stripRoom(menu, st) == null) {
+                    sFull.add(key); // voll: die naechste Kiste
+                    p.closeContainer();
+                    sp = SP.NEXT;
+                    return;
+                }
+                PlayerMods.clickIn(p, menu.containerId, s.index, 0, "QUICK_MOVE");
+                sLastSlot = s.index;
+                sLastCount = st.getCount();
+                sWait = 1;
+                return;
+            }
+            p.closeContainer();
+            sMenu = -1;
+            sLastSlot = -1;
+            sp = SP.NEXT;
+            return;
+        }
+        // herausnehmen: immer ein Inventar voll; fuer jede Holzsorte bleibt ein Platz frei (dort landet das entrindete)
+        boolean left = false;
+        boolean noRoom = false;
+        for (Slot s : menu.slots) {
+            if (s.container instanceof Inventory) continue;
+            ItemStack st = s.getItem();
+            if (!strippable(st)) continue;
+            left = true;
+            int free = 0;
+            Set<net.minecraft.world.item.Item> types = new HashSet<>();
+            var inv = p.getInventory();
+            for (int i = 0; i < 36; i++) {
+                ItemStack it = inv.getItem(i);
+                if (it.isEmpty()) free++;
+                else if (strippable(it)) types.add(it.getItem());
+            }
+            int need = types.size() + (types.contains(st.getItem()) ? 0 : 1);
+            if (free - 1 < need) {
+                noRoom = true;
+                break;
+            }
+            PlayerMods.clickIn(p, menu.containerId, s.index, 0, "QUICK_MOVE");
+            sLastSlot = s.index;
+            sLastCount = st.getCount();
+            sTook += st.getCount();
+            sWait = 1;
+            return;
+        }
+        if (!left) sDone.add(key); // kein Holz mehr drin
+        if (sTook > 0) sSource = sChest;
+        p.closeContainer();
+        sMenu = -1;
+        sLastSlot = -1;
+        if (noRoom && sTook == 0 && countInv(p, WorldMods::strippable) == 0) {
+            stripOff(mc, "Holz entrinden aus – kein Platz im Inventar (mach ein paar Plätze frei)");
+            return;
+        }
+        sp = SP.NEXT;
+    }
+
     static Screen screen(String module, Screen parent) {
         return switch (module) {
             case "Auto Farm" -> new ModuleScreen(parent, module, f -> {
@@ -1469,6 +2372,28 @@ public final class WorldMods {
                 f.note("Der Schmelzofen bekommt nur Erze, der Räucherofen nur Essen. Ohne „Nur Kohle“ verbrennt er "
                         + "auch Bretter und Stöcke, aber nie Werkzeuge oder Eimer.");
                 f.footer(() -> smelt, v -> smelt = v);
+            });
+            case "Holz entrinden" -> new ModuleScreen(parent, module, f -> {
+                f.description("Nimmt Stämme aus den Kisten in der Nähe, entrindet sie mit der Axt und legt sie wieder "
+                        + "zurück – immer ein Inventar voll, bis in keiner Kiste mehr Holz zum Entrinden liegt.");
+                f.slider("Kisten im Umkreis (Blöcke)", 4, 32, () -> stripRange, v -> stripRange = v, 16);
+                f.wideButton(Lang.t("Holzsorten") + ": " + (stripItems.isEmpty() ? Lang.t("alle")
+                        : TestClient.blocksName(stripBlocks())), false,
+                        () -> Minecraft.getInstance().gui.setScreen(new PickerScreen(Minecraft.getInstance().gui.screen(),
+                                "Holz entrinden: Holzsorten (leer = alle)", PickerScreen.Kind.ITEM,
+                                PickerScreen.ofSet(stripItems), null, null)), true);
+                f.note("So geht's: Stell dich auf einen freien Platz neben den Kisten und schalte es ein. Er stellt "
+                        + "jeden Stamm neben sich ab, entrindet ihn mit der Axt, baut ihn wieder ab und sammelt ihn "
+                        + "ein. Danach legt er das entrindete Holz in die Kiste zurück, aus der es kam, und holt das "
+                        + "nächste Inventar voll.");
+                f.note("Er braucht eine Axt im Inventar (fast kaputte nimmt er nicht). Jeder Stamm kostet die Axt "
+                        + "2 Haltbarkeit. Ist keine brauchbare mehr da, legt er alles zurück und hört auf. Holz, das "
+                        + "du selbst dabeihast, entrindet er mit. Beim Arbeiten duckt er sich (sonst würde ein Schild in der "
+                        + "zweiten Hand das Entrinden verhindern).");
+                f.note(WorldMods::stripNote);
+                f.footer(() -> strip, v -> {
+                    if (v != strip) stripToggle();
+                });
             });
             case "Auto Sign" -> new ModuleScreen(parent, module, f -> {
                 f.description("Schreibt beim Aufstellen eines Schilds sofort deinen Text drauf.");

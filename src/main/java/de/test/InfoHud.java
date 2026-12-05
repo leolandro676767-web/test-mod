@@ -62,12 +62,28 @@ public final class InfoHud {
                 Safe.hud("Info-Anzeige", InfoHud::render));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("test", "fish_hud"),
                 Safe.hud("Auto Fish", InfoHud::renderFish));
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("test", "farm_hud"),
+                Safe.hud("Rohstoff-Farm", InfoHud::renderFarm));
     }
 
-    // zuletzt gezeichnete Info-Box: die Angel-Zaehler kommen in derselben Ecke darunter bzw. darueber
-    private static int lastCorner = -1;
-    private static float lastTop;
-    private static float lastBottom;
+    // In diesem Bild schon belegte Ecken (Info-Anzeige, Auto Fish, Rohstoff-Farm): die naechste Box in derselben
+    // Ecke kommt darunter (oben) bzw. darueber (unten)
+    private static final boolean[] cornerUsed = new boolean[4];
+    private static final float[] cornerTop = new float[4];
+    private static final float[] cornerBottom = new float[4];
+
+    /** 12345 -> "12.345" (Deutsch, Spanisch), "12 345" (Franzoesisch), "12,345" (Englisch). */
+    static String num(long v) {
+        String code = Lang.code();
+        char sep = "fr".equals(code) ? ' ' : "en".equals(code) ? ',' : '.';
+        String digits = Long.toString(Math.abs(v));
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < digits.length(); i++) {
+            if (i > 0 && (digits.length() - i) % 3 == 0) b.append(sep);
+            b.append(digits.charAt(i));
+        }
+        return v < 0 ? "-" + b : b.toString();
+    }
 
     /** Aus dem Netzwerk-Thread (ConnectionMixin): jedes ankommende Paket. */
     public static void onPacket(Object packet) {
@@ -136,7 +152,7 @@ public final class InfoHud {
             frames = 0;
             frameSecond = sec;
         }
-        lastCorner = -1;
+        java.util.Arrays.fill(cornerUsed, false);
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         if (!enabled || p == null || mc.level == null || mc.gui.screen() instanceof TestScreen) return;
@@ -192,9 +208,10 @@ public final class InfoHud {
         float x = right ? sw - 3 - w * scale : 3;
         float y = bottom ? sh - 3 - h * scale - off : 3 + off;
         if (!right && !bottom && Theme.hudList && Theme.hudCorner == 0) y += 2; // neben der Modul-Liste
-        lastCorner = corner;
-        lastTop = y;
-        lastBottom = y + h * scale;
+        int cc = Math.max(0, Math.min(3, corner));
+        cornerUsed[cc] = true;
+        cornerTop[cc] = y;
+        cornerBottom[cc] = y + h * scale;
 
         float old = Ui.alpha;
         Ui.alpha = 1f;
@@ -233,7 +250,22 @@ public final class InfoHud {
             double perHour = PlayerMods.fishCatches * 72000.0 / PlayerMods.fishActiveTicks;
             lines.add(new String[] {Lang.t("Pro Stunde"), String.format(Locale.ROOT, "%.0f", perHour)});
         }
-        String title = "Auto Fish";
+        box(g, mc, "Auto Fish", lines, PlayerMods.autoFishHudCorner);
+    }
+
+    /** Rohstoff-Farm: gefarmt, Laufzeit, insgesamt, im Inventar, im Lager - eigene kleine Box. */
+    private static void renderFarm(GuiGraphicsExtractor g, DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer p = mc.player;
+        if (p == null || mc.level == null || mc.gui.screen() instanceof TestScreen || !KiesFarm.hudVisible()) return;
+        box(g, mc, KiesFarm.hudTitle(), KiesFarm.hudLines(p), KiesFarm.hudCorner);
+    }
+
+    /**
+     * Kleine Box mit Titel und Zeilen {Beschriftung, Wert} in einer Ecke. Steht dort schon eine Box (Info-Anzeige,
+     * Auto Fish), kommt sie darunter bzw. darueber.
+     */
+    private static void box(GuiGraphicsExtractor g, Minecraft mc, String title, List<String[]> lines, int corner) {
         var font = mc.font;
         int labelW = 0;
         int valueW = 0;
@@ -246,14 +278,22 @@ public final class InfoHud {
         float scale = Theme.HUD_SCALES[Math.max(0, Math.min(Theme.HUD_SCALES.length - 1, size))];
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();
-        int c = Math.max(0, Math.min(3, PlayerMods.autoFishHudCorner));
+        int c = Math.max(0, Math.min(3, corner));
         boolean right = c == 1 || c == 3;
         boolean bottom = c >= 2;
         int off = Extras.infoOffset(mc, c);
         float x = right ? sw - 3 - w * scale : 3;
         float y = bottom ? sh - 3 - h * scale - off : 3 + off;
         if (!right && !bottom && Theme.hudList && Theme.hudCorner == 0) y += 2;
-        if (lastCorner == c) y = bottom ? lastTop - 3 - h * scale : lastBottom + 3; // Info-Anzeige in derselben Ecke
+        if (cornerUsed[c]) y = bottom ? cornerTop[c] - 3 - h * scale : cornerBottom[c] + 3; // dort steht schon eine Box
+        if (cornerUsed[c]) {
+            cornerTop[c] = Math.min(cornerTop[c], y);
+            cornerBottom[c] = Math.max(cornerBottom[c], y + h * scale);
+        } else {
+            cornerUsed[c] = true;
+            cornerTop[c] = y;
+            cornerBottom[c] = y + h * scale;
+        }
 
         float old = Ui.alpha;
         Ui.alpha = 1f;
@@ -267,6 +307,7 @@ public final class InfoHud {
             g.text(font, title, 8, 5, Ui.mul(0xFF000000 | Theme.accent()), true);
             int ly = 5 + 12;
             for (String[] l : lines) {
+                // Werte enthalten Zahlen und Namen - nie durch die Uebersetzung schicken
                 g.text(font, l[0], 8, ly, Ui.mul(Ui.MUTED), true);
                 g.text(font, l[1], w - 8 - font.width(l[1]), ly, Ui.mul(0xFFFFFFFF), true);
                 ly += 11;

@@ -9,6 +9,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.lwjgl.glfw.GLFW;
 
@@ -16,8 +17,10 @@ import org.lwjgl.glfw.GLFW;
  * Freecam und Free Look, ohne Kamera-Mixins.
  * <p>Freecam: Die Kamera bekommt eine eigene, unsichtbare Figur ({@code setCameraEntity}). Die Maus
  * dreht weiterhin den Spieler; jede Drehung wird sofort auf die Kamera-Figur uebertragen und der
- * Spieler zurueckgedreht. Solange der Spieler nicht die Kamera ist, bewegt Minecraft ihn nicht und
- * schickt dem Server keine Bewegung - der Koerper bleibt also wirklich stehen.
+ * Spieler zurueckgedreht. Der Koerper hoert nicht auf deine Tasten (die bewegen die Kamera), aber alle
+ * Module steuern ihn weiter: was sie in einem Tick an Tasten druecken und wie sie ihn drehen, gilt fuer den
+ * Koerper (der Mixin laesst ihn dafuer "gesteuert" bleiben, so geht auch die Bewegung an den Server). So kann
+ * man Auto Fish, der Rohstoff-Farm oder dem Debris Miner von aussen zuschauen. Ohne Modul steht er einfach still.
  * <p>Free Look: Der Spieler bleibt die Kamera und dreht sich frei; nur fuer die Dauer seiner
  * Bewegungsberechnung (zwischen Tick-Anfang und -Ende) wird die eigentliche Laufrichtung eingesetzt.
  * Standardmaessig schaltet Free Look in die 3rd-Person-Ansicht und schaut schraeg von der Seite zu;
@@ -46,11 +49,29 @@ public final class CameraMods {
     private static float rel;       // Free Look: Kamerawinkel relativ zur Bewegungsrichtung
     private static long lastFrame;
     private static CameraType prevCamera; // Ansicht vor Free Look (wird danach wiederhergestellt)
-    private static boolean waitNoted; // Hinweis "wartet auf Boden" schon gezeigt
     private static int camIds;
+    /** Freecam: diese Tasten gehoeren dem Koerper - und damit nur den Modulen, nicht deiner Tastatur. */
+    private static KeyMapping[] bodyKeys;
+    /** Was die Module im letzten Tick gedrueckt haben (gilt fuer den Koerper im naechsten Tick). */
+    private static boolean[] intent = new boolean[0];
 
     public static boolean active() {
         return mode != OFF;
+    }
+
+    /** Fuer den Mixin: in Freecam bleibt der Koerper "gesteuert" (Module bewegen ihn, der Server sieht es). */
+    public static boolean driveBody() {
+        return mode == FREECAM && cam != null;
+    }
+
+    private static KeyMapping[] bodyKeys(Minecraft mc) {
+        if (bodyKeys == null) {
+            var o = mc.options;
+            bodyKeys = new KeyMapping[] {o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keyShift,
+                    o.keySprint, o.keyAttack, o.keyUse};
+            intent = new boolean[bodyKeys.length];
+        }
+        return bodyKeys;
     }
 
     // ---------- Start / Stopp ----------
@@ -104,6 +125,8 @@ public final class CameraMods {
         camYaw = bodyYaw;
         camPitch = bodyPitch;
         applyCamRotation();
+        bodyKeys(mc);
+        java.util.Arrays.fill(intent, false); // bis ein Modul etwas drueckt, steht der Koerper
         mode = newMode;
         mc.setCameraEntity(cam);
     }
@@ -137,6 +160,7 @@ public final class CameraMods {
         mode = OFF;
         RenderMods.freecam = false;
         RenderMods.freeLook = false;
+        if (intent.length > 0) java.util.Arrays.fill(intent, false);
     }
 
     // ---------- Drehung (pro Frame und pro Tick) ----------
@@ -224,20 +248,8 @@ public final class CameraMods {
             if (mode != OFF) reset();
             return;
         }
+        // (Freecam muss nicht mehr auf den Boden warten: der Koerper faellt und bewegt sich ganz normal weiter)
         int want = RenderMods.freecam ? FREECAM : RenderMods.freeLook ? FREELOOK : OFF;
-        // Freecam erst starten, wenn der Koerper am Boden steht: in der Luft "eingefroren" saehe er
-        // fuer den Server aus, als wuerde er schweben
-        if (want == FREECAM && mode != FREECAM && RenderMods.freecamWaitGround
-                && !p.onGround() && !p.isPassenger() && !p.getAbilities().flying && !p.isSpectator()) {
-            if (!waitNoted) {
-                waitNoted = true;
-                p.sendSystemMessage(Lang.literal(
-                        "\u00a7e1912: Freecam startet, sobald du am Boden stehst"));
-            }
-            want = mode == FREELOOK ? OFF : mode;
-        } else {
-            waitNoted = false;
-        }
         if (want != mode) {
             if (mode != OFF) stop(mc);
             if (want != OFF) start(mc, p, want);
@@ -262,8 +274,10 @@ public final class CameraMods {
         }
         transferRotation(p);
         if (mode == FREECAM) {
-            // Der Koerper bleibt stehen: Bewegungstasten gelten nur fuer die Kamera
-            releaseKeys(mc);
+            // Deine Tasten bewegen nur die Kamera: fuer den Koerper gilt, was die Module im letzten Tick
+            // gedrueckt haben (deine Tastendruecke dazwischen werden damit ueberschrieben)
+            KeyMapping[] keys = bodyKeys(mc);
+            for (int i = 0; i < keys.length; i++) Look.setKey(keys[i], intent[i]);
             if (RenderMods.freecamBlockClicks) {
                 while (mc.options.keyAttack.consumeClick()) {
                     // Klicks verwerfen
@@ -281,6 +295,15 @@ public final class CameraMods {
      */
     public static void afterTick(Minecraft mc) {
         LocalPlayer p = mc.player;
+        if (driveBody() && p != null) {
+            // Was die Module in diesem Tick gedrueckt haben, gilt fuer den Koerper im naechsten Tick; ihre
+            // Drehung gehoert dem Koerper (nicht der Kamera) und ist die neue Ausgangslage fuer die Maus
+            KeyMapping[] keys = bodyKeys(mc);
+            for (int i = 0; i < keys.length; i++) intent[i] = keys[i].isDown();
+            bodyYaw = p.getYRot();
+            bodyPitch = p.getXRot();
+            return;
+        }
         if (mode != FREELOOK || p == null) return;
         walkYaw = p.getYRot();
         walkPitch = p.getXRot();
@@ -292,6 +315,18 @@ public final class CameraMods {
             heading += wrap(raw - heading) * 0.25f;
         }
         setRot(p, lookYaw, lookPitch);
+    }
+
+    /**
+     * Freecam, nach dem Zielen des Spiels (vom Mixin, jedes Bild und jeden Tick): gezielt, abgebaut und
+     * benutzt wird, wohin der Koerper schaut - nicht die Kamera. Sonst wuerden die Module ins Leere greifen.
+     */
+    public static void afterPick(Minecraft mc, float partialTicks) {
+        LocalPlayer p = mc.player;
+        if (!driveBody() || p == null) return;
+        HitResult hit = p.raycastHitResult(partialTicks, p);
+        mc.hitResult = hit;
+        mc.crosshairPickEntity = hit instanceof EntityHitResult eh ? eh.getEntity() : null;
     }
 
     /** Tick-Ende: Kamera bewegen (Freecam). */

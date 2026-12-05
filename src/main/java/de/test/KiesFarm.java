@@ -34,14 +34,18 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Kies-Farm: baut Kies ab - oder jeden anderen gewaehlten Block, auch mehrere (mit allem vom Block-Bot: Werkzeug,
- * Essen, Monster, Lava, Ersticken, Fackeln), bis jeder Inventar-Platz ausser der Hotbar voll ist. Was beim Abbauen
- * herausfaellt, lernt er selbst (bei Stein z.B. Bruchstein); Nebenprodukte wie Feuerstein wirft er auf Wunsch weg.
- * Dann schickt er die Befehle zum Lager (Home-System), legt alles von der Einlager-Liste in leere Kisten (in jedem
- * Inventar-Platz bleibt 1 Stueck, damit dort nichts anderes landet), schickt die Befehle zurueck und macht weiter.
- * Jeder einmal gewaehlte Block kommt auf die Einlager-Liste: so legt er auch das von vorher ab, statt es wegzuwerfen.
- * Er hoert nie von selbst auf: haengt er fest, faengt er von vorne an (zur Not mit dem Befehl zurueck zum Kies);
- * findet er keinen Kies, graebt er unter der Erde weiter, bis er welchen findet.
+ * Rohstoff-Farm (frueher Kies-Farm, dazu Block-Bot, Bereich und Koordinaten): ein Modul mit drei Modi.
+ * "Bloecke suchen" baut die gewaehlten Bloecke in der Naehe ab, z.B. Kies, Sand, Holz oder Erze (mit allem vom
+ * Abbauen: Werkzeug, Essen, Monster, Lava, Ersticken, Fackeln); findet er nichts, graebt er unter der Erde weiter.
+ * "Bereich" baut alles zwischen zwei Ecken ab und schaltet sich aus, wenn alles abgebaut und eingelagert ist.
+ * "Zu Koordinaten" laeuft nur hin (stirbt er, steht er wieder auf und laeuft weiter).
+ * Beim Abbauen geht es, bis jeder Inventar-Platz ausser der Hotbar voll ist. Beim Start zaehlt er auf Wunsch
+ * zuerst alle Kisten im Lager, ein kleines Fenster zeigt die Zaehler. Was beim Abbauen herausfaellt, lernt er
+ * selbst (bei Stein z.B. Bruchstein); Nebenprodukte wie Feuerstein wirft er auf Wunsch weg.
+ * Dann schickt er die Befehle zum Lager (Home-System), legt alles von der Einlager-Liste in leere Kisten (beim
+ * Bloecke-Suchen bleibt in jedem Inventar-Platz 1 Stueck, damit dort nichts anderes landet), schickt die Befehle
+ * zurueck und macht weiter. Jeder einmal gewaehlte Block kommt auf die Einlager-Liste: so legt er auch das von
+ * vorher ab, statt es wegzuwerfen. Haengt er fest, faengt er von vorne an.
  *
  * Teleport: erkannt am Positions-Paket des Servers (ClientPacketListenerMixin) oder an einem grossen Sprung bzw.
  * Welt-Wechsel. Ohne erkannten Teleport legt er nie etwas ab - er schickt die Befehle einfach wieder.
@@ -52,8 +56,8 @@ public final class KiesFarm {
 
     // ---------- Einstellungen (Praefix "kf.") ----------
 
-    static final String DEF_TO_STORAGE = "/delhome kies; /sethome kies; /home lager";
-    static final String DEF_TO_FARM = "/home kies";
+    static final String DEF_TO_STORAGE = "/delhome farm; /sethome farm; /home lager";
+    static final String DEF_TO_FARM = "/home farm";
 
     static boolean enabled = false;              // nicht gespeichert: startet nie von selbst nach einem Neustart
     public static String toStorage = DEF_TO_STORAGE;   // mehrere Befehle mit ; getrennt
@@ -73,13 +77,41 @@ public final class KiesFarm {
     public static int stuckSeconds = 60;               // so lange ohne Fortschritt: von vorne
     public static int clickPause = 1;                  // Ticks zwischen zwei Klicks in der Kiste
     public static boolean rememberFull = true;         // volle/fremde Kisten fuer spaetere Fahrten merken
+    public static boolean hud = true;                  // kleines Fenster im Bild (Zaehler)
+    public static int hudCorner = 3;                   // 0 oben links, 1 oben rechts, 2 unten links, 3 unten rechts
+    public static boolean countStorage = true;         // beim Start zuerst alle Kisten im Lager durchzaehlen
+    /** Insgesamt gefarmt (ueber alle Sitzungen), gespeichert als "kf.total" in TestConfig. */
+    static long totalFarmed;
+
+    // Modi
+    static final int BLOCKS = 0;
+    static final int AREA = 1;
+    static final int GOTO = 2;
+    static final String[] MODES = {"Blöcke suchen", "Bereich", "Zu Koordinaten"};
+    public static int mode = BLOCKS;
+    public static boolean throwStone = false;          // Bereich: Gestein und Erde wegwerfen statt einlagern
+    /** Bereich: was beim Abbauen herausgefallen ist (gelernt). Gespeichert als "kf.area" in TestConfig. */
+    static final Set<Item> areaItems = new LinkedHashSet<>();
 
     // ---------- Zustand ----------
 
-    private enum Phase { FARM, TO_STORAGE, WAIT_STORAGE, DEPOSIT, TO_FARM, WAIT_FARM, DEAD }
+    private enum Phase { FARM, TO_STORAGE, WAIT_STORAGE, SCAN, DEPOSIT, TO_FARM, WAIT_FARM, DEAD }
 
     private static Phase phase = Phase.FARM;
     private static boolean running;
+    private static int runMode = BLOCKS;      // der Modus, mit dem er gestartet wurde
+
+    // Bereich
+    private static boolean areaDone;          // alles abgebaut: noch den Rest einlagern, dann aus
+    private static String areaDoneMsg = "";
+    private static boolean finalTrip;         // diese Fahrt ins Lager ist die letzte
+    private static Block toolBlock;           // wartet auf ein Werkzeug fuer diesen Block (nur fast kaputte da)
+    private static boolean toolWaitSaid;
+
+    // Zu Koordinaten
+    private static int gotoWait;
+    private static int gotoFails;
+    private static BlockPos gotoAt;
     private static String status = "";
     private static int statusTicks;
 
@@ -149,6 +181,22 @@ public final class KiesFarm {
 
     // Statistik (seit dem Einschalten)
     private static long startedAt;
+    private static long farmed;               // in dieser Sitzung aufgehoben
+    private static boolean countTrip;         // diese Fahrt ins Lager war nur zum Zaehlen (beim Start)
+    // Lagerbestand: je Kiste (Doppelkiste einmal) die Zahl der Sachen von der Einlager-Liste
+    private static final Map<Long, Integer> stock = new HashMap<>();
+    private static boolean stockKnown;
+    private static boolean rescanWanted;
+    private static boolean scanning;
+    private static boolean scanCollected;
+    private static final List<BlockPos> scanList = new ArrayList<>();
+    private static BlockPos scanPos;
+    private static int scanTotal;
+    private static int scanDone;
+    private static int scanTries;
+    private static int scanOpenWait;
+    private static int scanMenu = -1;
+    private static int scanWait;
     private static long stored;
     private static int trips;
     private static int deaths;
@@ -157,14 +205,42 @@ public final class KiesFarm {
     // Farm-Bloecke und was herausfaellt
     // =====================================================================================
 
+    /** Der Modus, der gerade laeuft (sonst der eingestellte). */
+    static int curMode() {
+        return Math.floorMod(running ? runMode : mode, 3);
+    }
+
     /** Aus Pickup: ein eigenes Item ist beim Abbau von source aufgetaucht. */
     static void learnDrop(Block source, ItemStack st) {
-        if (source == null || st == null || st.isEmpty() || !farmBlocks.contains(source)) return;
-        drops.computeIfAbsent(source, b -> new HashMap<>()).merge(st.getItem(), st.getCount(), Integer::sum);
+        if (source == null || st == null || st.isEmpty()) return;
+        if (curMode() == AREA) {
+            // Bereich: alles, was beim Abbauen herausfaellt, wird eingelagert
+            if (areaItems.add(st.getItem())) TestConfig.save();
+            return;
+        }
+        Block fb = farmBlock(source);
+        if (fb == null) return;
+        drops.computeIfAbsent(fb, b -> new HashMap<>()).merge(st.getItem(), st.getCount(), Integer::sum);
         // das Haupt-Item (bei Stein Bruchstein) kommt auf die Einlager-Liste: wechselt man spaeter den Block, legt er
         // auch das noch ab, statt es als Gestein wegzuwerfen
-        Item main = mainItem(source);
+        Item main = mainItem(fb);
         if (main == st.getItem() && offered.add(main) && depositItems.add(main)) TestConfig.save();
+    }
+
+    /** Der gewaehlte Block zu einem abgebauten: er selbst oder (Erze) die andere Variante, sonst null. */
+    static Block farmBlock(Block b) {
+        if (b == null) return null;
+        if (farmBlocks.contains(b)) return b;
+        if (!TestClient.minerVariant) return null;
+        Block alt = TestClient.oreVariant(b);
+        return alt != null && farmBlocks.contains(alt) ? alt : null;
+    }
+
+    /** Das Block-Item eines Farm-Blocks oder seiner Erz-Variante (z.B. mit Behutsamkeit abgebaut)? */
+    private static boolean blockItem(Block b, Item it) {
+        if (b.asItem() == it) return true;
+        Block alt = TestClient.minerVariant ? TestClient.oreVariant(b) : null;
+        return alt != null && alt.asItem() == it;
     }
 
     /** Aus TestConfig (Einstellungen einer aelteren Version ohne Einlager-Liste): das bisher Gewaehlte eintragen. */
@@ -224,7 +300,7 @@ public final class KiesFarm {
         if (st == null || st.isEmpty()) return false;
         Item it = st.getItem();
         for (Block b : farmBlocks) {
-            if (b.asItem() == it || mainItem(b) == it) return true;
+            if (blockItem(b, it) || mainItem(b) == it) return true;
         }
         return false;
     }
@@ -232,6 +308,7 @@ public final class KiesFarm {
     /** Faellt gerade beim Abbauen heraus (fuer "Inventar voll" und das 1 Stueck pro Platz)? */
     private static boolean expected(ItemStack st) {
         if (st == null || st.isEmpty()) return false;
+        if (curMode() == AREA) return areaItem(st);
         Item it = st.getItem();
         for (Block b : active.isEmpty() ? farmBlocks : active) {
             if (mainItem(b) == it) return true;
@@ -242,9 +319,10 @@ public final class KiesFarm {
     /** Faellt beim Abbau eines Farm-Blocks heraus (Haupt-Item oder Nebenprodukt wie Feuerstein)? */
     static boolean isDrop(ItemStack st) {
         if (st == null || st.isEmpty()) return false;
+        if (curMode() == AREA) return areaItems.contains(st.getItem());
         if (isMain(st)) return true;
         for (Block b : farmBlocks) {
-            if (b.asItem() == st.getItem()) return true;
+            if (blockItem(b, st.getItem())) return true;
             Map<Item, Integer> m = drops.get(b);
             if (m != null && m.containsKey(st.getItem())) return true;
         }
@@ -252,15 +330,23 @@ public final class KiesFarm {
     }
 
     static boolean isByproduct(ItemStack st) {
-        return isDrop(st) && !isMain(st);
+        return curMode() != AREA && isDrop(st) && !isMain(st);
+    }
+
+    /** Bereich: ist beim Abbauen herausgefallen (keine Fackeln: die braucht er selbst). */
+    private static boolean areaItem(ItemStack st) {
+        return areaItems.contains(st.getItem()) && !st.isDamageableItem() && !st.is(Items.TORCH)
+                && !st.is(Items.SOUL_TORCH);
     }
 
     /**
      * Behalten und einlagern: Haupt-Items, alles von der Einlager-Liste (auch von frueher gewaehlten Bloecken),
-     * Nebenprodukte nur, wenn er sie nicht wegwerfen soll.
+     * Nebenprodukte nur, wenn er sie nicht wegwerfen soll. Im Bereich alles, was herausgefallen ist (Gestein und
+     * Erde nur, wenn er sie nicht wegwerfen soll).
      */
     static boolean keep(ItemStack st) {
         if (st == null || st.isEmpty()) return false;
+        if (curMode() == AREA) return listed(st) || areaItem(st) && !(throwStone && TestClient.isStone(st));
         return isMain(st) || listed(st) || !throwFlint && isDrop(st);
     }
 
@@ -279,13 +365,14 @@ public final class KiesFarm {
      * einem Farm-Block kam (sonst liefe er z.B. jedem Bruchstein vom Graben hinterher).
      */
     static boolean collect(ItemStack st, Block source) {
+        if (curMode() == AREA) return keep(st);
         if (isMain(st) || !throwFlint && isDrop(st)) return true;
-        return source != null && farmBlocks.contains(source) && st != null && !st.isEmpty() && listed(st);
+        return source != null && farmBlock(source) != null && st != null && !st.isEmpty() && listed(st);
     }
 
     /** "Kies" (nur ein Block und nichts anderes auf der Einlager-Liste), sonst "Stück". */
     static String itemName() {
-        if (farmBlocks.size() == 1) {
+        if (curMode() == BLOCKS && farmBlocks.size() == 1) {
             Block b = farmBlocks.iterator().next();
             Item it = mainItem(b);
             boolean only = true;
@@ -322,13 +409,13 @@ public final class KiesFarm {
         for (int i = 0; i < 36; i++) {
             ItemStack it = inv.getItem(i);
             if (it.isEmpty() || !it.isCorrectToolForDrops(st)) continue;
-            if (it.isDamageableItem() && it.getMaxDamage() - it.getDamageValue() <= 2) continue;
+            if (TestClient.worn(it)) continue; // fast kaputt: wird weggelegt, nicht benutzt
             return true;
         }
         return false;
     }
 
-    /** Aus dem Block-Bot: ein Werkzeug ist kaputt - gleich neu pruefen, welche Bloecke noch gehen. */
+    /** Aus dem Abbauen: ein Werkzeug ist kaputt - gleich neu pruefen, welche Bloecke noch gehen. */
     static void recheckTools() {
         activeCheck = 0;
     }
@@ -365,43 +452,88 @@ public final class KiesFarm {
         Minecraft mc = Minecraft.getInstance();
         enabled = !enabled;
         if (!enabled) {
-            stop(mc, "Kies-Farm aus");
+            stop(mc, "Rohstoff-Farm aus");
         }
         TestConfig.save();
     }
 
-    /** Ein anderer Bot oder Modus startet: Kies-Farm still ausschalten. */
+    /** Ein anderer Bot oder Modus startet: Rohstoff-Farm still ausschalten. */
     static void off(Minecraft mc) {
         if (!enabled && !running) return;
         enabled = false;
-        stop(mc, "Kies-Farm aus");
+        stop(mc, "Rohstoff-Farm aus");
     }
 
     private static void begin(Minecraft mc) {
         running = true;
+        runMode = Math.floorMod(mode, 3);
         phase = Phase.FARM;
+        areaDone = false;
+        finalTrip = false;
+        toolBlock = null;
+        gotoWait = 0;
+        gotoFails = 0;
+        gotoAt = null;
+        TestClient.gotoResult = null;
         chest = null;
         stuckCount = 0;
         tpSaid = false;
         startedAt = System.currentTimeMillis();
         stored = 0;
+        farmed = 0;
         trips = 0;
         deaths = 0;
+        stock.clear();
+        stockKnown = false;
+        scanning = false;
+        countTrip = false;
         Walker.noGrief = false;
         markProgress(mc.player);
-        say(mc, "Kies-Farm an");
+        if (runMode == GOTO) {
+            say(mc, fill(Lang.t("Rohstoff-Farm an: läuft zu # # #"), Integer.toString(TestClient.gx),
+                    Integer.toString(TestClient.gy), Integer.toString(TestClient.gz)));
+            return;
+        }
+        if (runMode == AREA) {
+            String error = TestClient.checkArea();
+            if (error != null) {
+                finish(mc, Lang.t("Rohstoff-Farm") + ": " + Lang.t(error));
+                return;
+            }
+            TestClient.newArea();
+        }
+        say(mc, Lang.t("Rohstoff-Farm an") + " · " + Lang.t(MODES[runMode]));
+        // im Bereich erst zaehlen, wenn er weiss, was dort herausfaellt (sonst beim ersten Einlagern)
+        if (countStorage && mc.player != null && (runMode == BLOCKS || !areaItems.isEmpty())) {
+            // erst ins Lager und alle Kisten durchschauen, damit gleich angezeigt werden kann, wie viel dort liegt
+            countTrip = true;
+            say(mc, "Zählt zuerst das Lager");
+            startCommands(mc, mc.player, toStorage, Phase.TO_STORAGE);
+        }
+    }
+
+    /** Fertig (Bereich abgebaut, angekommen) oder es geht nicht: ausschalten, mit Meldung. */
+    private static void finish(Minecraft mc, String message) {
+        enabled = false;
+        stop(mc, message);
+        TestConfig.save();
     }
 
     private static void stop(Minecraft mc, String message) {
         if (!running) return;
         running = false;
-        TestClient.stopFarm(mc);
+        areaDone = false;
+        finalTrip = false;
+        toolBlock = null;
+        TestClient.stopBot(mc);
         Walker.noGrief = false;
         Walker.stop(mc);
         TestClient.releaseKeys(mc);
         if (mc.player != null && containerOpen(mc)) mc.player.closeContainer();
         phase = Phase.FARM;
         chest = null;
+        scanning = false;
+        scanPos = null;
         if (message != null) say(mc, message);
     }
 
@@ -413,7 +545,7 @@ public final class KiesFarm {
         status = text;
         if (++statusTicks >= 10) {
             statusTicks = 0;
-            String line = Lang.t("Kies-Farm") + " · " + Lang.t(text);
+            String line = Lang.t("Rohstoff-Farm") + " · " + Lang.t(text);
             if (mc.player != null && (phase == Phase.TO_STORAGE || phase == Phase.WAIT_STORAGE || phase == Phase.DEPOSIT)) {
                 line += " · " + progress(mc.player);
             }
@@ -430,7 +562,7 @@ public final class KiesFarm {
     // Tick
     // =====================================================================================
 
-    /** Jeden Tick, vor dem Block-Bot. */
+    /** Jeden Tick, vor dem Abbauen (TestClient.runArea). */
     static void tick(Minecraft mc) {
         noteChoice();
         if (!enabled) {
@@ -441,7 +573,9 @@ public final class KiesFarm {
         Level level = mc.level;
         if (p == null || level == null) return; // getrennt: geht nach dem Wiederverbinden weiter
         tickCounter++;
+        if (running && Math.floorMod(mode, 3) != runMode) stop(mc, null); // Modus gewechselt: neu anfangen
         if (!running) begin(mc);
+        if (!running) return; // ging nicht (z.B. Bereich zu gross)
 
         if (phase != Phase.DEAD && (p.isDeadOrDying() || mc.gui.screen() instanceof DeathScreen)) died(mc);
 
@@ -449,6 +583,7 @@ public final class KiesFarm {
             case FARM -> farm(mc, p);
             case TO_STORAGE, TO_FARM -> sendCommands(mc, p);
             case WAIT_STORAGE, WAIT_FARM -> waitTeleport(mc, p);
+            case SCAN -> scan(mc, p, level);
             case DEPOSIT -> deposit(mc, p, level);
             case DEAD -> dead(mc, p);
         }
@@ -457,6 +592,14 @@ public final class KiesFarm {
     // ---------- Farmen ----------
 
     private static void farm(Minecraft mc, LocalPlayer p) {
+        if (runMode == GOTO) {
+            walkTo(mc, p);
+            return;
+        }
+        if (runMode == AREA) {
+            area(mc, p);
+            return;
+        }
         if (farmBlocks.isEmpty()) {
             // nichts gewaehlt: nicht irgendetwas abbauen
             if (TestClient.farmMode) TestClient.stopFarm(mc);
@@ -464,7 +607,7 @@ public final class KiesFarm {
             setStatus(mc, "Kein Block gewählt");
             if (!noBlockSaid) {
                 noBlockSaid = true;
-                say(mc, "Kies-Farm: erst einen Block wählen (im Kies-Farm-Menü)");
+                say(mc, "Rohstoff-Farm: erst einen Block wählen (im Rohstoff-Farm-Menü)");
             }
             lastProgress = System.currentTimeMillis();
             return;
@@ -495,28 +638,8 @@ public final class KiesFarm {
             if (full(p)) goStorage(mc, p, "Inventar voll – ab ins Lager");
             return;
         }
-        // voll mit Sachen, die nicht ins Lager gehoeren (und nach einer Weile auch kein Gestein mehr zum Wegwerfen):
-        // er kann nichts mehr aufheben - warten, bis Platz ist, statt endlos von vorne anzufangen
-        long nowMs = System.currentTimeMillis();
-        if (noRoom(p) && !full(p)) {
-            if (otherFullSince == 0) otherFullSince = nowMs;
-        } else {
-            otherFullSince = 0;
-            otherFullSaid = false;
-        }
-        if (otherFullSince != 0 && nowMs - otherFullSince > 15_000L) {
-            if (TestClient.farmMode) TestClient.stopFarm(mc);
-            if (!TestClient.minerGuard(mc, p)) TestClient.releaseKeys(mc);
-            setStatus(mc, "Inventar voll mit anderen Sachen");
-            if (!otherFullSaid) {
-                otherFullSaid = true;
-                say(mc, "Kies-Farm: Das Inventar ist voll mit Sachen, die nicht auf der Einlager-Liste stehen – "
-                        + "ausräumen oder im Kies-Farm-Menü bei „Einlagern“ dazunehmen");
-            }
-            lastProgress = nowMs;
-            return;
-        }
-        if (!TestClient.areaActive || !TestClient.farmMode || changed) {
+        if (otherFull(mc, p)) return;
+        if (!TestClient.areaActive || !TestClient.farmMode || !TestClient.blockMode || changed) {
             TestClient.startFarm(mc, active);
             markProgress(p);
         }
@@ -536,6 +659,138 @@ public final class KiesFarm {
     private static int toolCheckTicks;
     private static boolean noShovelSaid;
 
+    /**
+     * Voll mit Sachen, die nicht ins Lager gehoeren (und nach einer Weile auch kein Gestein mehr zum Wegwerfen):
+     * er kann nichts mehr aufheben - warten, bis Platz ist, statt endlos von vorne anzufangen. true = wartet.
+     */
+    private static boolean otherFull(Minecraft mc, LocalPlayer p) {
+        long nowMs = System.currentTimeMillis();
+        if (noRoom(p) && !full(p)) {
+            if (otherFullSince == 0) otherFullSince = nowMs;
+        } else {
+            otherFullSince = 0;
+            otherFullSaid = false;
+        }
+        if (otherFullSince == 0 || nowMs - otherFullSince <= 15_000L) return false;
+        if (TestClient.farmMode) TestClient.stopFarm(mc);
+        if (!TestClient.minerGuard(mc, p)) TestClient.releaseKeys(mc);
+        setStatus(mc, "Inventar voll mit anderen Sachen");
+        if (!otherFullSaid) {
+            otherFullSaid = true;
+            say(mc, "Rohstoff-Farm: Das Inventar ist voll mit Sachen, die nicht auf der Einlager-Liste stehen – "
+                    + "ausräumen oder im Rohstoff-Farm-Menü bei „Einlagern“ dazunehmen");
+        }
+        lastProgress = nowMs;
+        return true;
+    }
+
+    // ---------- Bereich ----------
+
+    /** Bereich: alles zwischen den Ecken abbauen; ist alles weg, den Rest einlagern und ausschalten. */
+    private static void area(Minecraft mc, LocalPlayer p) {
+        if (areaDone) {
+            if (hasDeposit(p)) {
+                finalTrip = true;
+                TestClient.stopFarm(mc);
+                say(mc, Lang.t(areaDoneMsg) + " – " + Lang.t("bringt den Rest ins Lager"));
+                startCommands(mc, p, toStorage, Phase.TO_STORAGE);
+            } else {
+                finish(mc, Lang.t(areaDoneMsg) + " – " + Lang.t("Rohstoff-Farm aus"));
+            }
+            return;
+        }
+        if (toolBlock != null) {
+            if (harvestable(p, toolBlock)) {
+                toolBlock = null; // wieder ein Werkzeug da: weiter
+            } else {
+                if (TestClient.farmMode) TestClient.stopFarm(mc);
+                if (!TestClient.minerGuard(mc, p)) TestClient.releaseKeys(mc);
+                setStatus(mc, "Wartet auf ein passendes Werkzeug");
+                if (!toolWaitSaid) {
+                    toolWaitSaid = true;
+                    say(mc, Lang.t("Kein passendes Werkzeug für") + " " + toolBlock.getName().getString() + " – "
+                            + Lang.t("wartet, bis eins da ist"));
+                }
+                lastProgress = System.currentTimeMillis();
+                if (full(p)) goStorage(mc, p, "Inventar voll – ab ins Lager");
+                return;
+            }
+        }
+        if (otherFull(mc, p)) return;
+        boolean mining = TestClient.areaActive && TestClient.farmMode && !TestClient.blockMode && !TestClient.gotoMode;
+        if (mining && TestClient.areaChanged()) {
+            TestClient.stopFarm(mc); // Ecken im Menue geaendert: mit dem neuen Bereich weiter
+            mining = false;
+        }
+        if (!mining) {
+            String error = TestClient.startFarmArea(mc);
+            if (error != null) {
+                finish(mc, Lang.t("Rohstoff-Farm") + ": " + Lang.t(error));
+                return;
+            }
+            markProgress(p);
+        }
+        if (full(p)) {
+            goStorage(mc, p, "Inventar voll – ab ins Lager");
+            return;
+        }
+        watchdog(mc, p);
+    }
+
+    /** Aus dem Abbauen: im Bereich ist nichts mehr abzubauen (message: "Bereich fertig ..."). */
+    static void areaFinished(Minecraft mc, String message) {
+        if (!running || runMode != AREA) return;
+        areaDone = true;
+        areaDoneMsg = message == null ? "Bereich fertig" : message;
+    }
+
+    /** Aus dem Abbauen (Bereich): fuer diesen Block sind nur noch fast kaputte Werkzeuge da - warten. */
+    static void waitTool(Block b) {
+        toolBlock = b;
+        toolWaitSaid = false;
+    }
+
+    /** Aus dem Abbauen: ein Block ist abgebaut (Fortschritt, auch wenn nichts davon eingelagert wird). */
+    static void minedOne() {
+        long now = System.currentTimeMillis();
+        lastProgress = now;
+        lastGravelUp = now;
+        stuckCount = 0;
+    }
+
+    // ---------- Zu Koordinaten ----------
+
+    /** Mit der Wegsuche zum Ziel; angekommen ist Schluss. Klappt es nicht, nach kurzer Pause noch einmal. */
+    private static void walkTo(Minecraft mc, LocalPlayer p) {
+        BlockPos target = new BlockPos(TestClient.gx, TestClient.gy, TestClient.gz);
+        if (TestClient.areaActive && TestClient.gotoMode) {
+            if (!target.equals(gotoAt)) TestClient.stopArea(mc, null); // Ziel im Menue geaendert: neu starten
+            return; // laeuft (TestClient.runGoto)
+        }
+        String result = TestClient.gotoResult;
+        TestClient.gotoResult = null;
+        if (result != null && target.equals(gotoAt)) {
+            if (Walker.ARRIVED.equals(result)) {
+                finish(mc, fill(Lang.t("Angekommen bei # # # – Rohstoff-Farm aus"), Integer.toString(target.getX()),
+                        Integer.toString(target.getY()), Integer.toString(target.getZ())));
+                return;
+            }
+            gotoFails++;
+            gotoWait = 100;
+            if (gotoFails == 1 || gotoFails % 10 == 0) {
+                say(mc, Lang.t(result) + " – " + Lang.t("versucht es gleich noch einmal"));
+            }
+        }
+        if (gotoWait > 0) {
+            gotoWait--;
+            if (!TestClient.minerGuard(mc, p)) TestClient.releaseKeys(mc);
+            setStatus(mc, "Wartet kurz");
+            return;
+        }
+        gotoAt = target;
+        if (TestClient.beginGoto(mc) != null) gotoWait = 100;
+    }
+
     /** Irgendwo im Inventar ein Werkzeug, das einen Farm-Block schneller abbaut als die Hand (nicht fast kaputt)? */
     private static boolean hasFastTool(LocalPlayer p) {
         var inv = p.getInventory();
@@ -544,7 +799,7 @@ public final class KiesFarm {
             for (int i = 0; i < 36; i++) {
                 ItemStack st = inv.getItem(i);
                 if (st.isEmpty() || st.getDestroySpeed(g) <= 1.0f) continue;
-                if (st.isDamageableItem() && st.getMaxDamage() - st.getDamageValue() <= 2) continue;
+                if (TestClient.worn(st)) continue;
                 return true;
             }
         }
@@ -562,21 +817,44 @@ public final class KiesFarm {
      * dort voll - und es gibt etwas einzulagern (auch z.B. Kies von vorher, wenn er inzwischen Sand abbaut).
      */
     static boolean full(LocalPlayer p) {
-        if (!noRoom(p)) return false;
-        var inv = p.getInventory();
-        for (int i = 0; i < 36; i++) {
-            if (keep(inv.getItem(i))) return true;
-        }
-        return false;
+        // nur, wenn es etwas einzulagern gibt (ohne den Stapel Baubloecke und das 1 Stueck pro Platz) - sonst
+        // fuhr er mit einem Inventar voller Bruchstein ins Lager, lagerte nichts ein und kam wieder
+        return noRoom(p) && hasDeposit(p);
     }
 
-    /** Kein Platz mehr fuer das, was beim Abbauen herausfaellt (Inventar ohne Hotbar)? */
+    /**
+     * Ein Stapel Baubloecke (der groesste, z.B. Bruchstein oder Erde) bleibt immer im Inventar: damit baut er
+     * Bruecken und Saeulen, ohne sie steht er sonst in Loechern und auf Saeulen fest. Platz (0-35) oder -1.
+     */
+    static int buildReserve(LocalPlayer p) {
+        var inv = p.getInventory();
+        int best = -1;
+        int bestN = 0;
+        for (int i = 0; i < 36; i++) {
+            ItemStack st = inv.getItem(i);
+            if (!(st.getItem() instanceof net.minecraft.world.item.BlockItem bi)
+                    || !TestClient.isBuildBlock(bi.getBlock())) {
+                continue;
+            }
+            if (st.getCount() > bestN) {
+                bestN = st.getCount();
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Kein Platz mehr fuer das, was beim Abbauen herausfaellt (Inventar ohne Hotbar)? Im Bereich (viele Sorten):
+     * sobald kein Platz mehr frei ist.
+     */
     private static boolean noRoom(LocalPlayer p) {
         var inv = p.getInventory();
+        boolean area = curMode() == AREA;
         for (int i = 9; i < 36; i++) {
             ItemStack st = inv.getItem(i);
             if (st.isEmpty()) return false;
-            if (expected(st) && st.getCount() < st.getMaxStackSize()) return false;
+            if (!area && expected(st) && st.getCount() < st.getMaxStackSize()) return false;
         }
         return true;
     }
@@ -640,10 +918,10 @@ public final class KiesFarm {
         }
         markProgress(p);
         closeForeignScreen(mc, p);
-        if (++stuckCount >= 3 && !cmdsOf(toFarm).isEmpty()) {
+        if (++stuckCount >= 3 && runMode == BLOCKS && !cmdsOf(toFarm).isEmpty()) {
             stuckCount = 0;
             TestClient.stopFarm(mc);
-            say(mc, "Hängt immer wieder fest – fährt zurück zum Kies-Home");
+            say(mc, "Hängt immer wieder fest – fährt zurück zum Farm-Home");
             startCommands(mc, p, toFarm, Phase.TO_FARM);
             mustTeleport = false;
             return;
@@ -651,7 +929,11 @@ public final class KiesFarm {
         say(mc, "Kommt nicht weiter – fängt von vorne an");
         TestClient.stopFarm(mc);
         Walker.reset();
-        if (!active.isEmpty()) TestClient.startFarm(mc, active);
+        if (runMode == AREA) {
+            TestClient.startFarmArea(mc);
+        } else if (!active.isEmpty()) {
+            TestClient.startFarm(mc, active);
+        }
     }
 
     /** Ein vom Server geoeffnetes Fenster (Kiste, Menue) blockiert den Bot: zumachen. */
@@ -730,16 +1012,14 @@ public final class KiesFarm {
             tpTries = 0;
             tpSaid = false;
             if (phase == Phase.WAIT_STORAGE) {
-                phase = Phase.DEPOSIT;
-                chest = null;
-                storageFullSaid = false;
-                storageFullAt = 0;
-                arrivedAt = System.currentTimeMillis();
-                tripStartGravel = gravel(p);
-                menuId = -1;
-                openWait = 0;
                 Walker.noGrief = true; // im Lager nichts abbauen und nichts setzen
                 if (!rememberFull) badChests.clear();
+                // erst alle Kisten durchzaehlen (beim ersten Mal und auf Wunsch), dann einlagern
+                if ((countStorage && !stockKnown || rescanWanted) && mc.level != null) {
+                    startScan(mc, p, mc.level);
+                } else {
+                    enterDeposit(p);
+                }
             } else {
                 phase = Phase.FARM;
                 Walker.noGrief = false;
@@ -764,7 +1044,7 @@ public final class KiesFarm {
             say(mc, "Kein Teleport – schickt die Befehle nochmal");
         } else if (!tpSaid) {
             tpSaid = true;
-            say(mc, "Immer noch kein Teleport – versucht es weiter (Befehle im Kies-Farm-Menü prüfen)");
+            say(mc, "Immer noch kein Teleport – versucht es weiter (Befehle im Rohstoff-Farm-Menü prüfen)");
         }
         Phase back = phase == Phase.WAIT_STORAGE ? Phase.TO_STORAGE : Phase.TO_FARM;
         // beim erneuten Versuch nicht noch einmal das Home loeschen/setzen, nur noch den letzten Befehl
@@ -785,6 +1065,211 @@ public final class KiesFarm {
 
     // ---------- Lager ----------
 
+    /** Im Lager angekommen (oder fertig gezaehlt): jetzt einlagern. */
+    private static void enterDeposit(LocalPlayer p) {
+        phase = Phase.DEPOSIT;
+        chest = null;
+        storageFullSaid = false;
+        storageFullAt = 0;
+        arrivedAt = System.currentTimeMillis();
+        tripStartGravel = gravel(p);
+        menuId = -1;
+        openWait = 0;
+    }
+
+    // ---------- Lager zaehlen ----------
+
+    /** Kennung einer Kiste: bei Doppelkisten fuer beide Haelften dieselbe. */
+    private static long canon(Level level, BlockPos q) {
+        BlockState st = level.getBlockState(q);
+        if (st.getBlock() instanceof ChestBlock && st.hasProperty(ChestBlock.TYPE) && st.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
+            long other = q.relative(ChestBlock.getConnectedDirection(st)).asLong();
+            return Math.min(q.asLong(), other);
+        }
+        return q.asLong();
+    }
+
+    /** Wie viel von der Einlager-Liste in der offenen Kiste liegt. */
+    private static int countOurs(AbstractContainerMenu menu) {
+        int n = 0;
+        for (Slot s : menu.slots) {
+            if (s.container instanceof Inventory) continue;
+            ItemStack st = s.getItem();
+            if (keep(st)) n += st.getCount();
+        }
+        return n;
+    }
+
+    /** Beim Einlagern: was jetzt in dieser Kiste liegt, fuer den Lagerbestand merken. */
+    private static void noteStock(Level level, BlockPos pos, AbstractContainerMenu menu) {
+        if (pos != null && level != null) stock.put(canon(level, pos), countOurs(menu));
+    }
+
+    static long stockTotal() {
+        long n = 0;
+        for (int v : stock.values()) n += v;
+        return n;
+    }
+
+    /**
+     * Alle Kisten und Faesser im Umkreis (Doppelkisten einmal) in eine kurze Reihenfolge bringen - immer die
+     * naechste vom letzten Platz aus - und dann der Reihe nach oeffnen und zaehlen.
+     */
+    private static void startScan(Minecraft mc, LocalPlayer p, Level level) {
+        scanList.clear();
+        stock.clear();
+        scanCollected = false;
+        scanWait = 0;
+        scanTotal = 0;
+        scanDone = 0;
+        scanPos = null;
+        scanning = true;
+        stockKnown = false;
+        rescanWanted = false;
+        phase = Phase.SCAN;
+        arrivedAt = System.currentTimeMillis();
+        lastProgress = arrivedAt;
+    }
+
+    /** Alle Kisten im Umkreis einsammeln und in eine kurze Reihenfolge bringen. */
+    private static void collectScan(LocalPlayer p, Level level) {
+        scanList.clear();
+        BlockPos c = p.blockPosition();
+        int r = Math.max(4, Math.min(32, chestRange));
+        Set<Long> seen = new HashSet<>();
+        List<BlockPos> all = new ArrayList<>();
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dy = -8; dy <= 8; dy++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    BlockPos q = c.offset(dx, dy, dz);
+                    if (!isStorage(level.getBlockState(q).getBlock()) || !openable(level, q)) continue;
+                    if (seen.add(canon(level, q))) all.add(q.immutable());
+                }
+            }
+        }
+        BlockPos at = c;
+        while (!all.isEmpty()) {
+            int best = 0;
+            double bestD = Double.MAX_VALUE;
+            for (int i = 0; i < all.size(); i++) {
+                double d = all.get(i).distSqr(at);
+                if (d < bestD) {
+                    bestD = d;
+                    best = i;
+                }
+            }
+            at = all.remove(best);
+            scanList.add(at);
+        }
+        scanTotal = scanList.size();
+    }
+
+    /** Die Kisten der Reihe nach: hingehen, oeffnen, zaehlen, schliessen. Danach einlagern. */
+    private static void scan(Minecraft mc, LocalPlayer p, Level level) {
+        long now = System.currentTimeMillis();
+        Screen sc = mc.gui.screen();
+        if (sc instanceof AbstractContainerScreen<?> acs && acs.getMenu() != p.inventoryMenu) {
+            AbstractContainerMenu menu = acs.getMenu();
+            if (menu instanceof ChestMenu && scanPos != null) {
+                foreignTicks = 0;
+                if (menu.containerId != scanMenu) {
+                    scanMenu = menu.containerId;
+                    scanOpenWait = 0;
+                    scanWait = 5; // erst warten, bis der Inhalt angekommen ist
+                    return;
+                }
+                if (scanWait > 0) {
+                    scanWait--;
+                    return;
+                }
+                stock.put(canon(level, scanPos), countOurs(menu));
+                scanDone++;
+                scanPos = null;
+                p.closeContainer();
+                lastProgress = now;
+            } else if (++foreignTicks > 40) {
+                foreignTicks = 0;
+                p.closeContainer();
+            }
+            return;
+        }
+        foreignTicks = 0;
+        if (sc != null && !(sc instanceof DeathScreen)) return; // Chat oder ein Menue offen: warten
+        if (TestClient.minerGuard(mc, p)) return;
+        if (!scanCollected) {
+            // nach dem Teleport kommen die Chunks erst nach und nach: kurz warten, ohne Kisten bis 10 s weiter suchen
+            TestClient.releaseKeys(mc);
+            setStatus(mc, "Sucht Kisten");
+            lastProgress = now;
+            if (now - arrivedAt < 3000L || ++scanWait % 20 != 1) return;
+            collectScan(p, level);
+            if (scanList.isEmpty() && now - arrivedAt < 10_000L) return;
+            scanCollected = true;
+            scanWait = 0;
+        }
+        if (scanPos == null) {
+            if (scanList.isEmpty()) {
+                finishScan(mc, p);
+                return;
+            }
+            scanPos = scanList.remove(0);
+            scanTries = 0;
+            scanOpenWait = 0;
+            scanMenu = -1;
+            lastProgress = now;
+        }
+        setStatus(mc, fill(Lang.t("Zählt das Lager (#/#)"), Integer.toString(scanDone + 1), Integer.toString(scanTotal)));
+        if (!isStorage(level.getBlockState(scanPos).getBlock())) {
+            scanPos = null; // weg: auslassen
+            return;
+        }
+        if (now - lastProgress > 20_000L) {
+            scanPos = null; // kommt nicht hin oder sie geht nicht auf: auslassen
+            Walker.stop(mc);
+            return;
+        }
+        Vec3 c = Vec3.atCenterOf(scanPos);
+        if (p.getEyePosition().distanceToSqr(c) > 4.0 * 4.0) {
+            if (!Walker.isActive()) Walker.start(scanPos.getX(), scanPos.getY(), scanPos.getZ(), true);
+            String done;
+            try {
+                done = Walker.tick(mc, level, p);
+            } catch (RuntimeException | LinkageError e) {
+                Safe.report("Laufen", e);
+                done = "Fehler";
+            }
+            if (done != null) {
+                Walker.stop(mc);
+                if (!Walker.ARRIVED.equals(done) || p.getEyePosition().distanceToSqr(c) > 4.5 * 4.5) scanPos = null;
+            }
+            return;
+        }
+        Walker.stop(mc);
+        TestClient.releaseKeys(mc);
+        if (scanOpenWait > 0) {
+            if (--scanOpenWait == 0 && ++scanTries >= 3) scanPos = null; // geht nicht auf: auslassen
+            return;
+        }
+        if (p.isShiftKeyDown()) return;
+        if (Look.aim(p, c.x, c.y, c.z, 10.0f) && mc.gameMode != null) {
+            Direction face = faceToward(p, c);
+            Vec3 hitAt = c.add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
+            mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(hitAt, face, scanPos, false));
+            p.swing(InteractionHand.MAIN_HAND);
+            scanOpenWait = 30;
+            scanMenu = -1;
+        }
+    }
+
+    private static void finishScan(Minecraft mc, LocalPlayer p) {
+        scanning = false;
+        stockKnown = true;
+        say(mc, fill(Lang.t("Lager gezählt: # # in # Kisten"), InfoHud.num(stockTotal()), itemName(),
+                Integer.toString(stock.size())));
+        enterDeposit(p);
+        markProgress(p);
+    }
+
     private static boolean containerOpen(Minecraft mc) {
         return mc.player != null && mc.gui.screen() instanceof AbstractContainerScreen<?> acs
                 && acs.getMenu() != mc.player.inventoryMenu;
@@ -794,8 +1279,9 @@ public final class KiesFarm {
      * So viele bleiben in diesem Platz: im Inventar 1 von dem, was gerade herausfaellt (damit dort nichts anderes
      * landet). Alles andere (z.B. Kies von vorher, wenn er jetzt Sand abbaut) kommt ganz in die Kiste.
      */
-    private static int keepCount(int idx, ItemStack st) {
-        return idx >= 9 && keepOne && expected(st) ? 1 : 0;
+    private static int keepCount(LocalPlayer p, int idx, ItemStack st) {
+        if (idx == buildReserve(p)) return st.getCount(); // Baubloecke fuer Bruecken und Saeulen bleiben da
+        return idx >= 9 && keepOne && curMode() != AREA && expected(st) ? 1 : 0;
     }
 
     /** Noch etwas abzulegen? In der Hotbar alles, im Inventar alles bis auf 1 pro Platz. */
@@ -804,7 +1290,7 @@ public final class KiesFarm {
         for (int i = 0; i < 36; i++) {
             ItemStack st = inv.getItem(i);
             if (!keep(st)) continue;
-            if (st.getCount() > keepCount(i, st)) return true;
+            if (st.getCount() > keepCount(p, i, st)) return true;
         }
         return false;
     }
@@ -932,10 +1418,98 @@ public final class KiesFarm {
         Walker.noGrief = false;
         int put = Math.max(0, tripStartGravel - gravel(p));
         stored += put;
-        trips++;
-        say(mc, fill(Lang.t("Fahrt #: # # eingelagert – zurück zum Abbau"), Integer.toString(trips),
-                Integer.toString(put), itemName()));
+        if (finalTrip) {
+            // Bereich fertig und alles eingelagert: Schluss
+            trips++;
+            finish(mc, fill(Lang.t("Bereich fertig, # # eingelagert – Rohstoff-Farm aus"), Integer.toString(put),
+                    itemName()));
+            return;
+        }
+        if (countTrip && put == 0) {
+            say(mc, "Lager gezählt – fährt zum Abbau");
+        } else {
+            trips++;
+            say(mc, fill(Lang.t("Fahrt #: # # eingelagert – zurück zum Abbau"), Integer.toString(trips),
+                    Integer.toString(put), itemName()));
+        }
+        countTrip = false;
+        TestConfig.save(); // "Insgesamt gefarmt" nicht verlieren
         startCommands(mc, p, toFarm, Phase.TO_FARM);
+    }
+
+    // ---------- Zaehler und Anzeige ----------
+
+    /** Aus dem Mixin (Haupt-Thread): der Spieler hat ein Item aufgehoben. Beim Abbauen zaehlt es als gefarmt. */
+    public static void onPickup(ItemStack stack, int amount) {
+        if (!running || runMode == GOTO || phase != Phase.FARM || amount <= 0 || !keep(stack)) return;
+        farmed += amount;
+        totalFarmed += amount;
+    }
+
+    static boolean hudVisible() {
+        return enabled && hud;
+    }
+
+    static String hudTitle() {
+        int m = curMode();
+        return Lang.t("Rohstoff-Farm") + " · " + (m == BLOCKS ? blocksLabel() : Lang.t(MODES[m]));
+    }
+
+    /** Zeilen fuer das kleine Fenster: {Beschriftung, Wert}. */
+    static List<String[]> hudLines(LocalPlayer p) {
+        List<String[]> l = new ArrayList<>();
+        long ms = running ? Math.max(0, System.currentTimeMillis() - startedAt) : 0;
+        if (curMode() == GOTO) {
+            int x = TestClient.gx;
+            int y = TestClient.gy;
+            int z = TestClient.gz;
+            l.add(new String[] {Lang.t("Ziel"), x + " " + y + " " + z});
+            if (p != null) {
+                long d = Math.round(Math.sqrt(p.distanceToSqr(x + 0.5, y, z + 0.5)));
+                l.add(new String[] {Lang.t("Entfernung"), InfoHud.num(d)});
+            }
+            l.add(new String[] {Lang.t("Läuft seit"), duration(ms)});
+            return l;
+        }
+        l.add(new String[] {Lang.t("Gefarmt"), InfoHud.num(farmed)});
+        l.add(new String[] {Lang.t("Läuft seit"), duration(ms)});
+        l.add(new String[] {Lang.t("Insgesamt"), InfoHud.num(totalFarmed)});
+        l.add(new String[] {Lang.t("Im Inventar"), InfoHud.num(p != null ? gravel(p) : 0)});
+        l.add(new String[] {Lang.t("Im Lager"), stockText()});
+        if (curMode() == AREA) {
+            l.add(new String[] {Lang.t("Noch abzubauen"),
+                    TestClient.areaLeft >= 0 && running ? InfoHud.num(TestClient.areaLeft) : "–"});
+        }
+        if (ms >= 60_000L) l.add(new String[] {Lang.t("Pro Stunde"), InfoHud.num(farmed * 3_600_000L / ms)});
+        return l;
+    }
+
+    private static String stockText() {
+        if (scanning) return fill(Lang.t("zählt #/#"), Integer.toString(scanDone), Integer.toString(scanTotal));
+        if (stockKnown) return InfoHud.num(stockTotal());
+        if (!countStorage) return "–";
+        return curMode() == AREA && areaItems.isEmpty() ? Lang.t("beim ersten Einlagern") : Lang.t("noch nicht gezählt");
+    }
+
+    /** "0:42" bzw. "1:05:42". */
+    private static String duration(long ms) {
+        long s = ms / 1000;
+        long h = s / 3600;
+        long m = (s / 60) % 60;
+        long sec = s % 60;
+        return h > 0 ? String.format(java.util.Locale.ROOT, "%d:%02d:%02d", h, m, sec)
+                : String.format(java.util.Locale.ROOT, "%d:%02d", m, sec);
+    }
+
+    /** Knopf "Lager jetzt zaehlen": beim naechsten Mal im Lager alles durchzaehlen - laeuft er, gleich hinfahren. */
+    private static void recount() {
+        rescanWanted = true;
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer p = mc.player;
+        if (enabled && running && phase == Phase.FARM && p != null && runMode != GOTO && !areaDone) {
+            countTrip = true;
+            goStorage(mc, p, "Fährt ins Lager und zählt alle Kisten");
+        }
     }
 
     /** Ersetzt die # im (uebersetzten) Text der Reihe nach. */
@@ -1067,6 +1641,7 @@ public final class KiesFarm {
         if (carried.isEmpty()) {
             for (Slot s : menu.slots) {
                 if (!(s.container instanceof Inventory) && s.hasItem() && !ours(s.getItem())) {
+                    noteStock(level, chest, menu);
                     markBad(level, chest); // fremde Sachen drin: nicht unsere Kiste
                     chest = null;
                     p.closeContainer();
@@ -1100,6 +1675,7 @@ public final class KiesFarm {
             return;
         }
         if (closeAfter) {
+            noteStock(level, chest, menu);
             markBad(level, chest); // voll
             chest = null;
             p.closeContainer();
@@ -1111,9 +1687,10 @@ public final class KiesFarm {
             int idx = s.getContainerSlot();
             ItemStack st = s.getItem();
             if (idx >= 36 || !keep(st)) continue;
-            int keep = keepCount(idx, st);
+            int keep = keepCount(p, idx, st);
             if (st.getCount() <= keep) continue;
             if (roomFor(menu, st) == null) {
+                noteStock(level, chest, menu);
                 markBad(level, chest); // fuer diese Sorte kein Platz mehr: voll
                 chest = null;
                 p.closeContainer();
@@ -1131,6 +1708,7 @@ public final class KiesFarm {
             return;
         }
         // alles abgelegt: diese Kiste hat noch Platz - beim naechsten Mal zuerst sie
+        noteStock(level, chest, menu);
         lastChest = chest;
         p.closeContainer();
         chest = null;
@@ -1153,20 +1731,24 @@ public final class KiesFarm {
 
     // ---------- Tod ----------
 
-    /** Vom Block-Bot oder aus dem eigenen Tick: gestorben. */
+    /** Vom Abbauen oder aus dem eigenen Tick: gestorben. */
     static void died(Minecraft mc) {
         if (!running || phase == Phase.DEAD) return;
         phase = Phase.DEAD;
         deadTicks = 0;
         aliveTicks = 0;
         deaths++;
+        if (scanning) rescanWanted = true; // beim naechsten Mal im Lager von vorne zaehlen
+        scanning = false;
+        scanPos = null;
         Walker.noGrief = false;
         Walker.stop(mc);
         TestClient.releaseKeys(mc);
-        if (TestClient.farmMode) TestClient.stopFarm(mc);
+        TestClient.stopBot(mc);
         LocalPlayer p = mc.player;
         String where = p != null ? " (" + p.getBlockX() + " " + p.getBlockY() + " " + p.getBlockZ() + ")" : "";
-        say(mc, Lang.t("Gestorben – steht wieder auf und fährt zurück zum Abbau") + where);
+        say(mc, Lang.t(runMode == GOTO ? "Gestorben – steht wieder auf und läuft weiter"
+                : "Gestorben – steht wieder auf und fährt zurück zum Abbau") + where);
     }
 
     private static void dead(Minecraft mc, LocalPlayer p) {
@@ -1181,7 +1763,14 @@ public final class KiesFarm {
             return;
         }
         if (!p.isAlive()) return;
-        if (++aliveTicks >= 40) startCommands(mc, p, toFarm, Phase.TO_FARM);
+        if (++aliveTicks < 40) return;
+        if (runMode == GOTO) {
+            phase = Phase.FARM; // einfach wieder hinlaufen
+            gotoAt = null;
+            markProgress(p);
+        } else {
+            startCommands(mc, p, toFarm, Phase.TO_FARM);
+        }
     }
 
     // =====================================================================================
@@ -1196,6 +1785,7 @@ public final class KiesFarm {
     static String statsNote() {
         long min = running ? Math.max(0, (System.currentTimeMillis() - startedAt) / 60_000L) : 0;
         String time = min >= 60 ? (min / 60) + " h " + (min % 60) + " min" : min + " min";
+        if (curMode() == GOTO) return Lang.t("Läuft seit") + " " + time;
         return fill(Lang.t("Eingelagert: # # in # Fahrten · Tode: # · Läuft seit #"),
                 Long.toString(stored), itemName(), Integer.toString(trips), Integer.toString(deaths), time);
     }
@@ -1206,60 +1796,162 @@ public final class KiesFarm {
         LocalPlayer p = mc.player;
         if (!enabled || p == null) return;
         if (!running) begin(mc);
-        if (phase != Phase.FARM) return;
+        if (!running || phase != Phase.FARM || runMode == GOTO || areaDone) return;
         goStorage(mc, p, "Fährt jetzt ins Lager");
     }
 
     static Screen screen(Screen parent) {
-        return new ModuleScreen(parent, "Kies-Farm", f -> {
+        return new ModuleScreen(parent, "Rohstoff-Farm", f -> {
             noteChoice(); // gerade gewaehlte Bloecke gleich auf der Einlager-Liste zeigen
-            f.description("Baut Kies ab (oder die gewählten Blöcke), bis jeder Inventar-Platz (außer der Hotbar) "
-                    + "voll ist. Dann schickt er die Befehle zum Lager, lagert alles in leere Kisten ein, schickt die "
-                    + "Befehle zurück und macht weiter. Er hört nie von selbst auf: Hängt er fest, fängt er von "
-                    + "vorne an, findet er nichts, gräbt er unter der Erde weiter.");
-            f.section("Abbauen und Einlagern");
-            f.wideButton(Lang.t("Abbauen") + ": " + blocksLabel(), false,
-                    () -> Minecraft.getInstance().gui.setScreen(new PickerScreen(Minecraft.getInstance().gui.screen(),
-                            "Kies-Farm: Abbauen (mehrere möglich)", PickerScreen.Kind.BLOCK,
-                            PickerScreen.ofSet(farmBlocks), null, null)));
-            f.wideButton(Lang.t("Einlagern") + ": " + itemsLabel(), false,
-                    () -> Minecraft.getInstance().gui.setScreen(new PickerScreen(Minecraft.getInstance().gui.screen(),
-                            "Kies-Farm: Einlagern (mehrere möglich)", PickerScreen.Kind.ITEM,
-                            PickerScreen.ofSet(depositItems), null, null)));
-            f.toggle("Nebenprodukte wegwerfen (z.B. Feuerstein)", () -> throwFlint, v -> throwFlint = v, true);
-            f.note("Abbauen: ein oder mehrere Blöcke (z.B. Kies und Sand). Braucht einer ein Werkzeug (z.B. eine "
-                    + "Spitzhacke für Stein), baut er ihn nur ab, solange eins da ist.");
-            f.note("Einlagern: Was er im Lager in die Kisten legt und nie wegwirft – dazu immer, was beim Abbauen "
-                    + "herausfällt (bei Stein also Bruchstein, das lernt er selbst). Jeder Block, den du zum Abbauen "
-                    + "wählst, kommt von selbst auf die Liste: So legt er auch das ab, was noch von vorher im "
-                    + "Inventar ist. Was er nicht mehr mitnehmen soll, nimmst du dort heraus; Fundstücke wie Kohle "
-                    + "kannst du dazunehmen.");
-            f.section("Befehle");
-            f.text("Zum Lager", () -> toStorage, v -> toStorage = v, DEF_TO_STORAGE, 256, () -> DEF_TO_STORAGE);
-            f.text("Zurück zum Abbau", () -> toFarm, v -> toFarm = v, DEF_TO_FARM, 256, () -> DEF_TO_FARM);
-            f.note("Mehrere Befehle mit ; trennen, sie gehen nacheinander raus. Beispiel zum Lager: altes Home "
-                    + "löschen, neues Home setzen, zum Lager teleportieren.");
-            f.slider("Pause zwischen Befehlen (Sekunden)", 1, 10, () -> cmdDelay, v -> cmdDelay = v, 2);
-            f.slider("Auf den Teleport warten (Sekunden)", 5, 60, () -> tpWait, v -> tpWait = v, 20);
-            f.note("Ohne erkannten Teleport legt er nie etwas ab: Er schickt dann den Teleport-Befehl noch einmal.");
-            f.section("Lager");
-            f.slider("Kisten suchen im Umkreis (Blöcke)", 4, 32, () -> chestRange, v -> chestRange = v, 16);
-            f.toggle("In jedem Inventar-Platz 1 Stück lassen", () -> keepOne, v -> keepOne = v, true);
-            f.toggle("Volle Kisten merken", () -> rememberFull, v -> rememberFull = v, true);
-            f.slider("Pause zwischen Klicks in der Kiste (Ticks)", 0, 5, () -> clickPause, v -> clickPause = v, 1);
-            f.note("Er legt nur in leere Kisten, Fässer oder Kisten, in denen nur Sachen von seiner Einlager-Liste "
-                    + "liegen. Kisten mit anderen Sachen lässt er in Ruhe. Im Lager baut er nichts ab und setzt "
-                    + "nichts. Volle Kisten öffnet er bei den nächsten Fahrten nicht noch einmal (30 Minuten lang).");
-            f.section("Abbauen");
-            f.slider("Von vorne, wenn er so lange hängt (Sekunden)", 20, 300, () -> stuckSeconds,
-                    v -> stuckSeconds = v, 60);
-            f.note("Nichts an Wasser, lieber unter der Erde, gräbt sich direkt zum nächsten Block. Hängt er "
-                    + "dreimal hintereinander fest, fährt er mit dem Befehl zurück zum Abbau. Gestein wirft er "
-                    + "weg, damit nur die Ausbeute ins Inventar kommt; bei Kies nimmt er eine Schaufel mit "
-                    + "Behutsamkeit lieber als eine mit Glück (sonst gibt es mehr Feuerstein).");
-            f.wideButton("Abbau-Einstellungen", false,
-                    () -> Minecraft.getInstance().gui.setScreen(new BlockScreen(f, true)));
-            f.wideButton("Jetzt ins Lager", false, KiesFarm::storageNow);
+            Minecraft mc = Minecraft.getInstance();
+            int m = Math.floorMod(mode, 3);
+            f.description("Abbauen und einlagern in einem Modul: „Blöcke suchen“ baut die gewählten Blöcke in der "
+                    + "Nähe ab (z.B. Kies, Sand, Holz oder Erze), „Bereich“ alles zwischen zwei Ecken, „Zu "
+                    + "Koordinaten“ läuft nur hin. Ist das Inventar voll, schickt er die Befehle zum Lager, lagert "
+                    + "alles in Kisten ein, schickt die Befehle zurück und macht weiter. Hängt er fest, fängt er von "
+                    + "vorne an.");
+            f.section("Was er macht");
+            f.choice("Modus", MODES, () -> Math.floorMod(mode, 3), v -> mode = v, BLOCKS);
+            if (m == BLOCKS) {
+                f.wideButton(Lang.t("Abbauen") + ": " + blocksLabel(), false,
+                        () -> mc.gui.setScreen(new PickerScreen(mc.gui.screen(),
+                                "Rohstoff-Farm: Abbauen (mehrere möglich)", PickerScreen.Kind.BLOCK,
+                                PickerScreen.ofSet(farmBlocks), null, null)), true);
+                f.wideButton("Anvisierten Block dazunehmen", false, () -> {
+                    // der Block, auf den man vor dem Oeffnen des Menues geschaut hat
+                    if (TestClient.lookedAt(mc, farmBlocks, "Rohstoff-Farm", false)) f.refresh();
+                }, true);
+                f.toggle("Erze auch als Tiefenschiefer-Erz (und umgekehrt)", () -> TestClient.minerVariant,
+                        v -> TestClient.minerVariant = v, true);
+                f.slider("Reichweite (Chunks)", 1, 12, () -> TestClient.searchChunks, v -> TestClient.searchChunks = v, 6);
+                f.slider("Höhe (Blöcke)", 2, 64, () -> TestClient.searchHeight, v -> TestClient.searchHeight = v, 12);
+                f.note("Er baut alle gewählten Blöcke ab, den nächsten zuerst – lieber unter der Erde und nichts an "
+                        + "Wasser. Braucht einer ein Werkzeug (z.B. eine Spitzhacke für Stein), baut er ihn nur ab, "
+                        + "solange eins da ist. Findet er nichts mehr, gräbt er unter der Erde weiter, bis er wieder "
+                        + "etwas findet.");
+            } else if (m == AREA) {
+                f.coords("Ecke 1", () -> new int[] {TestClient.ax1, TestClient.ay1, TestClient.az1}, v -> {
+                    TestClient.ax1 = v[0];
+                    TestClient.ay1 = v[1];
+                    TestClient.az1 = v[2];
+                });
+                f.coords("Ecke 2", () -> new int[] {TestClient.ax2, TestClient.ay2, TestClient.az2}, v -> {
+                    TestClient.ax2 = v[0];
+                    TestClient.ay2 = v[1];
+                    TestClient.az2 = v[2];
+                });
+                f.note(() -> {
+                    long dx = Math.abs((long) TestClient.ax2 - TestClient.ax1) + 1;
+                    long dy = Math.abs((long) TestClient.ay2 - TestClient.ay1) + 1;
+                    long dz = Math.abs((long) TestClient.az2 - TestClient.az1) + 1;
+                    return Lang.t("Größe: ") + dx + " x " + dy + " x " + dz + " = " + (dx * dy * dz)
+                            + Lang.t(" Blöcke (max. 50000)");
+                });
+                f.toggle("Gestein und Erde wegwerfen", () -> throwStone, v -> throwStone = v, false);
+                f.toggle("Bereichsrahmen", () -> RenderMods.miningShowArea, v -> RenderMods.miningShowArea = v, true);
+                f.note("Baut alles zwischen den beiden Ecken ab und lagert ein, was herausfällt. Ist alles abgebaut, "
+                        + "bringt er den Rest ins Lager und schaltet sich aus. Ist ein Teil zu weit weg, läuft er "
+                        + "erst hin. Kisten, Fässer und andere Behälter baut er nie ab. „Gestein und Erde wegwerfen“: "
+                        + "Bruchstein, Erde, Kies und Co. wirft er weg, statt sie einzulagern (außer sie stehen auf der "
+                        + "Einlager-Liste).");
+            } else {
+                f.coords("Ziel", () -> new int[] {TestClient.gx, TestClient.gy, TestClient.gz}, v -> {
+                    TestClient.gx = v[0];
+                    TestClient.gy = v[1];
+                    TestClient.gz = v[2];
+                });
+                f.toggle("Unterwegs Blöcke abbauen", () -> TestClient.autoMine, v -> TestClient.autoMine = v, true);
+                f.toggle("Ziel hervorheben", () -> RenderMods.miningHighlight, v -> RenderMods.miningHighlight = v,
+                        true);
+                f.note(() -> enabled && TestClient.gotoMode ? Walker.status(mc) : Lang.t("Bereit"));
+                f.note("Sucht den besten Weg zum Ziel: läuft gerade Strecken am Stück, springt auf Stufen und über "
+                        + "Lücken, schwimmt und baut nur ab, wenn es nicht anders geht. Angekommen, schaltet er sich "
+                        + "aus. Stirbt er, steht er wieder auf und läuft weiter. „Unterwegs Blöcke abbauen“ gilt "
+                        + "auch für Auto Walk.");
+            }
+            if (m != GOTO) {
+                f.section("Einlagern");
+                f.wideButton(Lang.t("Einlagern") + ": " + itemsLabel(), false,
+                        () -> mc.gui.setScreen(new PickerScreen(mc.gui.screen(),
+                                "Rohstoff-Farm: Einlagern (mehrere möglich)", PickerScreen.Kind.ITEM,
+                                PickerScreen.ofSet(depositItems), null, null)), true);
+                if (m == BLOCKS) {
+                    f.toggle("Nebenprodukte wegwerfen (z.B. Feuerstein)", () -> throwFlint, v -> throwFlint = v, true);
+                    f.note("Einlagern: Was er im Lager in die Kisten legt und nie wegwirft – dazu immer, was beim "
+                            + "Abbauen herausfällt (bei Stein also Bruchstein, das lernt er selbst). Jeder Block, den "
+                            + "du zum Abbauen wählst, kommt von selbst auf die Liste: So legt er auch das ab, was noch "
+                            + "von vorher im Inventar ist. Was er nicht mehr mitnehmen soll, nimmst du dort heraus; "
+                            + "Fundstücke wie Kohle kannst du dazunehmen.");
+                } else {
+                    f.note("Im Bereich lagert er alles ein, was beim Abbauen herausfällt (das lernt er selbst), "
+                            + "dazu alles von der Einlager-Liste. Werkzeug, Waffen, Rüstung und Fackeln nie.");
+                }
+                f.section("Befehle");
+                f.text("Zum Lager", () -> toStorage, v -> toStorage = v, DEF_TO_STORAGE, 256, () -> DEF_TO_STORAGE);
+                f.text("Zurück zum Abbau", () -> toFarm, v -> toFarm = v, DEF_TO_FARM, 256, () -> DEF_TO_FARM);
+                f.note("Mehrere Befehle mit ; trennen, sie gehen nacheinander raus. Beispiel zum Lager: altes Home "
+                        + "löschen, neues Home setzen, zum Lager teleportieren.");
+                f.slider("Pause zwischen Befehlen (Sekunden)", 1, 10, () -> cmdDelay, v -> cmdDelay = v, 2);
+                f.slider("Auf den Teleport warten (Sekunden)", 5, 60, () -> tpWait, v -> tpWait = v, 20);
+                f.note("Ohne erkannten Teleport legt er nie etwas ab: Er schickt dann den Teleport-Befehl noch einmal.");
+                f.section("Lager");
+                f.slider("Kisten suchen im Umkreis (Blöcke)", 4, 32, () -> chestRange, v -> chestRange = v, 16);
+                if (m == BLOCKS) {
+                    f.toggle("In jedem Inventar-Platz 1 Stück lassen", () -> keepOne, v -> keepOne = v, true);
+                }
+                f.toggle("Volle Kisten merken", () -> rememberFull, v -> rememberFull = v, true);
+                f.slider("Pause zwischen Klicks in der Kiste (Ticks)", 0, 5, () -> clickPause, v -> clickPause = v, 1);
+                f.note("Er legt nur in leere Kisten, Fässer oder Kisten, in denen nur Sachen von seiner Einlager-Liste "
+                        + "liegen. Kisten mit anderen Sachen lässt er in Ruhe. Im Lager baut er nichts ab und setzt "
+                        + "nichts. Volle Kisten öffnet er bei den nächsten Fahrten nicht noch einmal (30 Minuten lang).");
+                f.section("Abbauen");
+                f.slider("Von vorne, wenn er so lange hängt (Sekunden)", 20, 300, () -> stuckSeconds,
+                        v -> stuckSeconds = v, 60);
+                f.note(m == BLOCKS
+                        ? "Gräbt sich direkt zum nächsten Block. Hängt er dreimal hintereinander fest, fährt er mit "
+                                + "dem Befehl zurück zum Abbau. Gestein wirft er weg, damit nur die Ausbeute ins "
+                                + "Inventar kommt; bei Kies nimmt er eine Schaufel mit Behutsamkeit lieber als eine mit "
+                                + "Glück (sonst gibt es mehr Feuerstein)."
+                        : "Gibt es für einen Block nur noch fast kaputte Werkzeuge, wartet er, bis wieder eins da ist. "
+                                + "Hat er gar kein passendes (z.B. Obsidian ohne Diamant-Spitzhacke), lässt er den "
+                                + "Block aus.");
+                f.wideButton("Abbau-Einstellungen", false, () -> mc.gui.setScreen(new BlockScreen(f)), true);
+            }
+            f.section("Laufen");
+            f.toggle("Blöcke setzen", () -> Walker.allowPlace, v -> Walker.allowPlace = v, true);
+            f.toggle("Über Lücken springen", () -> Walker.allowParkour, v -> Walker.allowParkour = v, true);
+            f.toggle("Sprinten", () -> Walker.sprint, v -> Walker.sprint = v, true);
+            f.slider("Max. Fallhöhe", 1, 10, () -> Walker.maxFall, v -> Walker.maxFall = v, 3);
+            f.toggle("Weg anzeigen", () -> Walker.showPath, v -> Walker.showPath = v, true);
+            f.toggle("Von der Seite zuschauen (Free Look)", () -> RenderMods.freeLook, v -> {
+                RenderMods.freeLook = v;
+                if (v) RenderMods.freecam = false;
+            }, false);
+            f.section(m == GOTO ? "Anzeige" : "Anzeige und Lager zählen");
+            f.toggle("Fenster im Bild", () -> hud, v -> hud = v, true);
+            f.choice("Ecke", InfoHud.CORNERS, () -> hudCorner, v -> hudCorner = v, 3);
+            if (m == GOTO) {
+                f.note("Das Fenster zeigt das Ziel, wie weit es noch ist und wie lange er schon läuft.");
+            } else {
+                f.toggle("Lager zählen", () -> countStorage, v -> countStorage = v, true);
+                f.note(m == AREA
+                        ? "Das Fenster zeigt, wie viel er in dieser Runde gefarmt hat, wie lange er schon läuft, wie "
+                                + "viel insgesamt (über alle Runden), wie viel gerade im Inventar und im Lager liegt und "
+                                + "wie viel im Bereich noch abzubauen ist."
+                        : "Das Fenster zeigt, wie viel er in dieser Runde gefarmt hat, wie lange er schon läuft, wie "
+                                + "viel insgesamt (über alle Runden), wie viel gerade im Inventar und wie viel im Lager "
+                                + "liegt.");
+                f.note("„Lager zählen“: Beim Start fährt er zuerst ins Lager und schaut alle Kisten und Fässer durch "
+                        + "(im Bereich beim allerersten Mal erst bei der ersten Fahrt ins Lager, wenn er weiß, was dort "
+                        + "herausfällt). Danach zählt er bei jeder Kiste mit, in die er einlagert. Starte die Farm "
+                        + "deshalb dort, wo abgebaut werden soll.");
+                f.wideButton("Lager jetzt neu zählen", false, KiesFarm::recount, true);
+                f.wideButton("„Insgesamt“ auf 0 setzen", false, () -> {
+                    totalFarmed = 0;
+                    TestConfig.save();
+                }, true);
+                f.wideButton("Jetzt ins Lager", false, KiesFarm::storageNow, true);
+            }
             f.note(KiesFarm::statusNote);
             f.note(KiesFarm::statsNote);
             f.footer(() -> enabled, v -> {

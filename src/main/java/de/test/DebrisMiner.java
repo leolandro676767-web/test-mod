@@ -366,7 +366,7 @@ public final class DebrisMiner {
         if (!running) return;
         running = false;
         Look.human = false;
-        Walker.toolOk = st -> true;
+        Walker.toolOk = TestClient::toolUsable;
         if (Walker.isActive() && !TestClient.areaActive) Walker.stop(mc);
         clearKeys();
         Look.releaseSneak();
@@ -383,7 +383,7 @@ public final class DebrisMiner {
         running = false;
         box = null;
         digging = false;
-        Walker.toolOk = st -> true;
+        Walker.toolOk = TestClient::toolUsable;
     }
 
     private static void clearState() {

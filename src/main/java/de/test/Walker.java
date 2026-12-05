@@ -46,15 +46,17 @@ public final class Walker {
     public static int maxFall = 3;
     /** Nichts abbauen und nichts setzen (z.B. im eigenen Lager). */
     static boolean noGrief = false;
+    /** Nicht sprinten (Spieler folgen: im Tempo des Spielers hinterhergehen). Jeder Start setzt es zurueck. */
+    static boolean noSprint = false;
 
     /** Meldung, wenn das Ziel erreicht ist. */
     static final String ARRIVED = "Ziel erreicht";
 
     /**
      * Welche Werkzeuge beim Abbauen benutzt werden duerfen (Debris Miner: fast kaputte Spitzhacken nicht).
-     * Standard: alle.
+     * Standard: alle ausser fast kaputten (Einstellung "Fast kaputte Werkzeuge weglegen").
      */
-    static java.util.function.Predicate<ItemStack> toolOk = st -> true;
+    static java.util.function.Predicate<ItemStack> toolOk = TestClient::toolUsable;
 
     // ---------- Grenzen ----------
 
@@ -118,6 +120,13 @@ public final class Walker {
     private static int doorTries;
     private static int doorCooldown;
     private static int sneakTicks;
+    /** Stufe hoch: so oft gesprungen und wieder unten gelandet; gerade in der Luft. */
+    private static int ascJumps;
+    private static boolean ascAir;
+    /** Bewegung im letzten Tick (Bloecke), fuer Schwung beim Springen und Kriechen an der Kante. */
+    private static double velX;
+    private static double velZ;
+    private static long lastTickNs;
     private static double bestDist = Double.MAX_VALUE;
     private static double lastX;
     private static double lastY;
@@ -178,6 +187,40 @@ public final class Walker {
         exactGoal = true;
     }
 
+    /**
+     * Neues Ziel, ohne stehen zu bleiben (Spieler folgen): den Weg neu planen, aber Schwung, sicherer Stand und
+     * gesperrte Stellen bleiben. Laeuft er gerade nicht, ein normaler Start.
+     */
+    static void retarget(int x, int y, int z) {
+        if (!active) {
+            start(x, y, z);
+            return;
+        }
+        goalX = x;
+        goalY = y;
+        goalZ = z;
+        path = null;
+        next = null;
+        search = null;
+        searchWorld = null;
+        index = 0;
+        lookahead = -1;
+        onLine = false;
+        offTicks = 0;
+        idleTicks = 0;
+        replans = 0;
+        chunkWaits = 0;
+        waitTicks = 0;
+        bestDist = Double.MAX_VALUE;
+        newStep();
+        action = "Plant den Weg";
+    }
+
+    /** Gerade dabei, einen Block abzubauen (dann nicht umplanen, sonst faengt der Abbau von vorne an)? */
+    static boolean isDigging() {
+        return active && digPos != null;
+    }
+
     /** Beendet das Gehen und laesst alle Tasten los. */
     static void stop(Minecraft mc) {
         boolean was = active;
@@ -188,6 +231,7 @@ public final class Walker {
     /** Zustand verwerfen, ohne Tasten anzufassen (z.B. beim Verlassen der Welt). */
     static void reset() {
         active = false;
+        noSprint = false;
         hasSafe = false;
         lavaTicks = 0;
         path = null;
@@ -212,6 +256,9 @@ public final class Walker {
         doorCooldown = 0;
         sneakTicks = 0;
         bestDist = Double.MAX_VALUE;
+        lastX = Double.NaN; // erster Tick: noch keine Bewegung bekannt
+        lastY = Double.NaN;
+        lastZ = Double.NaN;
         digPos = null;
         digging = false;
         action = "";
@@ -232,6 +279,11 @@ public final class Walker {
 
     static boolean isActive() {
         return active;
+    }
+
+    /** Laeuft gerade wirklich (in den letzten 2 Sekunden getickt)? Ein liegen gebliebener Weg zaehlt nicht. */
+    static boolean driving() {
+        return active && System.nanoTime() - lastTickNs < 2_000_000_000L;
     }
 
     /** Gerade mitten in einem Sprung, beim Hochbauen, Brueckenbauen oder Runtergraben (nicht unterbrechen). */
@@ -258,6 +310,7 @@ public final class Walker {
     /** Ein Tick. Gibt null zurueck, solange es laeuft, sonst die Abschlussmeldung. */
     static String tick(Minecraft mc, Level level, LocalPlayer p) {
         if (!active) return "Gehen beendet";
+        lastTickNs = System.nanoTime();
         clearKeys();
         digging = false;
         String result = null;
@@ -393,6 +446,8 @@ public final class Walker {
         if (replans > MAX_FRUITLESS_REPLANS) return "Ziel nicht erreichbar (Weg immer wieder blockiert)";
 
         double moved = Math.abs(p.getX() - lastX) + Math.abs(p.getY() - lastY) + Math.abs(p.getZ() - lastZ);
+        velX = moved < 2.0 ? p.getX() - lastX : 0.0;
+        velZ = moved < 2.0 ? p.getZ() - lastZ : 0.0;
         lastX = p.getX();
         lastY = p.getY();
         lastZ = p.getZ();
@@ -579,6 +634,8 @@ public final class Walker {
         placeTries = 0;
         doorTries = 0;
         sneakTicks = 0;
+        ascJumps = 0;
+        ascAir = false;
         digPos = null;
     }
 
@@ -732,6 +789,10 @@ public final class Walker {
             bridgeWalk(p, s); // Bruecke: rueckwaerts weiter auf den neuen Block
             return;
         }
+        if (s.move == Move.FALL || s.move == Move.DESCEND) {
+            fall(p, s);
+            return;
+        }
         action = p.isInWater() ? "Schwimmt" : "Läuft";
         double tx = s.tx + 0.5;
         double tz = s.tz + 0.5;
@@ -754,28 +815,26 @@ public final class Walker {
         double len = Math.max(1e-6, Math.sqrt(dx * dx + dz * dz));
         // Danach eine Kurve, eine Kante oder eine Aktion? Dann genau am Punkt anhalten.
         boolean precise = needsStop(m, lookahead >= 0 ? lookahead : index, dx / len, dz / len) || lavaClose;
-        boolean falling = s.move == Move.FALL || s.move == Move.DESCEND;
-        if (falling) Look.releaseSneak(); // geduckt kaeme er nicht ueber die Kante
-        drive(p, tx, tz, precise || falling, !falling && !p.isInWater());
+        drive(p, tx, tz, precise, !p.isInWater());
         // Lava direkt daneben: geduckt laufen, dann rutscht er nicht ueber die Kante hinein
         if (flat && lavaEdge && p.onGround()) kSneak = true;
-        if (falling && !p.onGround()) {
-            // ueber der Landestelle nicht weiter nach vorne druecken
-            double ox = p.getX() - (s.tx + 0.5);
-            double oz = p.getZ() - (s.tz + 0.5);
-            if (Math.abs(ox) < 0.3 && Math.abs(oz) < 0.3) {
-                kFwd = false;
-                kSprint = false;
-            }
-        }
         // an einer Ecke haengen geblieben: kurz springen
         if (stillTicks > 6 && p.horizontalCollision && p.onGround()) kJump = true;
         if (stillTicks > STUCK_TICKS) replan(true);
     }
 
-    /** Eine Stufe hoch: hinlaufen und springen (bei halben Stufen reicht Laufen). */
+    /**
+     * Eine Stufe hoch: bis an die Stufe laufen und springen (bei halben Stufen reicht Laufen). Gesprungen wird
+     * erst, wenn der Sprung sicher reicht: nah genug an der Stufe (oder mit Schwung), ueber jedem Feld unter ihm
+     * Platz fuer den Kopf (in engen Gaengen stiesse er sonst an der niedrigen Decke daneben an und kaeme nicht
+     * hoch) und vor einem schmalen Durchgang seitlich in der Mitte. Nie geduckt: geduckt springt er zu kurz.
+     * In der Luft ist die Taste los - so springt er nach einem missglueckten Sprung gleich wieder statt erst
+     * nach der Sprung-Pause des Spiels. Klappt es mehrmals nicht, wird anders geplant.
+     */
     private static void ascend(Level level, LocalPlayer p, Step s) {
         action = "Springt hoch";
+        kSneak = false;
+        Look.releaseSneak();
         double tx = s.tx + 0.5;
         double tz = s.tz + 0.5;
         drive(p, tx, tz, false, false);
@@ -785,7 +844,87 @@ public final class Walker {
         double dist = Math.sqrt(dx * dx + dz * dz);
         float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
         float err = Math.abs(Mth.wrapDegrees(yaw - p.getYRot()));
-        if ((rise > 0.6 || p.isInWater()) && dist < 1.7 && err < 35.0f) kJump = true;
+        if (p.isInWater()) {
+            // aus dem Wasser: oben bleiben und hinaus springen
+            if (dist < 1.7 && err < 35.0f) kJump = true;
+            if (stillTicks > STUCK_TICKS) replan(true);
+            return;
+        }
+        if (!p.onGround()) {
+            ascAir = true; // in der Luft (oder schon ueber der Stufe): weiter hin, Sprungtaste los
+            return;
+        }
+        if (rise <= 0.6) {
+            if (stillTicks > STUCK_TICKS) replan(true); // halbe Stufe: einfach hinauf laufen
+            return;
+        }
+        if (ascAir) {
+            // gelandet, aber nicht oben: noch einmal - und nach ein paar Fehlversuchen anders planen
+            ascAir = false;
+            if (++ascJumps >= 4) {
+                replan(true);
+                return;
+            }
+        }
+        int sx = Integer.signum(s.tx - s.fx);
+        int sz = Integer.signum(s.tz - s.fz);
+        double along = (p.getX() - (s.fx + 0.5)) * sx + (p.getZ() - (s.fz + 0.5)) * sz; // 0,2 = an der Stufe
+        double side = (p.getX() - (s.fx + 0.5)) * sz - (p.getZ() - (s.fz + 0.5)) * sx;
+        double speed = velX * sx + velZ * sz;
+        boolean near = along > -0.15 || speed > 0.15 && along > -0.6;
+        boolean centered = (side <= 0.2 || !solidBeside(level, s, sz, -sx)) && (side >= -0.2 || !solidBeside(level, s, -sz, sx));
+        if (near && centered && err < 35.0f && headroom(level, p, s.fy + 2)) kJump = true;
+        if (stillTicks > STUCK_TICKS) replan(true);
+    }
+
+    /** Neben dem Zielfeld der Stufe (Richtung ox, oz) auf Fuss- oder Kopfhoehe ein Block (schmaler Durchgang)? */
+    private static boolean solidBeside(Level level, Step s, int ox, int oz) {
+        BlockPos b = new BlockPos(s.tx + ox, s.ty, s.tz + oz);
+        return solid(level, b) || solid(level, b.above());
+    }
+
+    /** Ueber jedem Feld, auf dem er gerade steht, ist bei y Platz fuer den Kopf (beim Springen)? */
+    private static boolean headroom(Level level, LocalPlayer p, int y) {
+        AABB bb = p.getBoundingBox();
+        int x0 = Mth.floor(bb.minX + 1.0E-4);
+        int x1 = Mth.floor(bb.maxX - 1.0E-4);
+        int z0 = Mth.floor(bb.minZ + 1.0E-4);
+        int z1 = Mth.floor(bb.maxZ - 1.0E-4);
+        for (int x = x0; x <= x1; x++) {
+            for (int z = z0; z <= z1; z++) {
+                if (solid(level, new BlockPos(x, y, z))) return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Hinunter (fallen oder eine Stufe runter). Nie geduckt: geduckt haelt das Spiel ihn an der Kante fest. Am
+     * Boden bis ueber die Kante schieben - kurz davor langsam weiter, statt stehen zu bleiben, bevor er faellt.
+     * In der Luft auf die Landestelle zu (auch bremsen, wenn er darueber hinaus treibt). Haengt er trotzdem an
+     * der Kante, bei einer Stufe mit einem kleinen Hopser hinunter.
+     */
+    private static void fall(LocalPlayer p, Step s) {
+        action = p.isInWater() ? "Schwimmt" : "Läuft";
+        kSneak = false;
+        Look.releaseSneak();
+        double tx = s.tx + 0.5;
+        double tz = s.tz + 0.5;
+        double dx = tx - p.getX();
+        double dz = tz - p.getZ();
+        double dist = Math.sqrt(dx * dx + dz * dz);
+        if (p.onGround() || p.isInWater()) {
+            drive(p, tx, tz, true, false);
+            if (dist < 0.3) {
+                int sx = Integer.signum(s.tx - s.fx);
+                int sz = Integer.signum(s.tz - s.fz);
+                double speed = (velX * sx + velZ * sz) / Math.sqrt(sx * sx + sz * sz);
+                if (speed < 0.06) push(p, dx, dz, 0.0);
+            }
+            if (stillTicks > 10 && s.fy - s.ty == 1 && !lavaClose && p.onGround()) kJump = true;
+        } else if (Math.abs(dx) >= 0.15 || Math.abs(dz) >= 0.15) {
+            push(p, dx, dz, 0.1);
+        }
         if (stillTicks > STUCK_TICKS) replan(true);
     }
 
@@ -1064,7 +1203,8 @@ public final class Walker {
         float err = Math.abs(Mth.wrapDegrees(yaw - p.getYRot()));
         // neben Lava erst fertig drehen, dann laufen (sonst laeuft er im Bogen) - und nie sprinten
         kFwd = err < (lavaClose ? 25.0f : 60.0f);
-        kSprint = kFwd && mayRun && sprint && !lavaClose && err < 15.0f && (dist > 2.5 || !precise);
+        kSprint = kFwd && mayRun && sprint && !noSprint && !lavaClose && err < 15.0f && (dist > 2.5 || !precise);
+        if (noSprint && p.isSprinting()) p.setSprinting(false);
         if (lavaClose && p.isSprinting()) p.setSprinting(false);
         // Sprinten endet im Spiel erst beim Loslassen: vor einem genauen Halt selbst beenden
         if (!kSprint && precise && dist < 2.0 && p.isSprinting()) p.setSprinting(false);

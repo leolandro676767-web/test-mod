@@ -1,5 +1,9 @@
 package de.test;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
@@ -8,12 +12,13 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
-/** Elytra-Autopilot, Elytra-Tausch und Todespunkt. */
+/** Elytra-Autopilot, Elytra-Tausch, Todespunkt und Spieler folgen. */
 public final class TravelMods {
     private TravelMods() {
     }
@@ -39,9 +44,18 @@ public final class TravelMods {
     public static boolean dpWaypoint = true;
     public static boolean dpOnlyLast = true;
 
+    // --- Spieler folgen (an/aus wird nicht gespeichert: nach dem Neustart laeuft er nicht von selbst los) ---
+    static boolean follow = false;
+    public static String followNames = "";     // wem er folgt (mehrere mit Komma: dem naechsten davon)
+    public static int followDist = 3;          // so nah geht er heran (Bloecke)
+    public static boolean followLook = true;   // im Stehen zum Spieler schauen
+    public static boolean followGuard = true;  // im Stehen essen und sich wehren (wie die Rohstoff-Farm)
+
     static void reset() {
         if (apStage != 0) apStop(Minecraft.getInstance());
         swapWarned = false;
+        fRunning = false; // getrennt: nach dem Wiederverbinden geht es weiter, solange es an ist
+        fGoal = null;
     }
 
     static void tick(Minecraft mc) {
@@ -323,6 +337,304 @@ public final class TravelMods {
     }
 
     // =====================================================================================
+    // Spieler folgen
+    // =====================================================================================
+
+    private static boolean fRunning;      // laeuft (der Walker gehoert gerade uns)
+    private static String fName = "";     // dem er gerade folgt
+    private static Vec3 fSeen;            // dort zuletzt gesehen
+    private static String fDim = "";      // in dieser Welt
+    private static boolean fLost;         // aus den Augen verloren (schon gemeldet)
+    private static BlockPos fGoal;        // aktuelles Laufziel
+    private static int fGoalTicks;        // seit dem letzten Neuplanen
+    private static boolean fStanding = true;
+    private static boolean fAtSeen;       // verloren und dort angekommen, wo er zuletzt war: dort warten
+    private static boolean fGuardBusy;
+    private static int fWait;
+    private static int fFails;
+    private static int fStatusTicks;
+    private static boolean fNoNameSaid;
+    private static String fState = "";
+
+    /**
+     * Menue und Taste: an/aus. Per Taste (kein Menue offen) und mit dem Fadenkreuz auf einem Spieler: diesem
+     * Spieler folgen.
+     */
+    static void followToggle() {
+        Minecraft mc = Minecraft.getInstance();
+        if (follow) {
+            followOff(mc, "Spieler folgen aus");
+            return;
+        }
+        if (mc.gui.screen() == null && mc.crosshairPickEntity instanceof Player pl && pl != mc.player
+                && !PlayerMods.isFake(pl)) {
+            followNames = pl.getGameProfile().name();
+        }
+        // andere Bots aus: es kann immer nur einer laufen und den Spieler steuern
+        KiesFarm.off(mc);
+        WorldMods.stripOff(mc, null);
+        DebrisMiner.stop(mc, null);
+        TunnelMiner.stop(mc, null);
+        if (TestClient.areaActive) TestClient.stopArea(mc, null);
+        TestClient.walking = false;
+        follow = true;
+        fRunning = false;
+        fGoal = null;
+        fSeen = null;
+        fName = "";
+        fLost = false;
+        fAtSeen = false;
+        fStanding = true;
+        fWait = 0;
+        fFails = 0;
+        fNoNameSaid = false;
+        fState = "";
+        TestConfig.save();
+        if (!followNames.isBlank()) say(mc, Lang.t("Spieler folgen an") + ": " + String.join(", ", nameList()));
+    }
+
+    /** Ausschalten (message null: ohne Meldung). */
+    static void followOff(Minecraft mc, String message) {
+        boolean was = follow;
+        follow = false;
+        if (fRunning) Walker.stop(mc);
+        if (fRunning && fGuardBusy) TestClient.releaseKeys(mc);
+        fRunning = false;
+        fGoal = null;
+        fGuardBusy = false;
+        fState = "";
+        if (was && message != null) say(mc, message);
+    }
+
+    private static void say(Minecraft mc, String text) {
+        if (mc.player != null) mc.player.sendSystemMessage(Lang.literal("1912: " + Lang.t(text)));
+    }
+
+    /** Die eingetragenen Namen (klein geschrieben). */
+    private static List<String> nameList() {
+        List<String> out = new ArrayList<>();
+        for (String n : followNames.split("[,;\\s]+")) {
+            if (!n.isBlank()) out.add(n.trim());
+        }
+        return out;
+    }
+
+    /** Der naechste sichtbare Spieler mit einem der Namen, sonst null. */
+    private static Player findTarget(Minecraft mc, LocalPlayer p, List<String> names) {
+        Player best = null;
+        double bd = Double.MAX_VALUE;
+        for (Player o : mc.level.players()) {
+            if (o == p || !o.isAlive() || o.isSpectator() || PlayerMods.isFake(o)) continue;
+            String n = o.getGameProfile().name();
+            boolean match = false;
+            for (String want : names) match |= want.equalsIgnoreCase(n);
+            if (!match) continue;
+            double d = o.distanceToSqr(p);
+            if (d < bd) {
+                bd = d;
+                best = o;
+            }
+        }
+        return best;
+    }
+
+    /** Laufziel: der Boden unter dem Spieler (springt oder fliegt er, nicht in die Luft planen). */
+    private static BlockPos groundGoal(Level level, Vec3 at) {
+        BlockPos feet = BlockPos.containing(at.x, at.y + 0.01, at.z);
+        if (!level.getFluidState(feet).isEmpty()) return feet; // schwimmt: dorthin
+        BlockPos.MutableBlockPos m = feet.mutable();
+        for (int i = 0; i < 24 && m.getY() > level.getMinY(); i++) {
+            BlockPos below = m.below();
+            var bs = level.getBlockState(below);
+            if (!bs.getCollisionShape(level, below).isEmpty() || !bs.getFluidState().isEmpty()) return m.immutable();
+            m.move(net.minecraft.core.Direction.DOWN);
+        }
+        return feet;
+    }
+
+    /** Jeden Tick (vor den anderen Bots): hinterherlaufen, nah genug stehen bleiben, verloren: dorthin, wo er war. */
+    static void followTick(Minecraft mc) {
+        LocalPlayer p = mc.player;
+        Level level = mc.level;
+        if (!follow) {
+            if (fRunning) followOff(mc, null);
+            return;
+        }
+        if (p == null || level == null) return;
+        // ein anderer Bot hat uebernommen: dann aus
+        if (KiesFarm.enabled || DebrisMiner.isRunning() || TunnelMiner.isRunning() || TestClient.areaActive
+                || TestClient.walking) {
+            followOff(mc, "Spieler folgen aus – ein anderer Bot läuft");
+            return;
+        }
+        fRunning = true;
+        List<String> names = nameList();
+        if (names.isEmpty()) {
+            stand(mc, p, null);
+            status(mc, Lang.t("Erst einen Spieler wählen"));
+            if (!fNoNameSaid) {
+                fNoNameSaid = true;
+                say(mc, "Spieler folgen: erst einen Spieler wählen (im Menü von Spieler folgen)");
+            }
+            return;
+        }
+        fNoNameSaid = false;
+        if (!p.isAlive()) {
+            if (Walker.isActive()) Walker.stop(mc);
+            fGoal = null;
+            return; // tot: geht nach dem Wiederaufstehen weiter
+        }
+        if (mc.gui.screen() != null) {
+            if (Walker.isActive()) Walker.release(mc); // Menue offen: stehen bleiben
+            return;
+        }
+        Player t = findTarget(mc, p, names);
+        String dim = level.dimension().identifier().toString();
+        if (t != null) {
+            fSeen = t.position();
+            fDim = dim;
+            fName = t.getGameProfile().name();
+            fLost = false;
+            fAtSeen = false;
+        } else if (fSeen != null && !fLost) {
+            fLost = true;
+            say(mc, fName + " " + Lang.t("ist nicht mehr zu sehen – läuft dorthin, wo er zuletzt war"));
+        }
+        String who = t != null ? fName : fName.isEmpty() ? String.join(", ", names) : fName;
+        if (t == null && (fSeen == null || !dim.equals(fDim))) {
+            // nie gesehen (oder in einer anderen Welt): stehen bleiben und warten
+            stand(mc, p, null);
+            status(mc, who + " · " + Lang.t("Wartet, bis er auftaucht"));
+            return;
+        }
+        Vec3 to = t != null ? t.position() : fSeen;
+        double dist = p.position().distanceTo(to);
+        double near = Math.max(1.5, followDist);
+        boolean close = t != null ? dist <= near || fStanding && dist <= near + 1.5 : dist <= 2.0 || fAtSeen;
+        if (close) {
+            if (Walker.isActive() && Walker.inCriticalMove(p)) {
+                walk(mc, level, p, t == null); // erst den Sprung (oder das Hochbauen) zu Ende
+                return;
+            }
+            fStanding = true;
+            stand(mc, p, t);
+            status(mc, who + " · " + Lang.t(t != null ? "Steht bei ihm" : "Wartet, bis er auftaucht") + " · "
+                    + Math.round(dist) + " m");
+            return;
+        }
+        fStanding = false;
+        if (fWait > 0) {
+            fWait--; // kein Weg: kurz warten, dann neu planen
+            stand(mc, p, t);
+            status(mc, who + " · " + Lang.t("Wartet kurz") + " · " + Math.round(dist) + " m");
+            return;
+        }
+        BlockPos g = groundGoal(level, to);
+        fGoalTicks++;
+        double tol = Math.max(2.0, dist * 0.25);
+        if (!Walker.isActive() || fGoal == null) {
+            Walker.start(g.getX(), g.getY(), g.getZ());
+            fGoal = g;
+            fGoalTicks = 0;
+        } else if (fGoalTicks >= 10 && fGoal.distSqr(g) > tol * tol && !Walker.inCriticalMove(p) && !Walker.isDigging()) {
+            Walker.retarget(g.getX(), g.getY(), g.getZ()); // er ist weitergelaufen: neu planen, ohne anzuhalten
+            fGoal = g;
+            fGoalTicks = 0;
+        }
+        if (fGuardBusy) {
+            fGuardBusy = false;
+            TestClient.releaseKeys(mc);
+        }
+        // nah dran: im Tempo des Spielers gehen statt zu sprinten (sonst holt er auf, bleibt stehen, faellt zurueck)
+        Walker.noSprint = t != null && dist < near + 4.0;
+        walk(mc, level, p, t == null);
+        status(mc, who + " · " + Lang.t(t != null ? "Läuft hinterher" : "Läuft dorthin, wo er zuletzt war") + " · "
+                + Math.round(dist) + " m");
+    }
+
+    /** Einen Tick laufen; lost = er ist nicht zu sehen (dann laeuft er dorthin, wo er zuletzt war). */
+    private static void walk(Minecraft mc, Level level, LocalPlayer p, boolean lost) {
+        String r;
+        try {
+            r = Walker.tick(mc, level, p);
+        } catch (RuntimeException | LinkageError e) {
+            Safe.report("Spieler folgen", e);
+            r = "Fehler";
+        }
+        if (r == null) return;
+        Walker.stop(mc);
+        fGoal = null;
+        if (Walker.ARRIVED.equals(r)) {
+            fFails = 0;
+            if (lost) {
+                fAtSeen = true; // dort warten, bis er wieder auftaucht
+            } else {
+                fStanding = true;
+            }
+            return;
+        }
+        fWait = 20;
+        if (++fFails == 1 || fFails % 15 == 0) say(mc, Lang.t(r) + " – " + Lang.t("versucht es gleich noch einmal"));
+    }
+
+    /** Stehen bleiben: essen und wehren (auf Wunsch), sonst zum Spieler schauen. */
+    private static void stand(Minecraft mc, LocalPlayer p, Player t) {
+        if (Walker.isActive()) Walker.stop(mc);
+        fGoal = null;
+        if (followGuard && TestClient.minerGuard(mc, p)) {
+            fGuardBusy = true;
+            return;
+        }
+        if (fGuardBusy) {
+            fGuardBusy = false;
+            TestClient.releaseKeys(mc); // nach dem Kampf oder Essen keine Taste haengen lassen
+        }
+        if (followLook && t != null) Look.aim(p, t.getX(), t.getEyeY(), t.getZ(), 2.0f);
+    }
+
+    private static void status(Minecraft mc, String text) {
+        fState = text;
+        if (++fStatusTicks < 10) return;
+        fStatusTicks = 0;
+        TestClient.showLine(mc, Lang.t("Spieler folgen") + " · " + text);
+    }
+
+    /** Fuer das Menue: was er gerade macht. */
+    static String followNote() {
+        if (!follow) return Lang.t("Aus");
+        return Lang.t("Läuft") + ": " + (fState.isEmpty() ? Lang.t("Bereit") : fState);
+    }
+
+    /** Andere Spieler in Sichtweite, die naechsten zuerst (hoechstens 10). */
+    private static List<Player> nearPlayers(Minecraft mc) {
+        List<Player> out = new ArrayList<>();
+        if (mc.player == null || mc.level == null) return out;
+        for (Player o : mc.level.players()) {
+            if (o == mc.player || PlayerMods.isFake(o) || o.isSpectator()) continue;
+            out.add(o);
+        }
+        out.sort((a, b) -> Double.compare(a.distanceToSqr(mc.player), b.distanceToSqr(mc.player)));
+        return out.size() > 10 ? new ArrayList<>(out.subList(0, 10)) : out;
+    }
+
+    /** Folgen-Knopf im Menue: diesem Spieler folgen und gleich los (Menue zu). */
+    private static void followPlayer(Minecraft mc, String name) {
+        followNames = name;
+        if (follow) {
+            fSeen = null;
+            fName = "";
+            fLost = false;
+            fAtSeen = false;
+            fGoal = null;
+            TestConfig.save();
+            say(mc, Lang.t("Spieler folgen an") + ": " + name);
+        } else {
+            followToggle();
+        }
+        mc.gui.setScreen(null);
+    }
+
+    // =====================================================================================
     // Einstellungen
     // =====================================================================================
 
@@ -355,6 +667,53 @@ public final class TravelMods {
                 f.note("Der Wegpunkt heißt „Todespunkt“ und steht bei den Waypoints. Die werden dafür "
                         + "eingeschaltet.");
                 f.footer(() -> deathPoint, v -> deathPoint = v);
+            });
+            case "Spieler folgen" -> new ModuleScreen(parent, module, f -> {
+                Minecraft mc = Minecraft.getInstance();
+                f.description("Läuft einem Spieler hinterher, bis du es ausschaltest – mit der Wegsuche: springt, "
+                        + "schwimmt und baut nur ab oder setzt Blöcke, wenn du es unten erlaubst. Ist er nah genug, "
+                        + "bleibt er stehen.");
+                f.section("Wem folgen");
+                f.text("Spieler", () -> followNames, v -> followNames = v, "", 128, () -> "z.B. Notch");
+                f.wideButton("Anvisierten Spieler nehmen", false, () -> {
+                    if (mc.crosshairPickEntity instanceof Player pl && pl != mc.player) {
+                        followNames = pl.getGameProfile().name();
+                        TestConfig.save();
+                        f.refresh();
+                    } else {
+                        say(mc, "Kein Spieler anvisiert");
+                    }
+                }, true);
+                f.note(TravelMods::followNote);
+                f.note("Mehrere Namen mit Komma trennen: Er folgt dem nächsten davon, den er sieht. Verliert er ihn "
+                        + "aus den Augen, läuft er dorthin, wo er ihn zuletzt gesehen hat, und wartet dort. Per Taste "
+                        + "mit dem Fadenkreuz auf einem Spieler eingeschaltet, folgt er diesem Spieler.");
+                f.section("Spieler in der Nähe");
+                List<Player> near = nearPlayers(mc);
+                for (Player pl : near) {
+                    String n = pl.getGameProfile().name();
+                    long d = Math.round(pl.distanceTo(mc.player));
+                    f.wideButton(Lang.t("Folgen") + ": " + n + " · " + d + " m", false, () -> followPlayer(mc, n), true);
+                }
+                if (near.isEmpty()) f.note("Gerade ist kein anderer Spieler in der Nähe.");
+                f.section("Abstand");
+                f.slider("Abstand (Blöcke)", 1, 10, () -> followDist, v -> followDist = v, 3);
+                f.toggle("Zum Spieler schauen", () -> followLook, v -> followLook = v, true);
+                f.toggle("Essen und gegen Monster wehren", () -> followGuard, v -> followGuard = v, true);
+                f.note("Ist er nah genug, bleibt er stehen; geht der Spieler weiter, läuft er hinterher. Im Stehen "
+                        + "isst er und wehrt sich wie die Rohstoff-Farm (einstellbar in ihren Abbau-Einstellungen).");
+                f.section("Laufen");
+                f.toggle("Unterwegs Blöcke abbauen", () -> TestClient.autoMine, v -> TestClient.autoMine = v, true);
+                f.toggle("Blöcke setzen", () -> Walker.allowPlace, v -> Walker.allowPlace = v, true);
+                f.toggle("Über Lücken springen", () -> Walker.allowParkour, v -> Walker.allowParkour = v, true);
+                f.toggle("Sprinten", () -> Walker.sprint, v -> Walker.sprint = v, true);
+                f.slider("Max. Fallhöhe", 1, 10, () -> Walker.maxFall, v -> Walker.maxFall = v, 3);
+                f.toggle("Weg anzeigen", () -> Walker.showPath, v -> Walker.showPath = v, true);
+                f.note("Diese Einstellungen gelten für alle Bots, die laufen (auch für die Rohstoff-Farm). Die "
+                        + "Taste „Stopp / Auto Walk“ hält ihn an.");
+                f.footer(() -> follow, v -> {
+                    if (v != follow) followToggle();
+                });
             });
             default -> null;
         };

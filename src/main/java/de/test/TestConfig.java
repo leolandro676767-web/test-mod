@@ -13,8 +13,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 
 /** Speichert und laedt alle Einstellungen in config/test.properties. */
 public final class TestConfig {
@@ -59,20 +57,16 @@ public final class TestConfig {
         TestClient.clickerEarly = bool(p, "clickerEarly", TestClient.clickerEarly);
         TestClient.searchChunks = Math.max(1, Math.min(12, num(p, "searchChunks", TestClient.searchChunks)));
         TestClient.searchHeight = Math.max(2, Math.min(64, num(p, "searchHeight", TestClient.searchHeight)));
-        TestClient.blockCollect = bool(p, "blockCollect", TestClient.blockCollect);
         TestClient.minerTool = bool(p, "minerTool", TestClient.minerTool);
+        TestClient.minerToolSave = bool(p, "minerToolSave", TestClient.minerToolSave);
+        TestClient.minerToolPercent = Math.max(1, Math.min(30, num(p, "minerToolPercent", TestClient.minerToolPercent)));
         TestClient.minerDefend = bool(p, "minerDefend", TestClient.minerDefend);
         TestClient.minerEat = bool(p, "minerEat", TestClient.minerEat);
         TestClient.minerTorches = bool(p, "minerTorches", TestClient.minerTorches);
-        TestClient.minerJunk = bool(p, "minerJunk", TestClient.minerJunk);
         TestClient.minerVariant = bool(p, "minerVariant", TestClient.minerVariant);
         TestClient.minerStatus = bool(p, "minerStatus", TestClient.minerStatus);
-        TestClient.blockCollectAll = bool(p, "blockCollectAll", TestClient.blockCollectAll);
         TestClient.blockCollectRadius = Math.max(2, Math.min(16, num(p, "blockCollectRadius",
                 TestClient.blockCollectRadius)));
-        TestClient.areaCollect = bool(p, "areaCollect", TestClient.areaCollect);
-        TestClient.areaCollectRadius = Math.max(2, Math.min(16, num(p, "areaCollectRadius",
-                TestClient.areaCollectRadius)));
         Theme.scheme = num(p, "themeScheme", Theme.scheme);
         Theme.headHex = num(p, "themeHead", Theme.headHex);
         Theme.accentHex = num(p, "themeAccent", Theme.accentHex);
@@ -210,8 +204,15 @@ public final class TestConfig {
         readIds(p.getProperty("wo.nukerBlocks"), BuiltInRegistries.BLOCK, WorldMods.nukerBlocks);
         readIds(p.getProperty("kf.blocks"), BuiltInRegistries.BLOCK, KiesFarm.farmBlocks);
         readIds(p.getProperty("kf.items"), BuiltInRegistries.ITEM, KiesFarm.depositItems);
+        readIds(p.getProperty("kf.area"), BuiltInRegistries.ITEM, KiesFarm.areaItems);
+        try {
+            KiesFarm.totalFarmed = Math.max(0L, Long.parseLong(p.getProperty("kf.total", "0").trim()));
+        } catch (NumberFormatException e) {
+            KiesFarm.totalFarmed = 0L;
+        }
         if (p.getProperty("kf.items") == null) KiesFarm.seedDeposit(); // aeltere Version: das bisher Gewaehlte
         readIds(p.getProperty("wo.stealItems"), BuiltInRegistries.ITEM, WorldMods.stealItems);
+        readIds(p.getProperty("wo.stripItems"), BuiltInRegistries.ITEM, WorldMods.stripItems);
         Keybinds.load(p);
         InvLayout.load(p);
         Lang.language = Math.max(0, Math.min(Lang.NAMES.length - 1, num(p, "language", Lang.language)));
@@ -241,16 +242,6 @@ public final class TestConfig {
                 if (id == null) continue;
                 Item it = BuiltInRegistries.ITEM.getValue(id);
                 if (it != Items.AIR) TestClient.dropItems.add(it);
-            }
-        }
-        readIds(p.getProperty("blocks"), BuiltInRegistries.BLOCK, TestClient.blockSet);
-        String blockId = p.getProperty("block"); // aeltere Version: nur ein Block
-        if (p.getProperty("blocks") == null && blockId != null) {
-            Identifier id = Identifier.tryParse(blockId.trim());
-            if (id != null && BuiltInRegistries.BLOCK.containsKey(id)) {
-                Block b = BuiltInRegistries.BLOCK.getValue(id);
-                TestClient.blockSet.clear();
-                if (b != Blocks.AIR) TestClient.blockSet.add(b);
             }
         }
         Walker.allowPlace = bool(p, "walkPlace", Walker.allowPlace);
@@ -299,18 +290,15 @@ public final class TestConfig {
         p.setProperty("clickerEarly", Boolean.toString(TestClient.clickerEarly));
         p.setProperty("searchChunks", Integer.toString(TestClient.searchChunks));
         p.setProperty("searchHeight", Integer.toString(TestClient.searchHeight));
-        p.setProperty("blockCollect", Boolean.toString(TestClient.blockCollect));
         p.setProperty("minerTool", Boolean.toString(TestClient.minerTool));
+        p.setProperty("minerToolSave", Boolean.toString(TestClient.minerToolSave));
+        p.setProperty("minerToolPercent", Integer.toString(TestClient.minerToolPercent));
         p.setProperty("minerDefend", Boolean.toString(TestClient.minerDefend));
         p.setProperty("minerEat", Boolean.toString(TestClient.minerEat));
         p.setProperty("minerTorches", Boolean.toString(TestClient.minerTorches));
-        p.setProperty("minerJunk", Boolean.toString(TestClient.minerJunk));
         p.setProperty("minerVariant", Boolean.toString(TestClient.minerVariant));
         p.setProperty("minerStatus", Boolean.toString(TestClient.minerStatus));
-        p.setProperty("blockCollectAll", Boolean.toString(TestClient.blockCollectAll));
         p.setProperty("blockCollectRadius", Integer.toString(TestClient.blockCollectRadius));
-        p.setProperty("areaCollect", Boolean.toString(TestClient.areaCollect));
-        p.setProperty("areaCollectRadius", Integer.toString(TestClient.areaCollectRadius));
         p.setProperty("themeScheme", Integer.toString(Theme.scheme));
         p.setProperty("themeHead", Integer.toString(Theme.headHex));
         p.setProperty("themeAccent", Integer.toString(Theme.accentHex));
@@ -438,7 +426,10 @@ public final class TestConfig {
         p.setProperty("wo.nukerBlocks", writeIds(WorldMods.nukerBlocks, BuiltInRegistries.BLOCK));
         p.setProperty("kf.blocks", writeIds(KiesFarm.farmBlocks, BuiltInRegistries.BLOCK));
         p.setProperty("kf.items", writeIds(KiesFarm.depositItems, BuiltInRegistries.ITEM));
+        p.setProperty("kf.area", writeIds(KiesFarm.areaItems, BuiltInRegistries.ITEM));
+        p.setProperty("kf.total", Long.toString(KiesFarm.totalFarmed));
         p.setProperty("wo.stealItems", writeIds(WorldMods.stealItems, BuiltInRegistries.ITEM));
+        p.setProperty("wo.stripItems", writeIds(WorldMods.stripItems, BuiltInRegistries.ITEM));
         Keybinds.save(p);
         InvLayout.save(p);
         p.setProperty("language", Integer.toString(Lang.language));
@@ -460,7 +451,6 @@ public final class TestConfig {
         p.setProperty("espMobTypes", writeIds(Esp.mobTypes, BuiltInRegistries.ENTITY_TYPE));
         p.setProperty("espItemTypes", writeIds(Esp.itemTypes, BuiltInRegistries.ITEM));
         p.setProperty("espBlockTypes", writeIds(Esp.blockTypes, BuiltInRegistries.BLOCK));
-        p.setProperty("blocks", writeIds(TestClient.blockSet, BuiltInRegistries.BLOCK));
         p.setProperty("walkPlace", Boolean.toString(Walker.allowPlace));
         p.setProperty("walkParkour", Boolean.toString(Walker.allowParkour));
         p.setProperty("walkSprint", Boolean.toString(Walker.sprint));

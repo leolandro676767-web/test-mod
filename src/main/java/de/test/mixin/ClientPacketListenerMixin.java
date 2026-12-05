@@ -62,7 +62,7 @@ public abstract class ClientPacketListenerMixin {
     @Inject(method = "handleMovePlayer", at = @At("TAIL"), require = 0)
     private void test$moveTail(ClientboundPlayerPositionPacket packet, CallbackInfo ci) {
         test$restore();
-        Safe.run("Kies-Farm", KiesFarm::onTeleportPacket); // Teleport-Erkennung (TAIL: nur im Haupt-Thread)
+        Safe.run("Rohstoff-Farm", KiesFarm::onTeleportPacket); // Teleport-Erkennung (TAIL: nur im Haupt-Thread)
     }
 
     @Inject(method = "handleRotatePlayer", at = @At("HEAD"), require = 0)
@@ -112,6 +112,7 @@ public abstract class ClientPacketListenerMixin {
         Safe.run("Auto Fish", () -> {
             if (mc.level.getEntity(packet.getItemId()) instanceof ItemEntity item) {
                 PlayerMods.onPickup(item.getItem(), packet.getAmount());
+                KiesFarm.onPickup(item.getItem(), packet.getAmount()); // Rohstoff-Farm: gefarmt
             }
         });
     }

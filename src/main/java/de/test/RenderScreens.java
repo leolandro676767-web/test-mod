@@ -222,13 +222,14 @@ final class RenderScreens {
                 });
             });
             case "Freecam" -> new ModuleScreen(parent, module, f -> {
-                f.description("Kamera frei bewegen, dein K\u00f6rper bleibt stehen.\nLaufen-Tasten, Springen = hoch, Schleichen = runter,\nSprinten = doppelt so schnell.");
+                f.description("Kamera frei bewegen und dir selbst zuschauen.\nLaufen-Tasten, Springen = hoch, Schleichen = runter,\nSprinten = doppelt so schnell.");
                 f.section("Allgemein");
                 f.slider("Tempo (Bl\u00f6cke/s)", 2, 40, () -> freecamSpeed, v -> freecamSpeed = v, 10);
                 f.toggle("Klicks sperren", () -> freecamBlockClicks, v -> freecamBlockClicks = v, true);
-                f.toggle("Erst am Boden starten", () -> freecamWaitGround, v -> freecamWaitGround = v, true);
-                f.note("F\u00fcr den Server stehst du nur still: es wird keine Bewegung gesendet. "
-                        + "In der Luft gestartet w\u00fcrde dein K\u00f6rper dort h\u00e4ngen bleiben, das kann wie Fliegen aussehen.");
+                f.note("Dein K\u00f6rper h\u00f6rt nicht auf deine Tasten und die Maus, aber jedes Modul steuert ihn "
+                        + "weiter: Auto Fish, Rohstoff-Farm, Debris Miner, Tunnel Miner, Auto Eat und alle anderen. So "
+                        + "kannst du ihnen von au\u00dfen zuschauen. Gezielt und abgebaut wird, wohin dein K\u00f6rper "
+                        + "schaut, nicht die Kamera. F\u00fcr den Server bewegst du dich ganz normal.");
                 f.footer(() -> freecam, v -> {
                     freecam = v;
                     if (v) freeLook = false;

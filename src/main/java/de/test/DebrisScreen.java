@@ -345,222 +345,24 @@ class TunnelScreen extends Form {
     }
 }
 
-/** Koordinaten waehlen und dorthin laufen (Wegsuche wie Baritone). */
-class GotoScreen extends Form {
-    private Button start;
-
-    public GotoScreen(Screen parent) {
-        super(Component.literal("Zu Koordinaten gehen"), parent);
-    }
-
-    private static String startLabel() {
-        return TestClient.areaActive && TestClient.gotoMode ? "Gehen STOPPEN" : "Losgehen";
-    }
-
-    @Override
-    protected void build() {
-        description("Sucht den besten Weg zum Ziel: läuft gerade Strecken am Stück,\n"
-                + "springt auf Stufen und über Lücken, schwimmt und baut nur ab,\n"
-                + "wenn es nicht anders geht.");
-        section("Ziel");
-        coords("Koordinaten",
-                () -> new int[] {TestClient.gx, TestClient.gy, TestClient.gz},
-                v -> {
-                    TestClient.gx = v[0];
-                    TestClient.gy = v[1];
-                    TestClient.gz = v[2];
-                });
-        start = wideButton(startLabel(), true, this::startOrStop);
-        note(() -> TestClient.gotoMode ? Walker.status(this.minecraft) : "Bereit");
-
-        section("Weg");
-        toggle("Blöcke abbauen", () -> TestClient.autoMine, v -> TestClient.autoMine = v, true);
-        toggle("Blöcke setzen", () -> Walker.allowPlace, v -> Walker.allowPlace = v, true);
-        toggle("Über Lücken springen", () -> Walker.allowParkour, v -> Walker.allowParkour = v, true);
-        toggle("Sprinten", () -> Walker.sprint, v -> Walker.sprint = v, true);
-        slider("Max. Fallhöhe", 1, 10, () -> Walker.maxFall, v -> Walker.maxFall = v, 3);
-
-        section("Anzeige");
-        toggle("Weg anzeigen", () -> Walker.showPath, v -> Walker.showPath = v, true);
-        toggle("Von der Seite zuschauen (Free Look)", () -> RenderMods.freeLook, v -> {
-            RenderMods.freeLook = v;
-            if (v) RenderMods.freecam = false;
-        }, false);
-        toggle("Ziel hervorheben", () -> RenderMods.miningHighlight, v -> RenderMods.miningHighlight = v, true);
-        choice("Umriss-Stil", Render3D.STYLES, () -> RenderMods.outlineStyle, v -> RenderMods.outlineStyle = v, 2);
-        footer(null, null);
-    }
-
-    private void startOrStop() {
-        if (TestClient.areaActive && TestClient.gotoMode) {
-            TestClient.stopArea(this.minecraft, "Gehen abgebrochen");
-            start.setMessage(Component.literal(startLabel()));
-            return;
-        }
-        String error = TestClient.startGoto(this.minecraft);
-        if (error != null) {
-            start.setMessage(Component.literal(error));
-            return;
-        }
-        this.minecraft.gui.setScreen(null);
-    }
-}
-
-/** Block waehlen und automatisch abbauen lassen. */
+/** Abbau-Einstellungen der Rohstoff-Farm (Bloecke suchen und Bereich): Werkzeug, Sicherheit, Einsammeln, Anzeige. */
 class BlockScreen extends Form {
-    private final boolean farm; // aus dem Kies-Farm-Menue: die Bloecke der Kies-Farm statt der des Block-Bots
-    private Button select;
-    private Button start;
-
     public BlockScreen(Screen parent) {
-        this(parent, false);
-    }
-
-    public BlockScreen(Screen parent, boolean farm) {
-        super(Component.literal(farm ? "Kies-Farm: Abbauen" : "Block abbauen"), parent);
-        this.farm = farm;
-    }
-
-    private java.util.Set<net.minecraft.world.level.block.Block> blocks() {
-        return farm ? KiesFarm.farmBlocks : TestClient.blockSet;
-    }
-
-    private String selectLabel() {
-        return Lang.t("Bl\u00f6cke w\u00e4hlen") + " (" + TestClient.blocksName(blocks()) + ")";
-    }
-
-    private static String startLabel() {
-        return TestClient.areaActive ? "Abbau STOPPEN" : "Abbau STARTEN";
+        super(Component.literal("Rohstoff-Farm: Abbauen"), parent);
     }
 
     @Override
     protected void build() {
-        if (farm) {
-            description("Was die Kies-Farm abbaut: einer oder mehrere Bl\u00f6cke. Die Einstellungen darunter gelten "
-                    + "f\u00fcr die Kies-Farm und den Block-Bot.");
-        } else {
-            description("W\u00e4hle einen oder mehrere Bl\u00f6cke aus der Liste aller Bl\u00f6cke oder nimm den "
-                    + "anvisierten dazu. Er baut alle gew\u00e4hlten ab, den n\u00e4chsten zuerst.");
-        }
-        select = wideButton(selectLabel(), false, () -> this.minecraft.gui.setScreen(new PickerScreen(this,
-                farm ? "Kies-Farm: Bl\u00f6cke (mehrere m\u00f6glich)" : "Block-Bot: Bl\u00f6cke (mehrere m\u00f6glich)",
-                PickerScreen.Kind.BLOCK, PickerScreen.ofSet(blocks()), null, null)));
-        wideButton("Anvisierten Block dazunehmen", false, () -> {
-            // der Block, auf den man vor dem Oeffnen des Menues geschaut hat
-            if (!(this.minecraft.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit)
-                    || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
-                select.setMessage(Component.literal(Lang.t("Erst einen Block anvisieren")));
-                return;
-            }
-            TestClient.lookedAt(this.minecraft, blocks(), farm ? "Kies-Farm" : "Block-Bot", false);
-            select.setMessage(Component.literal(selectLabel()));
-        });
-        section("Suche");
-        slider("Reichweite (Chunks)", 1, 12, () -> TestClient.searchChunks, v -> TestClient.searchChunks = v, 6);
-        slider("H\u00f6he (Bl\u00f6cke)", 2, 64, () -> TestClient.searchHeight, v -> TestClient.searchHeight = v, 12);
-        if (!farm) {
-            toggle("Erze auch als Tiefenschiefer-Erz (und umgekehrt)", () -> TestClient.minerVariant,
-                    v -> TestClient.minerVariant = v, true);
-            toggle("Gestein wegwerfen, wenn das Inventar voll wird", () -> TestClient.minerJunk,
-                    v -> TestClient.minerJunk = v, true);
-            start = wideButton(startLabel(), true, this::startOrStop);
-        }
+        description("Wie die Rohstoff-Farm abbaut – beim Blöcke-Suchen und im Bereich.");
         section("Sicherheit und Tempo");
         toggle("Bestes Werkzeug nehmen", () -> TestClient.minerTool, v -> TestClient.minerTool = v, true);
-        toggle("Gegen Monster wehren", () -> TestClient.minerDefend, v -> TestClient.minerDefend = v, true);
-        toggle("Essen, wenn er Hunger hat", () -> TestClient.minerEat, v -> TestClient.minerEat = v, true);
-        toggle("Im Dunkeln Fackeln setzen", () -> TestClient.minerTorches, v -> TestClient.minerTorches = v, true);
-        toggle("Status über der Hotbar", () -> TestClient.minerStatus, v -> TestClient.minerStatus = v, true);
-        if (farm) {
-            note("Immer an: Er baut nichts ab, hinter dem Lava ist, nicht den Boden unter sich (außer darunter ist "
-                    + "gleich wieder fester Boden) und nichts über dem Kopf, auf dem Sand oder Kies liegt. Fällt er in "
-                    + "Lava, springt er zurück, ohne Luft taucht er auf, vor zischenden Creepern weicht er zurück. "
-                    + "Ist Auto Eat an, isst Auto Eat. Essen und bessere Werkzeuge holt er aus dem Inventar, fast "
-                    + "kaputte nimmt er nicht. Ist das Inventar voll, fährt die Kies-Farm ins Lager.");
-        } else {
-            note("Immer an: Er baut nichts ab, hinter dem Lava ist, nicht den Boden unter sich (außer darunter ist "
-                    + "gleich wieder fester Boden) und nichts über dem Kopf, auf dem Sand oder Kies liegt. Fällt er in "
-                    + "Lava, springt er zurück, ohne Luft taucht er auf, vor zischenden Creepern weicht er zurück. "
-                    + "Ist Auto Eat an, isst Auto Eat. Essen und bessere Werkzeuge holt er aus dem Inventar, fast "
-                    + "kaputte nimmt er nicht. Ist das Inventar voll, hält er an.");
-        }
-        section("Einsammeln");
-        if (!farm) {
-            toggle("Items einsammeln", () -> TestClient.blockCollect, v -> TestClient.blockCollect = v, true);
-            toggle("Auch Items vom Weg dorthin", () -> TestClient.blockCollectAll,
-                    v -> TestClient.blockCollectAll = v, false);
-        }
-        slider("Umkreis (Blöcke)", 2, 16, () -> TestClient.blockCollectRadius,
-                v -> TestClient.blockCollectRadius = v, 8);
-        if (farm) {
-            note("Die Kies-Farm sammelt immer ein: was beim Abbauen ihrer Blöcke herausfällt und was auf ihrer "
-                    + "Einlager-Liste steht. Nur ihre eigenen Items, nichts von anderen Spielern.");
-        } else {
-            note("Sobald nichts mehr in Reichweite ist, holt er die Items, die beim Abbauen herausgefallen sind – nur "
-                    + "seine eigenen, nichts von anderen Spielern. Ohne „Auch Items vom Weg dorthin“ nur die von "
-                    + "den gesuchten Blöcken, nicht z.B. Steine, die er auf dem Weg abbaut.");
-        }
-        section("Anzeige");
-        toggle("Ziele hervorheben", () -> RenderMods.miningHighlight, v -> RenderMods.miningHighlight = v, true);
-        choice("Umriss-Stil", Render3D.STYLES, () -> RenderMods.outlineStyle, v -> RenderMods.outlineStyle = v, 2);
-        footer(null, null);
-    }
-
-    private void startOrStop() {
-        if (TestClient.areaActive) {
-            TestClient.stopArea(this.minecraft, "Abbau gestoppt");
-            start.setMessage(Component.literal(startLabel()));
-            return;
-        }
-        String error = TestClient.startBlock(this.minecraft);
-        if (error != null) {
-            start.setMessage(Component.literal(error));
-            return;
-        }
-        this.minecraft.gui.setScreen(null);
-    }
-}
-
-/** Quader zwischen zwei Ecken abbauen. */
-class AreaScreen extends Form {
-    private Button start;
-
-    public AreaScreen(Screen parent) {
-        super(Component.literal("Bereich abbauen"), parent);
-    }
-
-    private static String startLabel() {
-        return TestClient.areaActive ? "Abbau STOPPEN" : "Abbau STARTEN";
-    }
-
-    @Override
-    protected void build() {
-        description("Baut alle Bl\u00f6cke zwischen zwei Ecken ab.");
-        section("Bereich");
-        coords("Ecke 1",
-                () -> new int[] {TestClient.ax1, TestClient.ay1, TestClient.az1},
-                v -> {
-                    TestClient.ax1 = v[0];
-                    TestClient.ay1 = v[1];
-                    TestClient.az1 = v[2];
-                });
-        coords("Ecke 2",
-                () -> new int[] {TestClient.ax2, TestClient.ay2, TestClient.az2},
-                v -> {
-                    TestClient.ax2 = v[0];
-                    TestClient.ay2 = v[1];
-                    TestClient.az2 = v[2];
-                });
-        note(() -> {
-            long dx = Math.abs((long) TestClient.ax2 - TestClient.ax1) + 1;
-            long dy = Math.abs((long) TestClient.ay2 - TestClient.ay1) + 1;
-            long dz = Math.abs((long) TestClient.az2 - TestClient.az1) + 1;
-            return "Gr\u00f6\u00dfe: " + dx + " x " + dy + " x " + dz + " = " + (dx * dy * dz)
-                    + " Bl\u00f6cke (max. 50000)";
-        });
-        start = wideButton(startLabel(), true, this::startOrStop);
-        section("Sicherheit und Tempo");
-        toggle("Bestes Werkzeug nehmen", () -> TestClient.minerTool, v -> TestClient.minerTool = v, true);
+        toggle("Fast kaputte Werkzeuge weglegen", () -> TestClient.minerToolSave,
+                v -> TestClient.minerToolSave = v, true);
+        slider("Weglegen ab Rest-Haltbarkeit (%)", 1, 30, () -> TestClient.minerToolPercent,
+                v -> TestClient.minerToolPercent = v, 5);
+        note("Bevor ein Werkzeug kaputtgeht, legt er es aus der Hotbar ins Inventar und nimmt ein anderes – das "
+                + "alte kannst du später reparieren. Braucht ein Block ein Werkzeug und es ist keins mehr da, hält "
+                + "er an (die Rohstoff-Farm wartet).");
         toggle("Gegen Monster wehren", () -> TestClient.minerDefend, v -> TestClient.minerDefend = v, true);
         toggle("Essen, wenn er Hunger hat", () -> TestClient.minerEat, v -> TestClient.minerEat = v, true);
         toggle("Im Dunkeln Fackeln setzen", () -> TestClient.minerTorches, v -> TestClient.minerTorches = v, true);
@@ -568,32 +370,16 @@ class AreaScreen extends Form {
         note("Immer an: Er baut nichts ab, hinter dem Lava ist, nicht den Boden unter sich (außer darunter ist "
                 + "gleich wieder fester Boden) und nichts über dem Kopf, auf dem Sand oder Kies liegt. Fällt er in "
                 + "Lava, springt er zurück, ohne Luft taucht er auf, vor zischenden Creepern weicht er zurück. "
-                + "Ist Auto Eat an, isst Auto Eat. Essen und bessere Werkzeuge holt er aus dem Inventar, fast kaputte "
-                + "nimmt er nicht. Ist das Inventar voll, hält er an.");
+                + "Ist Auto Eat an, isst Auto Eat. Essen und bessere Werkzeuge holt er aus dem Inventar, fast "
+                + "kaputte nimmt er nicht. Ist das Inventar voll, fährt die Rohstoff-Farm ins Lager.");
         section("Einsammeln");
-        toggle("Items einsammeln", () -> TestClient.areaCollect, v -> TestClient.areaCollect = v, true);
-        slider("Umkreis (Blöcke)", 2, 16, () -> TestClient.areaCollectRadius,
-                v -> TestClient.areaCollectRadius = v, 8);
-        note("Sobald nichts mehr in Reichweite ist, holt er die Items, die beim Abbauen herausgefallen sind – nur "
-                + "seine eigenen, nichts von anderen Spielern. Ist das Inventar voll, lässt er sie liegen.");
+        slider("Umkreis (Blöcke)", 2, 16, () -> TestClient.blockCollectRadius,
+                v -> TestClient.blockCollectRadius = v, 8);
+        note("Die Rohstoff-Farm sammelt immer ein: was beim Abbauen ihrer Blöcke herausfällt und was auf ihrer "
+                + "Einlager-Liste steht. Nur ihre eigenen Items, nichts von anderen Spielern.");
         section("Anzeige");
         toggle("Ziele hervorheben", () -> RenderMods.miningHighlight, v -> RenderMods.miningHighlight = v, true);
-        toggle("Bereichsrahmen", () -> RenderMods.miningShowArea, v -> RenderMods.miningShowArea = v, true);
         choice("Umriss-Stil", Render3D.STYLES, () -> RenderMods.outlineStyle, v -> RenderMods.outlineStyle = v, 2);
         footer(null, null);
-    }
-
-    private void startOrStop() {
-        if (TestClient.areaActive) {
-            TestClient.stopArea(this.minecraft, "Bereich abgebrochen");
-            start.setMessage(Component.literal(startLabel()));
-            return;
-        }
-        String error = TestClient.startArea(this.minecraft);
-        if (error != null) {
-            start.setMessage(Component.literal(error));
-            return;
-        }
-        this.minecraft.gui.setScreen(null);
     }
 }

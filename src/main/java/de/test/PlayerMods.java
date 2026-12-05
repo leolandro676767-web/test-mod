@@ -461,7 +461,11 @@ public final class PlayerMods {
                 // Feld nicht nutzbar: Fast Use wirkt dann nicht
             }
         }
-        if (autoTool) runAutoTool(mc, p);
+        if (autoTool) {
+            // ein Bot waehlt sein Werkzeug selbst (und legt fast kaputte weg) - Auto Tool wuerde dazwischenfunken
+            if (Movement.botMoving()) toolPrevSlot = -1;
+            else runAutoTool(mc, p);
+        }
         if (noStatusEffects) runNoStatusEffects(p);
     }
 
@@ -497,7 +501,11 @@ public final class PlayerMods {
             else if (resumeStep > 0) cancelResume(mc);
             if (expThrower) runExpThrower(mc, p);
             if (multitask) runMultitask(mc, p, attackDown, attackPressed);
-            if (antiAfk) runAntiAfk(mc, p);
+            if (antiAfk) {
+                // laeuft ein Bot, bewegt der sich selbst - ein Anti-AFK-Sprung oder -Dreher wuerde ihn nur stoeren
+                if (Movement.botMoving()) pauseAntiAfk(mc);
+                else runAntiAfk(mc, p);
+            }
             if (autoReplenish) runAutoReplenish(p);
             if (autoMend) runAutoMend(p);
             if (chestSwap) {
@@ -542,6 +550,14 @@ public final class PlayerMods {
             p.swing(InteractionHand.MAIN_HAND);
             return;
         }
+    }
+
+    private static void pauseAntiAfk(Minecraft mc) {
+        if (afkJumpPressed) {
+            mc.options.keyJump.setDown(false);
+            afkJumpPressed = false;
+        }
+        afkTicks = 0;
     }
 
     private static void runAntiAfk(Minecraft mc, LocalPlayer p) {
@@ -985,7 +1001,7 @@ public final class PlayerMods {
         }
         lastTickAt = now;
         if (TestClient.areaActive || TestClient.walking || DebrisMiner.isRunning() || TunnelMiner.isRunning()
-                || KiesFarm.enabled) {
+                || KiesFarm.enabled || TravelMods.follow || WorldMods.strip) {
             if (resumeStep > 0) cancelResume(mc); // ein anderer Bot hat Vorrang
         }
         FishingHook hook = p.fishing;
