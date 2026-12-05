@@ -400,6 +400,46 @@ final class ChunkScan {
     }
 
     // =====================================================================================
+    // Fuer Auswertungen (Basen-Vergleich)
+    // =====================================================================================
+
+    /** Alle Treffer im Umkreis (waagerecht radius um c), gepackt wie pack() - ungekuerzt und unsortiert. */
+    long[] hits(BlockPos c, int radius) {
+        long r2 = (long) radius * radius;
+        int total = 0;
+        for (Entry e : entries.values()) total += e.size;
+        long[] out = new long[total];
+        int n = 0;
+        for (Entry e : entries.values()) {
+            if (e.size == 0 || minD2(e, c.getX(), c.getZ()) > r2) continue;
+            for (int i = 0; i < e.size; i++) {
+                long p = e.hits[i];
+                long dx = px(p) - c.getX();
+                long dz = pz(p) - c.getZ();
+                if (dx * dx + dz * dz <= r2) out[n++] = p;
+            }
+        }
+        return n == out.length ? out : Arrays.copyOf(out, n);
+    }
+
+    /** Ist dieser Chunk geladen und mit dem aktuellen Stand vom Server durchsucht? */
+    boolean scanned(int cx, int cz) {
+        if (level == null) return false;
+        long k = key(cx, cz);
+        Entry e = entries.get(k);
+        if (e == null || e.chunk == null || e.stamp != STAMP.getOrDefault(k, 0)) return false;
+        return e.chunk == level.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL, false);
+    }
+
+    int loadedChunks() {
+        return loadedCount;
+    }
+
+    int scannedChunks() {
+        return scannedCount;
+    }
+
+    // =====================================================================================
     // Anzeige im Menue
     // =====================================================================================
 

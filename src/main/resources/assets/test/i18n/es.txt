@@ -1925,3 +1925,57 @@
 2099	Descortezar madera: tipos de madera (vacío = todos)
 2100	Así funciona: Ponte en un sitio libre junto a los cofres y actívalo. Deja cada tronco a su lado, lo descorteza con el hacha, lo vuelve a romper y lo recoge. Después devuelve la madera descortezada al cofre del que salió y saca el siguiente inventario lleno.
 2101	Necesita un hacha en el inventario (las casi rotas no las usa). Cada tronco le cuesta 2 de durabilidad al hacha. Si no queda ninguna utilizable, devuelve todo y se detiene. La madera que lleves tú también la descorteza. Mientras trabaja se agacha (si no, un escudo en la segunda mano impediría descortezar).
+2102	Comparar bases
+2103	# en # es un duplicado de #
+2104	# en # es probablemente una copia de #
+2105	Error al exportar:
+2106	# construcciones comparadas, # probables copias o duplicados
+2107	y # más (en el menú y en el archivo)
+2108	Duplicado de
+2109	Copia de
+2110	Girado #°
+2111	Reflejado
+2112	Duplicado
+2113	Copia
+2114	Original
+2115	No estás en el juego.
+2116	En el archivo: # construcciones
+2117	El registro está desactivado.
+2118	Escaneados: # de # chunks
+2119	aquí: # registradas
+2120	# aún no del todo en el alcance
+2121	# sin bloques de jugador
+2122	Comparando (# %).
+2123	Aún no comparado.
+2124	Aún no se ha comparado todo; hasta ahora # coincidencias en construcciones nuevas.
+2125	Hace # min: # construcciones comparadas, # coincidencias.
+2126	Recuerda las construcciones (bases) cercanas y las compara todas entre sí, también las que dejaste hace mucho. Lo que se parezca a otra al menos hasta el umbral es una copia probable; desde el 97 %, un duplicado. Los resultados se guardan como JSON y CSV en una carpeta propia.
+2127	Registro
+2128	Tamaño mínimo (bloques de construcción)
+2129	Solo construcciones de jugadores
+2130	Solo construcciones de jugadores: solo construcciones con al menos un bloque que nunca se genera solo (tolva, caja de shulker, cofre de ender, mesa de encantamientos, yunque, faro, hormigón, cuarzo, observador, comparador y similares). Desactivado: también aldeas, minas abandonadas y otras estructuras del mundo. Sus casas suelen ser iguales entre sí y se marcarían como copias.
+2131	Cuentan como bloques de construcción tablones, losas, escaleras, cristal, lana, hormigón, ladrillos, roca, cofres, hornos, camas, antorchas, faroles, vallas, puertas, raíles y similares, pero no tierra, piedra ni troncos. Lo que está a pocos bloques de distancia pertenece a una misma construcción. Se registra en cuanto está entera dentro del alcance.
+2132	¿Vaciar de verdad? Pulsa otra vez
+2133	Vaciar el archivo de este servidor
+2134	Umbral (%)
+2135	Detectar copias giradas y reflejadas
+2136	Avisar de copias nuevas en el chat
+2137	Comparar todo ahora y exportar
+2138	Cómo se calcula: 50 % posiciones (las dos construcciones se superponen, también giradas, reflejadas y desplazadas, y se cuenta cuántos bloques tienen el mismo tipo en el mismo sitio), 35 % componentes (qué bloques y en qué cantidad) y 15 % forma (ancho, largo, alto, cantidad). A partir del umbral, la registrada después es una copia de la registrada antes (original); desde el 97 %, un duplicado. Lo razonable es entre 80 y 90 %: más bajo también avisa de casas solo parecidas, más alto solo de copias casi exactas.
+2139	Exportar
+2140	Carpeta de destino
+2141	También CSV (para Excel)
+2142	Un nombre como export_duplikate queda en la carpeta de Minecraft; también vale una ruta completa (p. ej. C:\Bases). Cada exportación crea archivos nuevos con fecha y hora: duplikate_SERVIDOR_HORA.json y .csv (los resultados) y basen_SERVIDOR_HORA.csv (todas las construcciones con su estado).
+2143	Abrir carpeta
+2144	Último guardado:
+2145	Marcos alrededor de las construcciones
+2146	Rojo = duplicado, naranja = copia, verde = original, azul = sin coincidencia. Encima de cada marco aparece el número.
+2147	Comparando.
+2148	Aún no comparado: pulsa «Comparar todo ahora y exportar» arriba.
+2149	No hay copias ni duplicados probables.
+2150	Puntos de ruta
+2151	Copia en
+2152	Original en
+2153	Posiciones
+2154	Componentes
+2155	y # más (en el archivo exportado)

@@ -416,6 +416,8 @@ public class TestScreen extends Screen {
                 () -> HudMods.radar = !HudMods.radar, () -> HudMods.screen("Spieler-Radar", this)));
         player.entries.add(module("Base Finder", () -> BaseFinder.enabled,
                 () -> BaseFinder.enabled = !BaseFinder.enabled, () -> BaseFinder.screen(this)));
+        player.entries.add(module("Basen-Vergleich", () -> BaseFinder.cmp,
+                () -> BaseFinder.cmp = !BaseFinder.cmp, () -> BaseCompare.screen(this)));
         player.entries.add(module("Shop Scanner", () -> ShopScanner.enabled,
                 () -> ShopScanner.enabled = !ShopScanner.enabled, () -> new ShopScreen(this)));
         player.entries.add(new Entry("Shop-Suche", null, ShopScanner::openSearch));
@@ -574,7 +576,7 @@ public class TestScreen extends Screen {
         {"Anzeige", "Better Tab", "Better Tooltips", "Block Selection", "Blur", "Breadcrumbs", "Camera Tweaks",
             "Entity Owner", "Fadenkreuz", "Free Look", "Fullbright", "Hand View", "Info-Anzeige", "Item Physics",
             "Light Overlay", "Marker", "Minimap", "No Render", "Tasten-Anzeige", "Time Changer", "Trail", "Waypoints"},
-        {"ESP", "Base Finder", "Block Esp", "Break Indicators", "Chams", "City Esp", "ESP", "Freecam", "Hole Esp",
+        {"ESP", "Base Finder", "Basen-Vergleich", "Block Esp", "Break Indicators", "Chams", "City Esp", "ESP", "Freecam", "Hole Esp",
             "Item Esp", "Logout Spots", "Nametags", "Pop Chams", "Shop Scanner", "Shop-Suche", "Spieler-Radar", "Storage Esp", "Tracers",
             "Trajectories", "Tunnel Esp", "Void Esp", "Wall Hack", "X-Ray"},
         {"Inventar", "AutoDrop", "Auto Replenish", "Auto Smelt", "Chest Stealer", "Chest Swap", "Inventory Tweaks"},

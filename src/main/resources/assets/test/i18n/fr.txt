@@ -1921,3 +1921,57 @@
 2099	Écorcer le bois : types de bois (vide = tous)
 2100	Comment ça marche : Mets-toi sur une place libre près des coffres et active-le. Il pose chaque bûche à côté de lui, l'écorce avec la hache, la casse de nouveau et la ramasse. Ensuite il remet le bois écorcé dans le coffre d'où il venait et prend le prochain inventaire plein.
 2101	Il lui faut une hache dans l'inventaire (il ne prend pas celles presque cassées). Chaque bûche coûte 2 de durabilité à la hache. S'il n'y a plus de hache utilisable, il remet tout en place et s'arrête. Le bois que tu portes toi-même est écorcé aussi. Il s'accroupit pendant le travail (sinon un bouclier dans la seconde main empêcherait l'écorçage).
+2102	Comparer les bases
+2103	# en # est un doublon de #
+2104	# en # est probablement une copie de #
+2105	Échec de l'export :
+2106	# constructions comparées, # copies ou doublons probables
+2107	et # de plus (dans le menu et dans le fichier)
+2108	Doublon de
+2109	Copie de
+2110	Tourné de #°
+2111	En miroir
+2112	Doublon
+2113	Copie
+2114	Original
+2115	Pas en jeu.
+2116	Dans l'archive : # constructions
+2117	L'enregistrement est désactivé.
+2118	Analysés : # sur # chunks
+2119	ici : # enregistrées
+2120	# pas encore entièrement à portée
+2121	# sans blocs de joueur
+2122	Comparaison en cours (# %).
+2123	Pas encore comparé.
+2124	Pas encore tout comparé, pour l'instant # correspondances pour de nouvelles constructions.
+2125	Il y a # min : # constructions comparées, # correspondances.
+2126	Mémorise les constructions (bases) proches et les compare toutes entre elles, même celles quittées depuis longtemps. Ce qui ressemble à une autre au moins jusqu'au seuil est une copie probable, à partir de 97 % un doublon. Les résultats sont enregistrés en JSON et CSV dans un dossier à part.
+2127	Enregistrement
+2128	Taille minimale (blocs de construction)
+2129	Constructions de joueurs uniquement
+2130	Constructions de joueurs uniquement : seulement les constructions avec au moins un bloc qui n'apparaît jamais naturellement (entonnoir, boîte de Shulker, coffre de l'Ender, table d'enchantement, enclume, balise, béton, quartz, observateur, comparateur et semblables). Désactivé : aussi les villages, les puits de mine et les autres structures du monde. Leurs maisons sont souvent identiques entre elles et seraient signalées comme copies.
+2131	Comptent comme blocs de construction les planches, dalles, escaliers, verre, laine, béton, briques, pierre taillée, coffres, fours, lits, torches, lanternes, barrières, portes, rails et semblables, mais pas la terre, la pierre ni les bûches. Ce qui n'est qu'à quelques blocs d'écart forme une seule construction. Elle est enregistrée dès qu'elle est entièrement à portée.
+2132	Vraiment vider ? Cliquez encore
+2133	Vider l'archive de ce serveur
+2134	Seuil (%)
+2135	Détecter les copies tournées et en miroir
+2136	Signaler les nouvelles copies dans le chat
+2137	Tout comparer maintenant et exporter
+2138	Calcul : 50 % positions (les deux constructions sont superposées, aussi tournées, en miroir et décalées, et on compte combien de blocs ont le même type au même endroit), 35 % composants (quels blocs en quelle quantité) et 15 % forme (largeur, longueur, hauteur, nombre). À partir du seuil, celle enregistrée plus tard est une copie de celle enregistrée plus tôt (original), à partir de 97 % un doublon. 80 à 90 % est raisonnable : plus bas signale aussi des maisons seulement semblables, plus haut seulement des copies presque exactes.
+2139	Export
+2140	Dossier cible
+2141	Aussi en CSV (pour Excel)
+2142	Un nom comme export_duplikate se trouve dans le dossier Minecraft, un chemin complet (p. ex. C:\Bases) fonctionne aussi. Chaque export écrit de nouveaux fichiers avec date et heure : duplikate_SERVEUR_HEURE.json et .csv (les résultats) et basen_SERVEUR_HEURE.csv (toutes les constructions avec leur statut).
+2143	Ouvrir le dossier
+2144	Dernier enregistrement :
+2145	Cadres autour des constructions
+2146	Rouge = doublon, orange = copie, vert = original, bleu = sans correspondance. Le numéro s'affiche au-dessus de chaque cadre.
+2147	Comparaison en cours.
+2148	Pas encore comparé : cliquez sur « Tout comparer maintenant et exporter » ci-dessus.
+2149	Aucune copie ni aucun doublon probable.
+2150	Points de passage
+2151	Copie à
+2152	Original à
+2153	Positions
+2154	Composants
+2155	et # de plus (dans le fichier exporté)

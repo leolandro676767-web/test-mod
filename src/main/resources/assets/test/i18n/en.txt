@@ -1905,3 +1905,57 @@
 2099	Strip Wood: wood types (empty = all)
 2100	How it works: Stand on a free spot next to the chests and turn it on. It puts each log down next to itself, strips it with the axe, breaks it again and picks it up. Then it puts the stripped wood back into the chest it came from and fetches the next inventory full.
 2101	It needs an axe in the inventory (it doesn't use nearly broken ones). Each log costs the axe 2 durability. When no usable axe is left, it puts everything back and stops. Wood you carry yourself gets stripped too. It sneaks while working (otherwise a shield in the offhand would prevent stripping).
+2102	Base Compare
+2103	# at # is a duplicate of #
+2104	# at # is probably a copy of #
+2105	Export failed:
+2106	# structures compared, # probable copies or duplicates
+2107	and # more (in the menu and in the file)
+2108	Duplicate of
+2109	Copy of
+2110	Rotated by #°
+2111	Mirrored
+2112	Duplicate
+2113	Copy
+2114	Original
+2115	Not in game.
+2116	In archive: # structures
+2117	Recording is off.
+2118	Scanned: # of # chunks
+2119	here: # recorded
+2120	# not yet fully in range
+2121	# without player blocks
+2122	Comparing (# %).
+2123	Not compared yet.
+2124	Not all compared yet, so far # matches for new structures.
+2125	Last run # min ago: # structures compared, # matches.
+2126	Remembers structures (bases) near you and compares all of them with each other, including ones you left long ago. Anything that matches another at least up to the threshold is a probable copy, from 97 % on a duplicate. The matches are saved as JSON and CSV in a folder of their own.
+2127	Recording
+2128	Minimum size (building blocks)
+2129	Player builds only
+2130	Player builds only: only structures with at least one block that never generates naturally (hopper, shulker box, ender chest, enchanting table, anvil, beacon, concrete, quartz, observer, comparator and similar). Off: also villages, mineshafts and other world structures. Their houses are often identical to each other and would be reported as copies.
+2131	Building blocks are planks, slabs, stairs, glass, wool, concrete, bricks, cobblestone, chests, furnaces, beds, torches, lanterns, fences, doors, rails and similar, but not dirt, stone and logs. Blocks only a few apart belong to one structure. A structure is recorded as soon as it is fully within range.
+2132	Really clear? Click again
+2133	Clear this server's archive
+2134	Threshold (%)
+2135	Detect rotated and mirrored copies
+2136	Report new copies in chat
+2137	Compare all now and export
+2138	How it is calculated: 50 % positions (the two structures are laid on top of each other, also rotated, mirrored and shifted, and it counts how many blocks have the same type in the same spot), 35 % components (which blocks in which amounts) and 15 % shape (width, length, height, count). From the threshold on, the one recorded later is a copy of the one recorded earlier (original), from 97 % on a duplicate. 80 to 90 % makes sense: lower also reports merely similar houses, higher only near-exact copies.
+2139	Export
+2140	Target folder
+2141	Also CSV (for Excel)
+2142	A name like export_duplikate is inside the Minecraft folder, a full path (e.g. C:\Bases) works too. Every export writes new files with date and time: duplikate_SERVER_TIME.json and .csv (the matches) and basen_SERVER_TIME.csv (all structures with status).
+2143	Open folder
+2144	Last saved:
+2145	Boxes around the structures
+2146	Red = duplicate, orange = copy, green = original, blue = no match. The number is shown above each box.
+2147	Comparing.
+2148	Not compared yet: click “Compare all now and export” above.
+2149	No probable copies or duplicates.
+2150	Waypoints
+2151	Copy at
+2152	Original at
+2153	Positions
+2154	Components
+2155	and # more (in the export file)

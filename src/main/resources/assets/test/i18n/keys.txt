@@ -2101,3 +2101,57 @@
 2099	Holz entrinden: Holzsorten (leer = alle)
 2100	So geht's: Stell dich auf einen freien Platz neben den Kisten und schalte es ein. Er stellt jeden Stamm neben sich ab, entrindet ihn mit der Axt, baut ihn wieder ab und sammelt ihn ein. Danach legt er das entrindete Holz in die Kiste zurück, aus der es kam, und holt das nächste Inventar voll.
 2101	Er braucht eine Axt im Inventar (fast kaputte nimmt er nicht). Jeder Stamm kostet die Axt 2 Haltbarkeit. Ist keine brauchbare mehr da, legt er alles zurück und hört auf. Holz, das du selbst dabeihast, entrindet er mit. Beim Arbeiten duckt er sich (sonst würde ein Schild in der zweiten Hand das Entrinden verhindern).
+2102	Basen-Vergleich
+2103	# bei # ist ein Duplikat von #
+2104	# bei # ist wahrscheinlich eine Kopie von #
+2105	Export fehlgeschlagen:
+2106	# Bauwerke verglichen, # wahrscheinliche Kopien oder Duplikate
+2107	und # weitere (im Menü und in der Datei)
+2108	Duplikat von
+2109	Kopie von
+2110	Gedreht um #°
+2111	Gespiegelt
+2112	Duplikat
+2113	Kopie
+2114	Original
+2115	Nicht im Spiel.
+2116	Im Archiv: # Bauwerke
+2117	Erfassen ist aus.
+2118	Durchsucht: # von # Chunks
+2119	hier: # erfasst
+2120	# noch nicht ganz in Reichweite
+2121	# ohne Spieler-Blöcke
+2122	Vergleicht gerade (# %).
+2123	Noch nicht verglichen.
+2124	Noch nicht alle verglichen, bisher # Treffer bei neuen Bauwerken.
+2125	Zuletzt vor # min: # Bauwerke verglichen, # Treffer.
+2126	Merkt sich Bauwerke (Basen) in deiner Nähe und vergleicht alle miteinander, auch längst verlassene. Was einem anderen mindestens zum Schwellenwert gleicht, ist eine wahrscheinliche Kopie, ab 97 % ein Duplikat. Die Treffer kommen als JSON und CSV in einen eigenen Ordner.
+2127	Erfassen
+2128	Mindestgröße (Bau-Blöcke)
+2129	Nur Spieler-Bauten
+2130	Nur Spieler-Bauten: nur Bauwerke mit mindestens einem Block, der nie von selbst entsteht (Trichter, Shulker-Kiste, Ender-Truhe, Zaubertisch, Amboss, Leuchtfeuer, Beton, Quarz, Beobachter, Komparator und ähnliche). Aus: auch Dörfer, Minenschächte und andere Bauwerke der Welt. Deren Häuser sind untereinander oft gleich und würden als Kopien gemeldet.
+2131	Als Bau-Blöcke zählen Bretter, Stufen, Treppen, Glas, Wolle, Beton, Ziegel, Bruchstein, Kisten, Öfen, Betten, Fackeln, Laternen, Zäune, Türen, Schienen und ähnliche, aber nicht Erde, Stein und Baumstämme. Was nur ein paar Blöcke auseinanderliegt, gehört zu einem Bauwerk. Erfasst wird es, sobald es ganz in der Reichweite liegt.
+2132	Wirklich leeren? Nochmal klicken
+2133	Archiv dieses Servers leeren
+2134	Schwellenwert (%)
+2135	Gedrehte und gespiegelte Kopien erkennen
+2136	Neue Kopien im Chat melden
+2137	Jetzt alle vergleichen und exportieren
+2138	So wird gerechnet: 50 % Positionen (die beiden Bauwerke werden aufeinandergelegt, auch gedreht, gespiegelt und verschoben, und es zählt, wie viele Blöcke an derselben Stelle dieselbe Sorte haben), 35 % Bauteile (welche Blöcke in welcher Menge) und 15 % Form (Breite, Länge, Höhe, Anzahl). Ab dem Schwellenwert ist das später erfasste eine Kopie des früher erfassten (Original), ab 97 % ein Duplikat. 80 bis 90 % ist sinnvoll: tiefer meldet auch nur ähnliche Häuser, höher nur fast genaue Kopien.
+2139	Export
+2140	Zielordner
+2141	Auch CSV (für Excel)
+2142	Ein Name wie export_duplikate liegt im Minecraft-Ordner, ein ganzer Pfad (z.B. C:\Basen) geht auch. Jeder Export schreibt neue Dateien mit Datum und Uhrzeit: duplikate_SERVER_ZEIT.json und .csv (die Treffer) und basen_SERVER_ZEIT.csv (alle Bauwerke mit Status).
+2143	Ordner öffnen
+2144	Zuletzt gespeichert:
+2145	Rahmen um die Bauwerke
+2146	Rot = Duplikat, orange = Kopie, grün = Original, blau = ohne Treffer. Über jedem Rahmen steht die Nummer.
+2147	Vergleicht gerade.
+2148	Noch nicht verglichen: oben auf „Jetzt alle vergleichen und exportieren“ klicken.
+2149	Keine wahrscheinlichen Kopien oder Duplikate.
+2150	Wegpunkte
+2151	Kopie bei
+2152	Original bei
+2153	Positionen
+2154	Bauteile
+2155	und # weitere (in der Export-Datei)
