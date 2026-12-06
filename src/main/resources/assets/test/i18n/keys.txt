@@ -2155,3 +2155,14 @@
 2153	Positionen
 2154	Bauteile
 2155	und # weitere (in der Export-Datei)
+2156	Automatisch speichern ist aus.
+2157	Automatisch speichern ging nicht, gleich nächster Versuch (ist eine Datei in Excel offen?):
+2158	Speichert gleich.
+2159	Seit dem Betreten noch nichts Neues zu speichern.
+2160	vor # s
+2161	vor # min
+2162	Automatisch gespeichert #: # Bauwerke, # Treffer.
+2163	Merkt sich Bauwerke (Basen) in deiner Nähe und vergleicht alle miteinander, auch längst verlassene. Was einem anderen mindestens zum Schwellenwert gleicht, ist eine wahrscheinliche Kopie, ab 97 % ein Duplikat. Neue Basen und Treffer werden auf Wunsch automatisch als JSON und CSV in einen eigenen Ordner gespeichert.
+2164	Neue Basen automatisch speichern
+2165	Automatisch: Sobald eine neue Base erfasst wird oder ein neuer Treffer dazukommt, werden basen_SERVER.json (alle Bauwerke mit Status) und duplikate_SERVER.json (die Treffer) gleich neu geschrieben, mit CSV auch als .csv. Diese Dateien sind immer auf dem neuesten Stand. Der Knopf „Jetzt alle vergleichen und exportieren“ legt zusätzlich dieselben Dateien mit Datum und Uhrzeit im Namen an, die nie überschrieben werden.
+2166	Ein Name wie export_duplikate liegt im Minecraft-Ordner, ein ganzer Pfad (z.B. C:\Basen) geht auch.

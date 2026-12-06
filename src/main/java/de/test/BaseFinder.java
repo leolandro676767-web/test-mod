@@ -88,6 +88,7 @@ public final class BaseFinder {
     public static boolean cmpNotify = true;              // neue Kopien gleich im Chat melden
     public static boolean cmpBoxes = true;               // Rahmen um die erfassten Bauwerke
     public static boolean cmpCsv = true;                 // zusaetzlich zu JSON auch CSV schreiben
+    public static boolean cmpAutoSave = true;            // neue Basen und Treffer gleich in den Zielordner schreiben
     /** Zielordner fuer den Export: relativ zum Minecraft-Ordner (z.B. "export_duplikate") oder ein ganzer Pfad. */
     public static String cmpFolder = BaseCompare.DEF_FOLDER;
 
@@ -337,9 +338,11 @@ public final class BaseFinder {
  * Ab dem Schwellenwert ({@link BaseFinder#cmpThreshold}, Standard 85 %) ist das spaeter erfasste der beiden eine
  * wahrscheinliche Kopie des frueher erfassten (Original), ab {@link #EXACT} (97 %) ein Duplikat (fast 1:1 gleich).
  *
- * <p><b>3. Export.</b> "Jetzt alle vergleichen und exportieren" schreibt die Treffer als JSON und CSV in den
- * Zielordner ({@link BaseFinder#cmpFolder}, Standard {@code export_duplikate} im Minecraft-Ordner), dazu eine
- * CSV-Liste aller Bauwerke mit Status.
+ * <p><b>3. Speichern und Export.</b> Ist "Neue Basen automatisch speichern" an ({@link BaseFinder#cmpAutoSave}), werden
+ * bei jeder neuen Base und jedem neuen Treffer {@code basen_SERVER.json} (alle Bauwerke mit Status) und
+ * {@code duplikate_SERVER.json} (die Treffer) im Zielordner neu geschrieben, mit CSV auch als Tabellen
+ * ({@link #autoSave}). "Jetzt alle vergleichen und exportieren" schreibt dasselbe zusaetzlich mit Datum und Uhrzeit im
+ * Namen. Zielordner: {@link BaseFinder#cmpFolder}, Standard {@code export_duplikate} im Minecraft-Ordner.
  *
  * <p><b>Anpassen:</b> Schwellenwert und Zielordner stehen im Menue (Basen-Vergleich: "Schwellenwert (%)" und
  * "Zielordner"). Die Standardwerte stehen oben in {@link BaseFinder} ({@code cmpThreshold = 85},
@@ -1044,6 +1047,16 @@ final class BaseCompare {
     private static long confirmUntil;
     private static WeakReference<ModuleScreen> open = new WeakReference<>(null);
 
+    // automatisch speichern: Dateien ohne Datum im Zielordner, immer auf dem neuesten Stand
+    private static long autoDue;              // ab dann speichern (0 = nichts zu tun)
+    private static long autoFirst;            // seit wann etwas wartet (spaetestens nach 15 Sekunden speichern)
+    private static long autoAt;               // zuletzt gespeichert
+    private static int autoBases;
+    private static int autoHits;
+    private static Path autoDir;              // dorthin zuletzt gespeichert
+    private static String autoError;          // letzter Fehler (null = keiner)
+    private static int autoTicks;
+
     private static int range() {
         return Math.max(2, Math.min(12, BaseFinder.cmpRange));
     }
@@ -1073,6 +1086,12 @@ final class BaseCompare {
         String key = serverKey(mc);
         if (!key.equals(server)) enter(key);
         if (dirty && System.currentTimeMillis() - dirtyAt > 10_000L) save();
+        if (autoDue != 0 && System.currentTimeMillis() >= autoDue) autoSave(false);
+        // Zielordner geaendert (und das Menue zu): die Dateien gleich auch dort anlegen
+        if (++autoTicks % 20 == 0 && BaseFinder.cmpAutoSave && autoDir != null && autoDue == 0
+                && mc.gui.screen() == null && !folder().equals(autoDir)) {
+            markAuto();
+        }
         if (!BaseFinder.cmp) {
             if (scanning) {
                 scanning = false;
@@ -1139,6 +1158,7 @@ final class BaseCompare {
     static void offline() {
         if (server == null) return;
         if (dirty) save();
+        if (autoDue != 0) autoSave(false); // noch nicht gespeicherte neue Basen
         server = null;
         bases.clear();
         jobs.clear();
@@ -1284,6 +1304,7 @@ final class BaseCompare {
         }
         dirty = true;
         dirtyAt = System.currentTimeMillis();
+        markAuto();
         checkNew(stored);
     }
 
@@ -1371,6 +1392,7 @@ final class BaseCompare {
         for (Hit h : found) {
             if (!present(h.copy().id) || !present(h.original().id)) continue; // inzwischen zusammengelegt
             addHit(h);
+            markAuto();
             if (notified.add(h.pairKey()) && (best == null || h.score().total() > best.score().total())) best = h;
         }
         if (best != null && BaseFinder.cmpNotify) announce(best);
@@ -1421,7 +1443,10 @@ final class BaseCompare {
             String error = null;
             try {
                 found = compareAll(all, need, turn, v -> progress = v);
-                if (export) files = export(dir, srv, all, byId, found, need, turn, csv);
+                if (export) {
+                    files = export(dir, safe(srv) + "_" + LocalDateTime.now().format(FILE_TIME), srv, all, byId, found,
+                            need, turn, csv);
+                }
             } catch (java.io.IOException e) {
                 error = e.toString();
             } catch (RuntimeException | LinkageError e) {
@@ -1439,6 +1464,7 @@ final class BaseCompare {
                     for (Hit h : res) notified.add(h.pairKey());
                     lastCount = all.size();
                     lastAt = System.currentTimeMillis();
+                    markAuto();
                 }
                 if (export) {
                     lastFiles = err == null ? f : Lang.t("Export fehlgeschlagen:") + " " + err;
@@ -1520,17 +1546,28 @@ final class BaseCompare {
     }
 
     /**
-     * Ergebnisse schreiben (im Hintergrund): duplikate_SERVER_ZEIT.json mit allen Treffern und Teilwerten, dazu (wenn
-     * eingeschaltet) duplikate_SERVER_ZEIT.csv mit den Treffern und basen_SERVER_ZEIT.csv mit allen Bauwerken und ihrem
-     * Status. Zurueck: die Dateinamen.
+     * Ergebnisse in den Zielordner schreiben (im Hintergrund). name ist der Teil des Dateinamens: beim Knopf SERVER_ZEIT
+     * (jedes Mal neue Dateien), beim automatischen Speichern nur SERVER (immer dieselben Dateien, immer auf dem neuesten
+     * Stand). Es entstehen duplikate_NAME.json (die Treffer mit Teilwerten) und basen_NAME.json (alle Bauwerke mit
+     * Status Original, Kopie oder Duplikat), mit csv dasselbe noch als Tabellen. Zurueck: die Dateinamen.
      */
-    static String export(Path dir, String srv, List<Shape> all, Map<Integer, Base> byId, List<Hit> found, double need,
-            boolean turn, boolean csv) throws java.io.IOException {
-        String base = safe(srv) + "_" + LocalDateTime.now().format(FILE_TIME);
+    static String export(Path dir, String name, String srv, List<Shape> all, Map<Integer, Base> byId, List<Hit> found,
+            double need, boolean turn, boolean csv) throws java.io.IOException {
         List<String> written = new ArrayList<>();
         Files.createDirectories(dir);
+        Gson gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+        String created = time(System.currentTimeMillis());
+        // Status jedes Bauwerks: der beste Treffer als Kopie (die Liste ist absteigend sortiert) oder Original
+        Map<Integer, Hit> asCopy = new HashMap<>();
+        Set<Integer> asOriginal = new HashSet<>();
+        for (Hit h : found) {
+            asCopy.putIfAbsent(h.copy().id, h);
+            asOriginal.add(h.original().id);
+        }
+
+        // 1. die Treffer
         JsonObject root = new JsonObject();
-        root.addProperty("erstellt", time(System.currentTimeMillis()));
+        root.addProperty("erstellt", created);
         root.addProperty("server", srv);
         root.addProperty("schwellenwert_prozent", Math.round(need * 100));
         root.addProperty("duplikat_ab_prozent", Math.round(EXACT * 100));
@@ -1560,13 +1597,29 @@ final class BaseCompare {
             arr.add(o);
         }
         root.add("treffer", arr);
-        Gson gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
-        Path json = dir.resolve("duplikate_" + base + ".json");
-        Files.writeString(json, gson.toJson(root), StandardCharsets.UTF_8);
-        written.add(json.getFileName().toString());
+        writeFile(dir, "duplikate_" + name + ".json", gson.toJson(root), written);
+
+        // 2. alle Bauwerke
+        JsonObject list = new JsonObject();
+        list.addProperty("erstellt", created);
+        list.addProperty("server", srv);
+        list.addProperty("anzahl_bauwerke", all.size());
+        JsonArray ba = new JsonArray();
+        for (Shape s : all) {
+            JsonObject o = baseJson(s, byId.get(s.id));
+            Hit h = asCopy.get(s.id);
+            o.addProperty("status", status(s.id, asCopy, asOriginal));
+            if (h != null) {
+                o.addProperty("vergleich_mit_nr", h.original().id);
+                o.addProperty("aehnlichkeit_prozent", round1(h.score().total() * 100));
+            }
+            ba.add(o);
+        }
+        list.add("bauwerke", ba);
+        writeFile(dir, "basen_" + name + ".json", gson.toJson(list), written);
         if (!csv) return String.join(", ", written);
 
-        // Treffer als Tabelle (Semikolon und Komma: so oeffnet ein deutsches Excel sie direkt)
+        // 3. die Treffer als Tabelle (Semikolon und Komma: so oeffnet ein deutsches Excel sie direkt)
         StringBuilder sb = new StringBuilder("\uFEFF");
         sb.append(String.join(";", "aehnlichkeit_prozent", "art", "kopie_nr", "kopie_dimension", "kopie_x", "kopie_y",
                 "kopie_z", "kopie_bloecke", "original_nr", "original_dimension", "original_x", "original_y",
@@ -1583,17 +1636,9 @@ final class BaseCompare {
                     num(h.score().form() * 100), String.valueOf(h.score().rot()), h.score().mirror() ? "ja" : "nein"))
                     .append("\r\n");
         }
-        Path f = dir.resolve("duplikate_" + base + ".csv");
-        Files.writeString(f, sb.toString(), StandardCharsets.UTF_8);
-        written.add(f.getFileName().toString());
+        writeFile(dir, "duplikate_" + name + ".csv", sb.toString(), written);
 
-        // alle Bauwerke mit Status: Original / Kopie / Duplikat / ohne Treffer
-        Map<Integer, Hit> asCopy = new HashMap<>();
-        Set<Integer> asOriginal = new HashSet<>();
-        for (Hit h : found) {
-            asCopy.putIfAbsent(h.copy().id, h); // die Liste ist absteigend sortiert: der beste Treffer zuerst
-            asOriginal.add(h.original().id);
-        }
+        // 4. alle Bauwerke als Tabelle
         StringBuilder lb = new StringBuilder("\uFEFF");
         lb.append(String.join(";", "nr", "dimension", "x", "y", "z", "breite", "hoehe", "laenge", "bloecke", "sorten",
                 "zuerst_gesehen", "zuletzt_gesehen", "status", "vergleich_mit_nr", "aehnlichkeit_prozent",
@@ -1601,18 +1646,113 @@ final class BaseCompare {
         for (Shape s : all) {
             Base b = byId.get(s.id);
             Hit h = asCopy.get(s.id);
-            String status = h != null ? (h.exact() ? "Duplikat" : "Kopie") : asOriginal.contains(s.id) ? "Original" : "";
             lb.append(String.join(";", String.valueOf(s.id), s.dim, String.valueOf(s.x + s.sx / 2),
                     String.valueOf(s.y + s.sy / 2), String.valueOf(s.z + s.sz / 2), String.valueOf(s.sx),
                     String.valueOf(s.sy), String.valueOf(s.sz), String.valueOf(s.n), String.valueOf(s.kinds.length),
-                    time(s.first), b != null ? time(b.last) : "", status,
+                    time(s.first), b != null ? time(b.last) : "", status(s.id, asCopy, asOriginal),
                     h != null ? String.valueOf(h.original().id) : "", h != null ? num(h.score().total() * 100) : "",
                     b != null ? top(b, 3) : "")).append("\r\n");
         }
-        Path f2 = dir.resolve("basen_" + base + ".csv");
-        Files.writeString(f2, lb.toString(), StandardCharsets.UTF_8);
-        written.add(f2.getFileName().toString());
+        writeFile(dir, "basen_" + name + ".csv", lb.toString(), written);
         return String.join(", ", written);
+    }
+
+    /** "Duplikat", "Kopie", "Original" oder leer (kein Treffer). */
+    private static String status(int id, Map<Integer, Hit> asCopy, Set<Integer> asOriginal) {
+        Hit h = asCopy.get(id);
+        return h != null ? (h.exact() ? "Duplikat" : "Kopie") : asOriginal.contains(id) ? "Original" : "";
+    }
+
+    /** Erst unter anderem Namen schreiben, dann umbenennen: wer die Datei gerade liest, sieht nie eine halbe. */
+    private static void writeFile(Path dir, String file, String text, List<String> written) throws java.io.IOException {
+        Path tmp = Files.createTempFile(dir, "basen", ".tmp");
+        try {
+            Files.writeString(tmp, text, StandardCharsets.UTF_8);
+            try {
+                Files.move(tmp, dir.resolve(file), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.io.IOException e) {
+                Files.move(tmp, dir.resolve(file), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
+        written.add(file);
+    }
+
+    // =====================================================================================
+    // Automatisch speichern
+    // =====================================================================================
+
+    /** Etwas Neues (Base oder Treffer): nach ein paar ruhigen Sekunden speichern, spaetestens nach 15 Sekunden. */
+    static void markAuto() {
+        if (!BaseFinder.cmpAutoSave || server == null) return;
+        long now = System.currentTimeMillis();
+        if (autoDue == 0) autoFirst = now;
+        autoDue = Math.min(now + 3000L, autoFirst + 15_000L);
+    }
+
+    /**
+     * basen_SERVER und duplikate_SERVER im Zielordner neu schreiben: alle Bauwerke und die bekannten Treffer (vom
+     * letzten Vergleich und von den neuen Basen seitdem). sync: sofort hier (Minecraft wird beendet).
+     */
+    private static void autoSave(boolean sync) {
+        autoDue = 0;
+        if (server == null || !BaseFinder.cmpAutoSave) return;
+        List<Shape> all = new ArrayList<>();
+        Map<Integer, Base> byId = new HashMap<>();
+        for (Base b : bases) {
+            all.add(shape(b));
+            byId.put(b.id, b);
+        }
+        List<Hit> found = new ArrayList<>(hits);
+        double need = threshold();
+        boolean turn = BaseFinder.cmpRotate;
+        boolean csv = BaseFinder.cmpCsv;
+        Path dir = folder();
+        String srv = server;
+        Runnable job = () -> {
+            String error = null;
+            try {
+                export(dir, safe(srv), srv, all, byId, found, need, turn, csv);
+            } catch (java.io.IOException | RuntimeException e) {
+                error = e.getClass().getSimpleName() + ": " + e.getMessage();
+            }
+            String err = error;
+            MAIN.add(() -> autoResult(srv, dir, all.size(), found.size(), err));
+        };
+        if (sync) {
+            job.run();
+        } else {
+            WORKER.execute(job);
+        }
+    }
+
+    private static void autoResult(String srv, Path dir, int count, int found, String error) {
+        if (!srv.equals(server)) return;
+        autoError = error;
+        autoDir = dir;
+        if (error == null) {
+            autoAt = System.currentTimeMillis();
+            autoBases = count;
+            autoHits = found;
+        } else if (autoDue == 0 && BaseFinder.cmpAutoSave) {
+            autoFirst = System.currentTimeMillis(); // z.B. Datei gerade in Excel offen: in 30 Sekunden nochmal
+            autoDue = autoFirst + 30_000L;
+        }
+    }
+
+    static String autoStatus() {
+        if (!BaseFinder.cmpAutoSave) return Lang.t("Automatisch speichern ist aus.");
+        if (server == null) return Lang.t("Nicht im Spiel.");
+        if (autoError != null) {
+            return Lang.t("Automatisch speichern ging nicht, gleich nächster Versuch (ist eine Datei in Excel offen?):")
+                    + " " + autoError;
+        }
+        if (autoDue != 0) return Lang.t("Speichert gleich.");
+        if (autoAt == 0) return Lang.t("Seit dem Betreten noch nichts Neues zu speichern.");
+        long sec = Math.max(0, (System.currentTimeMillis() - autoAt) / 1000L);
+        String ago = sec < 120 ? fill(Lang.t("vor # s"), sec) : fill(Lang.t("vor # min"), sec / 60);
+        return fill(Lang.t("Automatisch gespeichert #: # Bauwerke, # Treffer."), ago, autoBases, autoHits);
     }
 
     private static JsonObject baseJson(Shape s, Base b) {
@@ -1679,6 +1819,10 @@ final class BaseCompare {
         lastAt = 0;
         autoDone = false;
         dirty = false;
+        autoDue = 0;
+        autoAt = 0;
+        autoDir = null;
+        autoError = null;
         Path f = archive().resolve(safe(key) + ".json");
         if (!Files.exists(f)) return;
         try {
@@ -1736,6 +1880,7 @@ final class BaseCompare {
 
     /** Minecraft wird beendet: sofort speichern. */
     static void stopping() {
+        if (autoDue != 0) autoSave(true);
         if (!dirty || server == null) return;
         dirty = false;
         try {
@@ -1800,6 +1945,7 @@ final class BaseCompare {
         lastAt = 0;
         dirty = true;
         dirtyAt = 0; // gleich speichern
+        markAuto();
     }
 
     // =====================================================================================
@@ -1898,7 +2044,8 @@ final class BaseCompare {
             open = new WeakReference<>(f);
             f.description("Merkt sich Bauwerke (Basen) in deiner Nähe und vergleicht alle miteinander, auch längst "
                     + "verlassene. Was einem anderen mindestens zum Schwellenwert gleicht, ist eine wahrscheinliche "
-                    + "Kopie, ab 97 % ein Duplikat. Die Treffer kommen als JSON und CSV in einen eigenen Ordner.");
+                    + "Kopie, ab 97 % ein Duplikat. Neue Basen und Treffer werden auf Wunsch automatisch als JSON und "
+                    + "CSV in einen eigenen Ordner gespeichert.");
             f.section("Erfassen");
             f.slider("Reichweite (Chunks)", 2, 12, () -> BaseFinder.cmpRange, v -> BaseFinder.cmpRange = v, 6);
             f.slider("Mindestgröße (Bau-Blöcke)", 20, 500, () -> BaseFinder.cmpMinBlocks,
@@ -1945,10 +2092,19 @@ final class BaseCompare {
             f.text("Zielordner", () -> BaseFinder.cmpFolder, v -> BaseFinder.cmpFolder = v, DEF_FOLDER, 200,
                     () -> DEF_FOLDER);
             f.toggle("Auch CSV (für Excel)", () -> BaseFinder.cmpCsv, v -> BaseFinder.cmpCsv = v, true);
+            f.toggle("Neue Basen automatisch speichern", () -> BaseFinder.cmpAutoSave, v -> {
+                BaseFinder.cmpAutoSave = v;
+                if (v) markAuto();
+            }, true);
+            f.note(BaseCompare::autoStatus);
             f.note(() -> Lang.t("Ordner:") + " " + folder());
+            f.note("Automatisch: Sobald eine neue Base erfasst wird oder ein neuer Treffer dazukommt, werden "
+                    + "basen_SERVER.json (alle Bauwerke mit Status) und duplikate_SERVER.json (die Treffer) gleich neu "
+                    + "geschrieben, mit CSV auch als .csv. Diese Dateien sind immer auf dem neuesten Stand. Der Knopf "
+                    + "„Jetzt alle vergleichen und exportieren“ legt zusätzlich dieselben Dateien mit Datum und Uhrzeit "
+                    + "im Namen an, die nie überschrieben werden.");
             f.note("Ein Name wie export_duplikate liegt im Minecraft-Ordner, ein ganzer Pfad (z.B. C:\\Basen) geht "
-                    + "auch. Jeder Export schreibt neue Dateien mit Datum und Uhrzeit: duplikate_SERVER_ZEIT.json und "
-                    + ".csv (die Treffer) und basen_SERVER_ZEIT.csv (alle Bauwerke mit Status).");
+                    + "auch.");
             f.wideButton("Ordner öffnen", false, () -> {
                 try {
                     Files.createDirectories(folder());

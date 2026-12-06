@@ -1979,3 +1979,14 @@
 2153	Posiciones
 2154	Componentes
 2155	y # más (en el archivo exportado)
+2156	El guardado automático está desactivado.
+2157	El guardado automático falló, se reintentará enseguida (¿hay un archivo abierto en Excel?):
+2158	Guardando enseguida.
+2159	Nada nuevo que guardar desde que entraste.
+2160	hace # s
+2161	hace # min
+2162	Guardado automáticamente #: # construcciones, # coincidencias.
+2163	Recuerda las construcciones (bases) cercanas y las compara todas entre sí, también las que dejaste hace mucho. Lo que se parezca a otra al menos hasta el umbral es una copia probable; desde el 97 %, un duplicado. Las bases nuevas y los resultados se pueden guardar automáticamente como JSON y CSV en una carpeta propia.
+2164	Guardar bases nuevas automáticamente
+2165	Automático: en cuanto se registra una base nueva o aparece una coincidencia nueva, se reescriben al momento basen_SERVER.json (todas las construcciones con su estado) y duplikate_SERVER.json (los resultados), con CSV también como .csv. Estos archivos siempre están al día. El botón «Comparar todo ahora y exportar» crea además los mismos archivos con fecha y hora en el nombre, que nunca se sobrescriben.
+2166	Un nombre como export_duplikate queda en la carpeta de Minecraft; también vale una ruta completa (p. ej. C:\Bases).

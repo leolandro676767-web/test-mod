@@ -1959,3 +1959,14 @@
 2153	Positions
 2154	Components
 2155	and # more (in the export file)
+2156	Auto-save is off.
+2157	Auto-save failed, trying again shortly (is a file open in Excel?):
+2158	Saving shortly.
+2159	Nothing new to save since joining.
+2160	# s ago
+2161	# min ago
+2162	Saved automatically #: # structures, # matches.
+2163	Remembers structures (bases) near you and compares all of them with each other, including ones you left long ago. Anything that matches another at least up to the threshold is a probable copy, from 97 % on a duplicate. New bases and matches can be saved automatically as JSON and CSV in a folder of their own.
+2164	Save new bases automatically
+2165	Automatic: As soon as a new base is recorded or a new match comes up, basen_SERVER.json (all structures with status) and duplikate_SERVER.json (the matches) are rewritten right away, with CSV also as .csv. These files are always up to date. The “Compare all now and export” button additionally creates the same files with date and time in the name, which are never overwritten.
+2166	A name like export_duplikate is inside the Minecraft folder, a full path (e.g. C:\Bases) works too.

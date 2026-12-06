@@ -1975,3 +1975,14 @@
 2153	Positions
 2154	Composants
 2155	et # de plus (dans le fichier exporté)
+2156	L'enregistrement automatique est désactivé.
+2157	L'enregistrement automatique a échoué, nouvel essai bientôt (un fichier est-il ouvert dans Excel ?) :
+2158	Enregistrement imminent.
+2159	Rien de nouveau à enregistrer depuis la connexion.
+2160	il y a # s
+2161	il y a # min
+2162	Enregistré automatiquement # : # constructions, # correspondances.
+2163	Mémorise les constructions (bases) proches et les compare toutes entre elles, même celles quittées depuis longtemps. Ce qui ressemble à une autre au moins jusqu'au seuil est une copie probable, à partir de 97 % un doublon. Les nouvelles bases et les résultats peuvent être enregistrés automatiquement en JSON et CSV dans un dossier à part.
+2164	Enregistrer automatiquement les nouvelles bases
+2165	Automatique : dès qu'une nouvelle base est enregistrée ou qu'une nouvelle correspondance apparaît, basen_SERVER.json (toutes les constructions avec statut) et duplikate_SERVER.json (les résultats) sont réécrits aussitôt, avec CSV aussi en .csv. Ces fichiers sont toujours à jour. Le bouton « Tout comparer maintenant et exporter » crée en plus les mêmes fichiers avec la date et l'heure dans le nom, qui ne sont jamais écrasés.
+2166	Un nom comme export_duplikate se trouve dans le dossier Minecraft, un chemin complet (p. ex. C:\Bases) fonctionne aussi.
