@@ -192,8 +192,10 @@ public final class MiscMods {
     }
 
     public static void register() {
-        ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> overlay || allowRepeat(message));
+        ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) ->
+                !(!overlay && Squad.onChat(message.getString())) && (overlay || allowRepeat(message)));
         ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, params, time) -> {
+            if (Squad.onChat(message.getString())) return false; // eigenes Netz-Signal: nicht anzeigen
             if (!allowRepeat(message)) return false;
             if (betterChat && betterChatFriends && sender != null && Friends.listed(sender.name())) {
                 // Spieler-Nachrichten lassen sich nicht aendern: selbst hervorgehoben einfuegen, das Original weglassen
@@ -805,4 +807,231 @@ public final class MiscMods {
         if (error != null && p != null) p.sendSystemMessage(Lang.literal("\u00a7c1912: Swarm - " + Lang.t(error)));
     }
 
+}
+
+/**
+ * 1912-Netz (verstecktes Modul, erst nach Eingabe des Codes 1912 sichtbar). Zeigt auf DEMSELBEN Server, wo andere
+ * Spieler sind, die ebenfalls 1912 Utilities mit diesem Modul benutzen. Rein clientseitig, ohne fremden Server: Die
+ * Clients erkennen sich, indem jeder seine Position ab und zu als kurze Chat-Nachricht mit einem Erkennungszeichen
+ * sendet; die anderen 1912-Clients lesen das und blenden die Zeile aus dem eigenen Chat aus. Wer die Mod nicht hat,
+ * sieht die Zeichen allerdings im Chat - deshalb ist "Meine Position senden" absichtlich getrennt und standardmaessig
+ * aus. Serveruebergreifend geht es nicht, dafuer braeuchte es einen zentralen Server.
+ */
+final class Squad {
+    private Squad() {
+    }
+
+    static final String CODE = "1912";
+    private static final String TAG = "[1912]";       // Erkennungszeichen in der Chat-Nachricht
+    private static final long TIMEOUT = 120_000L;      // so lange bleibt ein Spieler in der Liste, ohne neues Signal
+
+    // gespeichert (public static, ueber "sq." in TestConfig)
+    public static boolean unlocked = false;            // Code eingegeben
+    public static boolean broadcast = true;            // eigene Position an die Freunde fluestern (sonst nur zuschauen)
+    public static int interval = 30;                   // Sekunden zwischen zwei Sendungen
+    public static boolean boxes = true;                // Kaesten um die anderen zeichnen
+    public static String whisper = "/msg";             // Fluester-Befehl des Servers (z.B. /msg, /w, /tell)
+
+    private static boolean on = false;                 // Modul an (nicht gespeichert: startet nie von selbst)
+    static String codeInput = "";                      // Eingabefeld fuer den Code
+    private static long lastSend;
+    private static int sendTick;                       // Abstand zwischen zwei Fluester-Nachrichten
+    private static final java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>();
+
+    /** Ein gesehener Spieler. */
+    private record Member(int x, int y, int z, String dim, long time) {
+    }
+
+    private static final java.util.Map<String, Member> members = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static boolean isOn() {
+        return on;
+    }
+
+    static void setOn(boolean v) {
+        on = v && unlocked;
+        if (!on) {
+            members.clear();
+            queue.clear();
+        }
+    }
+
+    /** Welt verlassen oder Modul aus: Liste leeren. */
+    static void reset() {
+        members.clear();
+        queue.clear();
+        on = false;
+    }
+
+    private static String selfName(Minecraft mc) {
+        return mc.player != null ? mc.player.getGameProfile().name() : "";
+    }
+
+    private static String dimPath(Minecraft mc) {
+        return mc.level != null ? mc.level.dimension().identifier().getPath() : "";
+    }
+
+    /** Jeden Tick: alte Eintraege vergessen und (wenn eingeschaltet) die eigene Position senden. */
+    static void tick(Minecraft mc) {
+        if (!on || !unlocked) return;
+        long now = System.currentTimeMillis();
+        members.values().removeIf(m -> now - m.time() > TIMEOUT);
+        // aufgestaute Fluester-Nachrichten einzeln abschicken (sonst meckert der Server wegen Spam)
+        if (!queue.isEmpty()) {
+            if (--sendTick > 0) return;
+            sendTick = 8;
+            MiscMods.sendChat(mc, queue.poll());
+            return;
+        }
+        if (!broadcast || mc.player == null || mc.level == null || mc.getConnection() == null) return;
+        if (now - lastSend < Math.max(10, interval) * 1000L) return;
+        lastSend = now;
+        net.minecraft.core.BlockPos b = mc.player.blockPosition();
+        String payload = TAG + selfName(mc) + "," + b.getX() + "," + b.getY() + "," + b.getZ() + "," + dimPath(mc);
+        String cmd = whisper == null || whisper.isBlank() ? "/msg" : whisper.strip();
+        if (!cmd.startsWith("/")) cmd = "/" + cmd;
+        String self = selfName(mc);
+        // nur an Freunde fluestern, die gerade online sind (sonst kaeme eine "Spieler nicht gefunden"-Meldung zurueck)
+        for (String name : Friends.all()) {
+            if (name.equalsIgnoreCase(self) || mc.getConnection().getPlayerInfo(name) == null) continue;
+            queue.add(cmd + " " + name + " " + payload);
+        }
+    }
+
+    /**
+     * Eingehende Chat-Nachricht pruefen. true = es war ein 1912-Signal (Position uebernehmen und die Zeile aus dem
+     * Chat ausblenden). Nur wenn das Modul an ist, damit sonst nichts ausgeblendet wird.
+     */
+    static boolean onChat(String raw) {
+        if (!on || !unlocked || raw == null) return false;
+        int i = raw.indexOf(TAG);
+        if (i < 0) return false;
+        String[] a = raw.substring(i + TAG.length()).split(",");
+        if (a.length < 5) return false;
+        try {
+            String name = a[0].trim();
+            int x = Integer.parseInt(a[1].trim());
+            int y = Integer.parseInt(a[2].trim());
+            int z = Integer.parseInt(a[3].trim());
+            String dim = a[4].trim().split("\\s")[0]; // falls der Server noch etwas anhaengt
+            if (name.isEmpty()) return false;
+            Minecraft mc = Minecraft.getInstance();
+            if (!name.equals(selfName(mc))) members.put(name, new Member(x, y, z, dim, System.currentTimeMillis()));
+            return true; // auch das eigene Echo ausblenden
+        } catch (NumberFormatException e) {
+            return false; // war doch kein Signal: Nachricht normal anzeigen
+        }
+    }
+
+    /** Kaesten und Namen der anderen 1912-Nutzer in derselben Dimension. */
+    static void render(net.minecraft.client.gui.GuiGraphicsExtractor g, net.minecraft.client.DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!on || !unlocked || !boxes || mc.player == null || mc.level == null || mc.gui.hud.isHidden()
+                || members.isEmpty()) {
+            return;
+        }
+        if (!Render3D.begin(mc, delta.getGameTimeDeltaPartialTick(true))) return;
+        Ui.alpha = 1f;
+        String dim = dimPath(mc);
+        long now = System.currentTimeMillis();
+        net.minecraft.world.phys.Vec3 eye = mc.player.getEyePosition();
+        int drawn = 0;
+        for (var e : members.entrySet()) {
+            Member m = e.getValue();
+            if (drawn >= 60 || !m.dim().equals(dim) || now - m.time() > TIMEOUT) continue;
+            net.minecraft.world.phys.AABB bb = new net.minecraft.world.phys.AABB(m.x(), m.y(), m.z(), m.x() + 1,
+                    m.y() + 2, m.z() + 1);
+            Render3D.wire(g, bb, 0xFF42E6FF);
+            int dist = (int) Math.sqrt(eye.distanceToSqr(m.x() + 0.5, m.y() + 1.0, m.z() + 0.5));
+            Render3D.label(g, mc, new net.minecraft.world.phys.Vec3(m.x() + 0.5, m.y() + 2.2, m.z() + 0.5),
+                    e.getKey() + "  " + dist + "m", 0xFF42E6FF, 0);
+            drawn++;
+        }
+    }
+
+    private static void addWaypoint(String name, Member m) {
+        String entry = name.replaceAll("[,;]", " ") + "," + m.x() + "," + m.y() + "," + m.z() + "," + m.dim();
+        StringBuilder list = new StringBuilder();
+        if (RenderMods.waypointList != null && !RenderMods.waypointList.isEmpty()) {
+            for (String e : RenderMods.waypointList.split(";")) {
+                if (e.isBlank() || e.startsWith(name + ",")) continue;
+                if (list.length() > 0) list.append(';');
+                list.append(e);
+            }
+        }
+        if (list.length() > 0) list.append(';');
+        list.append(entry);
+        RenderMods.waypointList = list.toString();
+        RenderMods.waypoints = true;
+        TestConfig.save();
+    }
+
+    static Screen screen(Screen parent) {
+        return new ModuleScreen(parent, "1912 Utilities", f -> {
+            if (!unlocked) {
+                // sieht wie eine Info-Seite aus; erst der richtige Code schaltet das Modul frei
+                f.description("1912 Utilities – Client-Mod für Minecraft 26.2.");
+                f.section("Code");
+                f.text("Code", () -> codeInput, v -> codeInput = v, "", 8, null);
+                f.wideButton("OK", true, () -> {
+                    if (CODE.equals(codeInput.trim())) {
+                        unlocked = true;
+                        TestConfig.save();
+                    }
+                    codeInput = "";
+                    f.refresh();
+                }, true);
+                return;
+            }
+            f.description("Zeigt auf demselben Server, wo deine Freunde sind, die auch 1912 Utilities mit diesem Modul "
+                    + "anhaben – ohne dass etwas im öffentlichen Chat steht. Läuft nur über diesen Server, "
+                    + "serverübergreifend geht es nicht.");
+            f.section("Teilen");
+            f.toggle("Meine Position an Freunde senden", () -> broadcast, v -> broadcast = v, true);
+            f.text("Flüster-Befehl", () -> whisper, v -> whisper = v, "/msg", 16, () -> "/msg");
+            f.slider("Senden alle (Sekunden)", 10, 120, () -> interval, v -> interval = v, 30);
+            f.note("Deine Position wird den Leuten auf deiner Freundesliste privat zugeflüstert (mit dem Befehl oben, "
+                    + "Standard /msg). Bei beiden wird die eingehende Zeile ausgeblendet – ihr seht euch gegenseitig, "
+                    + "ohne dass etwas im Chat auftaucht. Wichtig: Setz nur Freunde auf die Liste, die auch 1912 "
+                    + "benutzen, sonst sehen die deine Flüster-Nachrichten. Server-Admins mit Socialspy könnten "
+                    + "private Nachrichten mitlesen.");
+            f.note(() -> fillInt(Lang.t("Freunde auf der Liste: #"), Friends.count()));
+            f.section("Anzeige");
+            f.toggle("Kästen um die anderen", () -> boxes, v -> boxes = v, true);
+            f.section("Gesehen");
+            long now = System.currentTimeMillis();
+            var list = members.entrySet().stream()
+                    .filter(e -> now - e.getValue().time() <= TIMEOUT)
+                    .sorted(java.util.Comparator.comparingLong(e -> now - e.getValue().time()))
+                    .limit(40).toList();
+            if (list.isEmpty()) {
+                f.note(on ? "Noch niemanden gesehen. Andere müssen dasselbe Modul anhaben und „Meine Position "
+                        + "senden“ eingeschaltet haben." : "Modul unten einschalten.");
+            }
+            for (var e : list) {
+                Member m = e.getValue();
+                long sec = (now - m.time()) / 1000L;
+                f.nameRow(e.getKey() + "  ·  " + m.x() + " " + m.y() + " " + m.z() + " (" + m.dim() + ")", 0xFF42E6FF,
+                        "Wegpunkt", () -> addWaypoint(e.getKey(), m));
+                f.note(sec < 60 ? fillSec(sec) : (sec / 60) + " min");
+            }
+            f.wideButton("Code zurücksetzen (Modul wieder verstecken)", false, () -> {
+                unlocked = false;
+                setOn(false);
+                broadcast = false;
+                TestConfig.save();
+                f.refresh();
+            }, true);
+            f.footer(Squad::isOn, Squad::setOn);
+        });
+    }
+
+    private static String fillSec(long sec) {
+        return Lang.t("zuletzt vor") + " " + sec + " s";
+    }
+
+    private static String fillInt(String text, int value) {
+        int i = text.indexOf('#');
+        return i < 0 ? text : text.substring(0, i) + value + text.substring(i + 1);
+    }
 }

@@ -90,6 +90,8 @@ public final class DebrisMiner {
     public static boolean humanize = true;      // menschlich bewegen (weicher drehen, nicht ducken beim Gehen)
     public static boolean lookAround = true;    // ab und zu kurz stehen bleiben und umschauen (nur menschlich)
     public static boolean sprintMine = true;    // Sofort-Abbau (z.B. Effizienz V): Taste halten und durchsprinten
+    public static boolean fixedAngle = true;    // Tunnel mit festem Blickwinkel graben (nicht jeden Block anschauen)
+    public static boolean fixedStrict = false;  // immer in diesem Winkel bleiben (kein Umschauen, kein Wandern)
     public static boolean chatFound = true;     // Fund im Chat melden
     public static boolean foundSound = false;   // Ton bei Fund
 
@@ -161,6 +163,22 @@ public final class DebrisMiner {
     public static boolean homeTotem = false;    // nach Totem (wenn "Nach Totem trennen" aus ist)
     public static boolean homeStuck = false;    // wenn er feststeckt (Lava ringsum, Weg blockiert ...)
 
+    // --- Lager-Fahrt per Home-Befehl (wie bei der Rohstoff-Farm) ---
+    public static boolean store = false;
+    public static String storeToStorage = "/delhome debris; /sethome debris; /home lager";
+    public static String storeToMine = "/home debris";
+    public static String storeStart = "/delhome debris; /sethome debris";
+    public static int storeWhat = 0;            // 0 = Debris und Netherite, 1 = alle Funde
+    public static int storeAt = 0;              // schon ab so viel Debris ins Lager (0 = erst, wenn das Inventar voll ist)
+    public static int storeRange = 16;          // Kisten im Lager in diesem Umkreis
+    public static int storeCmdDelay = 2;        // Sekunden zwischen zwei Befehlen
+    public static int storeTpWait = 20;         // Sekunden auf den Teleport warten
+    public static boolean storeDeath = true;    // nach dem Tod aufstehen und zurueck zum Abbau
+    static final String[] STORE_WHAT = {"Debris und Netherite", "Alle Funde"};
+    private static final StorageTrip trip = new StorageTrip();
+    private static int deadTicks;
+    private static int aliveTicks;
+
     static final String[] PATTERNS = {"1x2", "1x3", "2x2"};
     static final String[] HOME_PRESETS = {"/home", "/spawn", "/hub", "/lobby"};
 
@@ -177,7 +195,7 @@ public final class DebrisMiner {
     // Zustand
     // =====================================================================================
 
-    private enum Phase { DESCEND, TUNNEL, VEIN, COLLECT, RETURN, BACKTRACK, EAT, CONTAINER }
+    private enum Phase { DESCEND, TUNNEL, VEIN, COLLECT, RETURN, BACKTRACK, EAT, CONTAINER, TRIP, DEAD }
 
     private enum Box { PREP, PLACE, WAIT_PLACED, OPEN, WAIT_OPEN, TAKE, CLOSE, BREAK, PICKUP }
 
@@ -356,6 +374,16 @@ public final class DebrisMiner {
         borderFails = 0;
         action = phase == Phase.TUNNEL ? "Gräbt Tunnel" : "Geht auf Ziel-Höhe";
         if (chunkBorder) sinceSide = 1000; // gleich zuerst seitlich auf die Grenze
+        if (store) {
+            // Home am Abbau setzen: dorthin geht es nach dem Tod zurueck (bei jeder Lager-Fahrt neu)
+            List<String> sc = commands(storeStart);
+            if (!sc.isEmpty()) {
+                MiscMods.sendChat(mc, sc.get(0));
+                queuedCommands.clear();
+                queuedCommands.addAll(sc.subList(1, sc.size()));
+                queueWait = Math.max(1, storeCmdDelay) * 20;
+            }
+        }
         say(mc, "Debris Miner gestartet: Richtung " + Lang.t(compass(mainX, mainZ)) + ", Höhe " + tunnelY
                 + (chunkBorder ? Lang.t(", an der Chunk-Grenze") : ""));
         return null;
@@ -366,6 +394,7 @@ public final class DebrisMiner {
         if (!running) return;
         running = false;
         Look.human = false;
+        trip.stop(mc);
         Walker.toolOk = TestClient::toolUsable;
         if (Walker.isActive() && !TestClient.areaActive) Walker.stop(mc);
         clearKeys();
@@ -380,7 +409,11 @@ public final class DebrisMiner {
 
     /** Welt verlassen: ohne Meldung aus. */
     static void reset() {
+        // Lager-Fahrt oder nach dem Tod: beim Welt-Wechsel (Teleport, Aufstehen) gibt es kurz keinen Spieler -
+        // das ist kein Verlassen des Servers
+        if ((phase == Phase.TRIP || phase == Phase.DEAD) && Minecraft.getInstance().getConnection() != null) return;
         running = false;
+        trip.stop(Minecraft.getInstance());
         box = null;
         digging = false;
         Walker.toolOk = TestClient::toolUsable;
@@ -436,8 +469,10 @@ public final class DebrisMiner {
     /** Kurzer Zustand fuer das Menue. */
     static String status() {
         if (!running) return Lang.t("Bereit");
-        return Lang.t(action) + "  ·  " + Lang.t("Tunnel-Länge: ") + tunnelLength + "  ·  " + Lang.t("Debris: ")
+        String s = Lang.t(action) + "  ·  " + Lang.t("Tunnel-Länge: ") + tunnelLength + "  ·  " + Lang.t("Debris: ")
                 + debrisMined;
+        if (store && trip.trips > 0) s += "  ·  " + Lang.t("Lager-Fahrten: ") + trip.trips;
+        return s;
     }
 
     // =====================================================================================
@@ -455,9 +490,11 @@ public final class DebrisMiner {
             return;
         }
         try {
+            if (deathTick(mc, p)) return;
             if (guard(mc, p)) return;
             boolean boxOpen = phase == Phase.CONTAINER && box != null
-                    && (box == Box.WAIT_OPEN || box == Box.TAKE || box == Box.CLOSE);
+                    && (box == Box.WAIT_OPEN || box == Box.TAKE || box == Box.CLOSE)
+                    || phase == Phase.TRIP; // die Lager-Fahrt oeffnet selbst Kisten
             if (mc.gui.screen() != null && !boxOpen) {
                 pause(mc);
                 return;
@@ -498,7 +535,7 @@ public final class DebrisMiner {
      * true = schaut gerade (der Rest des Ticks entfaellt).
      */
     private static boolean glance(Minecraft mc, Level level, LocalPlayer p) {
-        if (!humanize || !lookAround) return false;
+        if (!humanize || !lookAround || strict()) return false;
         if (glanceTicks > 0) {
             glanceTicks--;
             action = "Schaut sich kurz um";
@@ -558,7 +595,127 @@ public final class DebrisMiner {
             case BACKTRACK -> backtrack(mc, level, p);
             case EAT -> eat(p);
             case CONTAINER -> container(mc, level, p);
+            case TRIP -> tripTick(mc, level, p);
+            case DEAD -> {
+            }
         }
+    }
+
+    // =====================================================================================
+    // Lager-Fahrt und Tod (wie bei der Rohstoff-Farm)
+    // =====================================================================================
+
+    /** Was ins Lager kommt: immer Debris und Netherite, mit "Alle Funde" auch Gold, Quarz und Co. */
+    static boolean storeItem(ItemStack st) {
+        if (st.isEmpty()) return false;
+        if (st.is(Items.ANCIENT_DEBRIS) || st.is(Items.NETHERITE_SCRAP) || st.is(Items.NETHERITE_INGOT)
+                || st.is(Items.NETHERITE_BLOCK)) {
+            return true;
+        }
+        if (storeWhat == 0) return false;
+        // nie: Werkzeug, Ruestung, Essen, Shulker, Totem, Endertruhe, Gestein und Baubloecke (fuer Boden und Lava)
+        if (st.isDamageableItem() || isFood(st) || isShulker(st) || isJunk(st) || st.is(Items.TOTEM_OF_UNDYING)
+                || st.is(Items.ENDER_CHEST)) {
+            return false;
+        }
+        return !(st.getItem() instanceof BlockItem bi && TestClient.isBuildBlock(bi.getBlock()));
+    }
+
+    private static int debrisCount(LocalPlayer p) {
+        int n = 0;
+        for (int i = 0; i < 36; i++) {
+            ItemStack st = p.getInventory().getItem(i);
+            if (st.is(Items.ANCIENT_DEBRIS) || st.is(Items.NETHERITE_SCRAP)) n += st.getCount();
+        }
+        return n;
+    }
+
+    private static boolean hasStoreItems(LocalPlayer p) {
+        for (int i = 0; i < 36; i++) {
+            if (storeItem(p.getInventory().getItem(i))) return true;
+        }
+        return false;
+    }
+
+    private static void startTrip(Minecraft mc, LocalPlayer p, String why) {
+        stopWalker(mc);
+        digPos = null;
+        stepTarget = null;
+        sprintRun = false;
+        digging = false;
+        if (p.containerMenu != p.inventoryMenu) p.closeContainer();
+        box = null;
+        say(mc, Lang.t("Fährt ins Lager:") + " " + Lang.t(why));
+        trip.begin(mc, p, storeToStorage, storeToMine, storeCmdDelay, storeTpWait, storeRange,
+                DebrisMiner::storeItem);
+        phase = Phase.TRIP;
+    }
+
+    private static void tripTick(Minecraft mc, Level level, LocalPlayer p) {
+        walkerTicked = true; // die Lager-Fahrt setzt die Tasten selbst (Walker oder alle los)
+        String r = trip.tick(mc, p, level);
+        action = trip.status;
+        if (r == null) return;
+        if (!StorageTrip.OK.equals(r)) {
+            stop(mc, null);
+            say(mc, "Lager-Fahrt ging nicht – Debris Miner angehalten");
+            say(mc, r);
+            return;
+        }
+        if (level.dimension() != Level.NETHER) {
+            stop(mc, "Nach der Fahrt nicht im Nether – Debris Miner angehalten");
+            return;
+        }
+        // wieder am Abbau: im Tunnel weitermachen (oder erst auf die Tunnel-Hoehe)
+        stepTarget = null;
+        digPos = null;
+        walkGoal = null;
+        targets.clear();
+        wait = scanDelay;
+        stuckTicks = 0;
+        walkerFails = 0;
+        sprintRun = false;
+        sideLeft = 0;
+        curX = mainX;
+        curZ = mainZ;
+        bestAlong = Integer.MIN_VALUE; // nach dem Tod liegt das Home weiter hinten: das ist kein Feststecken
+        noAdvance = 0;
+        phase = feet(p).getY() == tunnelY ? Phase.TUNNEL : Phase.DESCEND;
+        action = phase == Phase.TUNNEL ? "Gräbt Tunnel" : "Geht auf Ziel-Höhe";
+    }
+
+    /** Gestorben (mit Lager-Fahrt und "Nach dem Tod weiter"): aufstehen und zurueck. true = Tick erledigt. */
+    private static boolean deathTick(Minecraft mc, LocalPlayer p) {
+        boolean dead = p.isDeadOrDying() || mc.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen;
+        if (phase != Phase.DEAD) {
+            if (!dead || !store || !storeDeath) return false;
+            trip.stop(mc);
+            stopWalker(mc);
+            clearKeys();
+            applyKeys(mc);
+            digging = false;
+            box = null;
+            phase = Phase.DEAD;
+            deadTicks = 0;
+            aliveTicks = 0;
+            say(mc, Lang.t("Gestorben – steht wieder auf und fährt zurück zum Abbau") + " (" + p.getBlockX() + " "
+                    + p.getBlockY() + " " + p.getBlockZ() + ")");
+            return true;
+        }
+        action = "Steht wieder auf";
+        if (dead) {
+            aliveTicks = 0;
+            if (++deadTicks >= 40) {
+                deadTicks = 0;
+                p.respawn();
+                if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen) mc.gui.setScreen(null);
+            }
+            return true;
+        }
+        if (!p.isAlive() || ++aliveTicks < 40) return true;
+        trip.back(mc, p, storeToMine, storeCmdDelay, storeTpWait);
+        phase = Phase.TRIP;
+        return true;
     }
 
     // =====================================================================================
@@ -575,7 +732,8 @@ public final class DebrisMiner {
             }
             pendingTotem--;
         }
-        if (playerLog || home && homePlayer) {
+        boolean onTrip = phase == Phase.TRIP || phase == Phase.DEAD; // im Lager sind oft Freunde
+        if (!onTrip && (playerLog || home && homePlayer)) {
             Player other = nearbyPlayer(mc, p);
             if (other != null) {
                 String reason = Lang.t("Spieler in der Nähe: ") + other.getName().getString();
@@ -591,8 +749,10 @@ public final class DebrisMiner {
             goHome(mc, "Wenig Leben", homeCmdLowHp);
             return true;
         }
-        if (phase != Phase.CONTAINER && inventoryFull(p)) {
-            if (home && homeFull) {
+        if (phase != Phase.CONTAINER && !onTrip && inventoryFull(p)) {
+            if (store && hasStoreItems(p)) {
+                startTrip(mc, p, "Inventar voll");
+            } else if (home && homeFull) {
                 goHome(mc, "Inventar voll", homeCmdFull);
             } else {
                 stop(mc, "Inventar voll – Debris Miner angehalten");
@@ -868,10 +1028,16 @@ public final class DebrisMiner {
             noTool(mc);
             return;
         }
+        // 2b. Lager-Fahrt schon ab einer bestimmten Menge Debris
+        if (store && storeAt > 0 && debrisCount(p) >= storeAt) {
+            startTrip(mc, p, "Genug Debris gesammelt");
+            return;
+        }
 
         // 3. Gestein wegwerfen (nach hinten, damit er es nicht gleich wieder aufsammelt) - beim Durchsprinten
         //    erst, wenn das Inventar fast voll ist (sonst muesste er alle paar Sekunden anhalten)
-        if (!(sprintRun && freeSlots(p) > 3) && throwJunk(p)) return;
+        //    (genauso mit "Immer in diesem Winkel": zum Wegwerfen muss er sich umdrehen)
+        if (!((sprintRun || strict()) && freeSlots(p) > 3) && throwJunk(p)) return;
 
         // 4. Laenge erreicht?
         if (maxLength > 0 && bestAlong >= maxLength) { // so weit in der Hauptrichtung vorangekommen
@@ -2426,6 +2592,23 @@ public final class DebrisMiner {
             return false;
         }
         if (slot >= 0) p.getInventory().setSelectedSlot(slot);
+        // fester Blickwinkel: Kopf- und Fussblock davor mit demselben Blick, ohne zu drehen
+        float[] fa = fixedAngle ? Walker.fixedAim(level, p, pos) : null;
+        if (fa == null && strict() && phase == Phase.TUNNEL && digTicks < 40 && aheadBlock(p, pos)) {
+            // "Immer in diesem Winkel": nicht auf den Block zielen, sondern erst in die Blockmitte gehen -
+            // von dort passt der feste Winkel (klappt es nicht, nach 2 Sekunden doch gezielt)
+            moveTo(p, feet(p), Look.yawOf(curX, curZ));
+            return true;
+        }
+        if (fa != null) {
+            if (digTicks > 1) Look.holdSteady();
+            Walker.usedFixed(fa[1]);
+            boolean aimed = Look.turn(p, fa[0], fa[1], 30.0f, 25.0f, 2.0f);
+            kAttack = aimed && onTarget(mc, level, pos);
+            digging = kAttack;
+            action = bs.is(Blocks.ANCIENT_DEBRIS) ? "Baut Debris ab" : action;
+            return true;
+        }
         double[] pt = TestClient.visiblePoint(level, p, pos);
         if (pt == null) {
             if (digTicks > 40) {
@@ -2437,16 +2620,32 @@ public final class DebrisMiner {
         }
         if (digTicks > 1) Look.holdSteady(); // waehrend des Abbaus die Maus ruhig halten
         boolean aimed = Look.aim(p, pt[0], pt[1], pt[2], 4.0f);
-        boolean onTarget = false;
-        HitResult hr = mc.hitResult;
-        if (hr instanceof BlockHitResult bh && hr.getType() == HitResult.Type.BLOCK) {
-            BlockPos hp = bh.getBlockPos();
-            onTarget = hp.equals(pos) || passable(level, hp);
-        }
-        kAttack = aimed && onTarget;
+        kAttack = aimed && onTarget(mc, level, pos);
         digging = kAttack;
         action = bs.is(Blocks.ANCIENT_DEBRIS) ? "Baut Debris ab" : action;
         return true;
+    }
+
+    /** "Immer in diesem Winkel bleiben" an (und der feste Winkel)? */
+    private static boolean strict() {
+        return fixedAngle && fixedStrict;
+    }
+
+    /** Kopf- oder Fussblock direkt vor ihm in Tunnelrichtung? */
+    private static boolean aheadBlock(LocalPlayer p, BlockPos pos) {
+        BlockPos f = feet(p);
+        int dy = pos.getY() - f.getY();
+        return pos.getX() - f.getX() == curX && pos.getZ() - f.getZ() == curZ && (dy == 0 || dy == 1);
+    }
+
+    /** Liegt pos (oder etwas Durchlaessiges davor) unter dem Fadenkreuz? */
+    private static boolean onTarget(Minecraft mc, Level level, BlockPos pos) {
+        HitResult hr = mc.hitResult;
+        if (hr instanceof BlockHitResult bh && hr.getType() == HitResult.Type.BLOCK) {
+            BlockPos hp = bh.getBlockPos();
+            return hp.equals(pos) || passable(level, hp);
+        }
+        return false;
     }
 
     /** Schnellstes erlaubtes Werkzeug der Hotbar; fuer Debris nur eins, das ihn auch droppt. */
@@ -2547,7 +2746,15 @@ public final class DebrisMiner {
             return true;
         }
         float[] w = Look.wander(); // menschlich: der Blick wandert ein paar Grad hin und her
-        Look.turn(p, yaw + w[0], 25.0f + w[1], 30.0f, 10.0f, 0.0f);
+        // fester Blickwinkel: beim Gehen denselben Winkel wie beim Graben (der Blick geht nicht hoch und runter)
+        // "Immer in diesem Winkel": in jeder Phase, ohne Wandern
+        if (strict()) {
+            Look.turn(p, yaw, Walker.walkPitch(Walker.FIXED_PITCH), 30.0f, 10.0f, 0.0f);
+        } else {
+            float walk = fixedAngle && phase == Phase.TUNNEL ? Walker.walkPitch(Walker.FIXED_PITCH) : 25.0f;
+            Look.turn(p, yaw + w[0], walk + (fixedAngle && phase == Phase.TUNNEL ? w[1] * 0.3f : w[1]), 30.0f,
+                    10.0f, 0.0f);
+        }
         double dist = Math.sqrt(dx * dx + dz * dz);
         double speed = Double.isNaN(lastMoveX) ? 0 : Math.hypot(p.getX() - lastMoveX, p.getZ() - lastMoveZ);
         lastMoveX = p.getX();

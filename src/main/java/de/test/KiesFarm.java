@@ -556,6 +556,7 @@ public final class KiesFarm {
     /** Aus ClientPacketListenerMixin (Haupt-Thread): der Server hat den Spieler versetzt. */
     public static void onTeleportPacket() {
         tpPacketAt = tickCounter;
+        StorageTrip.tpPacketAt = System.currentTimeMillis(); // auch fuer die Lager-Fahrt von Debris/Tunnel Miner
     }
 
     // =====================================================================================
@@ -1921,6 +1922,12 @@ public final class KiesFarm {
             f.toggle("Blöcke setzen", () -> Walker.allowPlace, v -> Walker.allowPlace = v, true);
             f.toggle("Über Lücken springen", () -> Walker.allowParkour, v -> Walker.allowParkour = v, true);
             f.toggle("Sprinten", () -> Walker.sprint, v -> Walker.sprint = v, true);
+            f.toggle("Fester Blickwinkel beim Graben", () -> Walker.fixedDig, v -> Walker.fixedDig = v, true);
+            f.toggle("Immer in diesem Winkel bleiben", () -> Walker.fixedStrict, v -> Walker.fixedStrict = v, false);
+            f.note("Fester Blickwinkel: Muss er unterwegs Kopf- und Fußblock vor sich abbauen, schaut er etwa 32° "
+                    + "nach unten geradeaus und nimmt beide, ohne die Maus zu bewegen. „Immer in diesem Winkel "
+                    + "bleiben“: auch beim Laufen bleibt der Blick so. Die Blöcke, die er farmt, schaut er weiter "
+                    + "einzeln an, sonst kommt er nicht an sie heran.");
             f.slider("Max. Fallhöhe", 1, 10, () -> Walker.maxFall, v -> Walker.maxFall = v, 3);
             f.toggle("Weg anzeigen", () -> Walker.showPath, v -> Walker.showPath = v, true);
             f.toggle("Von der Seite zuschauen (Free Look)", () -> RenderMods.freeLook, v -> {
@@ -1958,5 +1965,471 @@ public final class KiesFarm {
                 if (v != enabled) toggle();
             });
         });
+    }
+}
+
+/**
+ * Lager-Fahrt per Home-Befehl - dasselbe wie bei der Rohstoff-Farm, fuer den Debris Miner und den Tunnel Miner:
+ * Befehle ins Lager schicken (z.B. Home am Abbau setzen und ins Lager), auf den Teleport warten, alles Gewuenschte
+ * in leere Kisten oder Kisten mit genau diesen Sachen legen, Befehle zurueck schicken, auf den Teleport warten.
+ * Ein Objekt pro Bot. tick() gibt null zurueck, solange es laeuft, OK, wenn er wieder am Abbau ist, sonst den Grund,
+ * warum es nicht geht.
+ */
+final class StorageTrip {
+    static final String OK = "ok";
+
+    private enum Step { TO_STORAGE, WAIT_STORAGE, DEPOSIT, TO_MINE, WAIT_MINE }
+
+    private static final long BAD_MS = 10 * 60_000L;   // volle/fremde Kiste so lange auslassen
+    /** Zeit (ms) des letzten Positions-Pakets vom Server (Teleport-Erkennung, aus ClientPacketListenerMixin). */
+    static volatile long tpPacketAt = -1;
+
+    private Step step;
+    private boolean active;
+    private String toStorage = "";
+    private String toMine = "";
+    private int cmdDelay = 2;
+    private int tpWait = 20;
+    private int range = 16;
+    private java.util.function.Predicate<ItemStack> what = st -> false;
+
+    // Befehle und Teleport
+    private final List<String> cmds = new ArrayList<>();
+    private int cmdIndex;
+    private int cmdWait;
+    private Vec3 cmdFrom;
+    private String cmdDim = "";
+    private long cmdSentAt = -1;
+    private int tpTicks;
+    private int settleTicks;
+    private int tpTries;
+
+    // Kisten
+    private final Map<Long, Long> bad = new HashMap<>();
+    private BlockPos chest;
+    private BlockPos lastChest;
+    private int openWait;
+    private int chestTries;
+    private int menuId = -1;
+    private int menuWait;
+    private int clickWait;
+    private int foreignTicks;
+    private int searchWait;
+    private long arrivedAt;
+    private long lastProgress;
+    private int before;
+
+    /** In dieser Fahrt eingelagert (Anzahl Items) und in allen Fahrten zusammen. */
+    int stored;
+    int storedTotal;
+    int trips;
+    String status = "";
+
+    boolean active() {
+        return active;
+    }
+
+    /** Ins Lager und zurueck. */
+    void begin(Minecraft mc, LocalPlayer p, String toStorage, String toMine, int cmdDelay, int tpWait, int range,
+            java.util.function.Predicate<ItemStack> what) {
+        this.toStorage = toStorage == null ? "" : toStorage;
+        this.toMine = toMine == null ? "" : toMine;
+        this.cmdDelay = cmdDelay;
+        this.tpWait = tpWait;
+        this.range = range;
+        this.what = what;
+        active = true;
+        stored = 0;
+        tpTries = 0;
+        commands(mc, p, this.toStorage, Step.TO_STORAGE);
+    }
+
+    /** Nur zurueck zum Abbau (z.B. nach dem Tod). */
+    void back(Minecraft mc, LocalPlayer p, String toMine, int cmdDelay, int tpWait) {
+        this.toMine = toMine == null ? "" : toMine;
+        this.cmdDelay = cmdDelay;
+        this.tpWait = tpWait;
+        active = true;
+        tpTries = 0;
+        commands(mc, p, this.toMine, Step.TO_MINE);
+    }
+
+    void stop(Minecraft mc) {
+        if (!active) return;
+        active = false;
+        Walker.noGrief = false;
+        if (Walker.isActive()) Walker.stop(mc);
+        LocalPlayer p = mc.player;
+        if (p != null && p.containerMenu != p.inventoryMenu) p.closeContainer();
+        chest = null;
+    }
+
+    private void commands(Minecraft mc, LocalPlayer p, String raw, Step next) {
+        cmds.clear();
+        cmds.addAll(DebrisMiner.commands(raw));
+        cmdIndex = 0;
+        cmdWait = 10; // erst kurz stillstehen
+        cmdFrom = p.position();
+        cmdDim = dim(mc);
+        cmdSentAt = -1;
+        tpTicks = 0;
+        settleTicks = 0;
+        step = next;
+        if (Walker.isActive()) Walker.stop(mc);
+    }
+
+    private static String dim(Minecraft mc) {
+        return mc.level != null ? mc.level.dimension().identifier().toString() : "";
+    }
+
+    String tick(Minecraft mc, LocalPlayer p, Level level) {
+        if (!active) return OK;
+        String r;
+        switch (step) {
+            case TO_STORAGE, TO_MINE -> r = send(mc, p);
+            case WAIT_STORAGE, WAIT_MINE -> r = waitTeleport(mc, p);
+            default -> r = deposit(mc, p, level);
+        }
+        if (r != null) {
+            Walker.noGrief = false;
+            active = false;
+        }
+        return r;
+    }
+
+    private String send(Minecraft mc, LocalPlayer p) {
+        TestClient.releaseKeys(mc);
+        status = step == Step.TO_STORAGE ? "Fährt ins Lager" : "Fährt zurück zum Abbau";
+        if (cmdWait > 0) {
+            cmdWait--;
+            return null;
+        }
+        if (mc.gui.screen() != null && !(mc.gui.screen() instanceof DeathScreen)) {
+            if (p.containerMenu != p.inventoryMenu) p.closeContainer(); // offenes Fenster schluckt den Befehl
+            return null;
+        }
+        if (cmdIndex < cmds.size()) {
+            MiscMods.sendChat(mc, cmds.get(cmdIndex++));
+            cmdSentAt = System.currentTimeMillis();
+            cmdWait = Math.max(1, cmdDelay) * 20;
+            return null;
+        }
+        step = step == Step.TO_STORAGE ? Step.WAIT_STORAGE : Step.WAIT_MINE;
+        tpTicks = 0;
+        settleTicks = 0;
+        return null;
+    }
+
+    /** Welt gewechselt, weit weg, oder Positions-Paket nach dem Befehl und versetzt. Ohne Befehle: gleich da. */
+    private boolean teleported(Minecraft mc, LocalPlayer p) {
+        if (cmds.isEmpty()) return true;
+        if (!dim(mc).equals(cmdDim)) return true;
+        double d2 = p.position().distanceToSqr(cmdFrom);
+        if (d2 > 24 * 24) return true;
+        return cmdSentAt >= 0 && tpPacketAt >= cmdSentAt && d2 > 2.5 * 2.5;
+    }
+
+    private String waitTeleport(Minecraft mc, LocalPlayer p) {
+        TestClient.releaseKeys(mc);
+        status = "Wartet auf den Teleport";
+        tpTicks++;
+        if (teleported(mc, p)) {
+            if (++settleTicks < 30) return null; // Chunks laden lassen
+            tpTries = 0;
+            if (step == Step.WAIT_MINE) return OK;
+            Walker.noGrief = true; // im Lager nichts abbauen und nichts setzen
+            step = Step.DEPOSIT;
+            chest = null;
+            arrivedAt = System.currentTimeMillis();
+            lastProgress = arrivedAt;
+            before = count(p);
+            menuId = -1;
+            openWait = 0;
+            return null;
+        }
+        settleTicks = 0;
+        if (tpTicks < Math.max(5, tpWait) * 20) return null;
+        // kein Teleport: nie einfach weitermachen (sonst landen die Sachen in fremden Kisten) - Befehle nochmal
+        if (++tpTries > 3) return "Kein Teleport erkannt (Befehle prüfen)";
+        say(mc, "Kein Teleport – schickt die Befehle nochmal");
+        boolean storage = step == Step.WAIT_STORAGE;
+        Vec3 from = cmdFrom;
+        String fromDim = cmdDim;
+        commands(mc, p, storage ? toStorage : toMine, storage ? Step.TO_STORAGE : Step.TO_MINE);
+        if (storage && cmds.size() > 1) { // Home nicht noch einmal loeschen/setzen, nur der eigentliche Teleport
+            String last = cmds.get(cmds.size() - 1);
+            cmds.clear();
+            cmds.add(last);
+        }
+        cmdFrom = from;
+        cmdDim = fromDim;
+        return null;
+    }
+
+    private static void say(Minecraft mc, String text) {
+        if (mc.player != null) mc.player.sendSystemMessage(Lang.literal("1912: " + Lang.t(text)));
+    }
+
+    // ---------- Einlagern ----------
+
+    private int count(LocalPlayer p) {
+        int n = 0;
+        for (int i = 0; i < 36; i++) {
+            ItemStack st = p.getInventory().getItem(i);
+            if (!st.isEmpty() && what.test(st)) n += st.getCount();
+        }
+        return n;
+    }
+
+    private boolean hasDeposit(LocalPlayer p) {
+        return count(p) > 0;
+    }
+
+    private String deposit(Minecraft mc, LocalPlayer p, Level level) {
+        Screen sc = mc.gui.screen();
+        long now = System.currentTimeMillis();
+        if (sc instanceof AbstractContainerScreen<?> acs && acs.getMenu() != p.inventoryMenu) {
+            AbstractContainerMenu menu = acs.getMenu();
+            if (menu instanceof ChestMenu && chest != null && (menu.containerId == menuId || openWait > 0)) {
+                foreignTicks = 0;
+                status = "Lagert in die Kiste ein";
+                depositIn(p, level, menu);
+            } else if (++foreignTicks > 40) {
+                foreignTicks = 0;
+                p.closeContainer(); // nicht unsere Kiste (z.B. ein Menue vom Server)
+            }
+            lastProgress = now;
+            return null;
+        }
+        foreignTicks = 0;
+        if (sc != null && !(sc instanceof DeathScreen)) return null; // Chat o.ae. offen: warten
+        if (!hasDeposit(p)) {
+            stored = Math.max(0, before - count(p));
+            storedTotal += stored;
+            trips++;
+            say(mc, Lang.t("Lager-Fahrt fertig, eingelagert:") + " " + stored);
+            Walker.noGrief = false;
+            if (Walker.isActive()) Walker.stop(mc);
+            commands(mc, p, toMine, Step.TO_MINE);
+            return null;
+        }
+        if (chest == null) {
+            if (searchWait > 0) {
+                searchWait--;
+                TestClient.releaseKeys(mc);
+                return null;
+            }
+            chest = findChest(level, p);
+            chestTries = 0;
+            openWait = 0;
+            menuId = -1;
+            if (chest == null) {
+                searchWait = 20;
+                TestClient.releaseKeys(mc);
+                if (Walker.isActive()) Walker.stop(mc);
+                status = "Sucht Kisten";
+                // nach dem Teleport kommen die Chunks erst nach und nach; nach einer Minute: kein Platz
+                return now - arrivedAt > 60_000L ? "Keine freie Kiste im Lager" : null;
+            }
+            lastProgress = now;
+        }
+        Vec3 c = Vec3.atCenterOf(chest);
+        if (p.getEyePosition().distanceToSqr(c) > 4.0 * 4.0) {
+            status = "Läuft zur Kiste";
+            if (!Walker.isActive()) Walker.start(chest.getX(), chest.getY(), chest.getZ(), true);
+            String done;
+            try {
+                done = Walker.tick(mc, level, p);
+            } catch (RuntimeException | LinkageError e) {
+                Safe.report("Laufen", e);
+                done = "Fehler";
+            }
+            if (done != null) {
+                Walker.stop(mc);
+                if (!Walker.ARRIVED.equals(done) || p.getEyePosition().distanceToSqr(c) > 4.5 * 4.5) {
+                    markBad(level, chest); // nicht erreichbar: naechste Kiste
+                    chest = null;
+                }
+            }
+            watchdog(mc, level, now);
+            return null;
+        }
+        if (Walker.isActive()) Walker.stop(mc);
+        TestClient.releaseKeys(mc);
+        status = "Öffnet die Kiste";
+        if (!isStorage(level.getBlockState(chest).getBlock())) {
+            chest = null; // Kiste ist weg
+            return null;
+        }
+        if (openWait > 0) {
+            if (--openWait == 0 && ++chestTries >= 3) {
+                markBad(level, chest); // geht nicht auf
+                chest = null;
+            }
+            watchdog(mc, level, now);
+            return null;
+        }
+        if (p.isShiftKeyDown()) return null; // geduckt wuerde er etwas auf die Kiste setzen
+        if (Look.aim(p, c.x, c.y, c.z, 10.0f) && mc.gameMode != null) {
+            Direction face = faceToward(p, c);
+            Vec3 hitAt = c.add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
+            mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(hitAt, face, chest, false));
+            p.swing(InteractionHand.MAIN_HAND);
+            openWait = 30;
+            menuId = -1;
+        }
+        watchdog(mc, level, now);
+        return null;
+    }
+
+    /** Eine Kiste, die nicht klappt, nach 30 Sekunden auslassen. */
+    private void watchdog(Minecraft mc, Level level, long now) {
+        if (now - lastProgress < 30_000L) return;
+        lastProgress = now;
+        say(mc, "Kommt an die Kiste nicht ran – nimmt die nächste");
+        if (chest != null) markBad(level, chest);
+        chest = null;
+        if (Walker.isActive()) Walker.stop(mc);
+    }
+
+    /** In der offenen Kiste einlagern, ein Klick pro Schritt. Fremde Sachen darin: nicht unsere Kiste. */
+    private void depositIn(LocalPlayer p, Level level, AbstractContainerMenu menu) {
+        if (menu.containerId != menuId) {
+            menuId = menu.containerId;
+            openWait = 0;
+            menuWait = 5; // erst warten, bis der Inhalt angekommen ist
+            clickWait = 0;
+            return;
+        }
+        if (menuWait > 0) {
+            menuWait--;
+            return;
+        }
+        if (clickWait > 0) {
+            clickWait--;
+            return;
+        }
+        if (!menu.getCarried().isEmpty()) { // sollte nie passieren: zurueck ins Inventar
+            PlayerMods.clickIn(p, menu.containerId, freeInvSlot(menu, menu.getCarried()), 0, "PICKUP");
+            clickWait = 2;
+            return;
+        }
+        for (Slot s : menu.slots) {
+            if (!(s.container instanceof Inventory) && s.hasItem() && !what.test(s.getItem())) {
+                markBad(level, chest); // fremde Sachen drin
+                chest = null;
+                p.closeContainer();
+                return;
+            }
+        }
+        for (Slot s : menu.slots) {
+            if (!(s.container instanceof Inventory) || s.getContainerSlot() >= 36) continue;
+            ItemStack st = s.getItem();
+            if (st.isEmpty() || !what.test(st)) continue;
+            if (roomFor(menu, st) == null) {
+                markBad(level, chest); // voll
+                chest = null;
+                p.closeContainer();
+                return;
+            }
+            PlayerMods.clickIn(p, menu.containerId, s.index, 0, "QUICK_MOVE");
+            clickWait = 2;
+            return;
+        }
+        lastChest = chest; // hatte noch Platz: beim naechsten Mal zuerst sie
+        chest = null;
+        p.closeContainer();
+    }
+
+    private static Slot roomFor(AbstractContainerMenu menu, ItemStack want) {
+        Slot empty = null;
+        for (Slot s : menu.slots) {
+            if (s.container instanceof Inventory || !s.mayPlace(want)) continue;
+            ItemStack st = s.getItem();
+            if (st.isEmpty()) {
+                if (empty == null) empty = s;
+            } else if (ItemStack.isSameItemSameComponents(st, want) && st.getCount() < st.getMaxStackSize()) {
+                return s;
+            }
+        }
+        return empty;
+    }
+
+    private static int freeInvSlot(AbstractContainerMenu menu, ItemStack carried) {
+        int empty = -999;
+        for (Slot s : menu.slots) {
+            if (!(s.container instanceof Inventory) || s.getContainerSlot() >= 36) continue;
+            ItemStack st = s.getItem();
+            if (ItemStack.isSameItemSameComponents(st, carried) && st.getCount() < st.getMaxStackSize()) return s.index;
+            if (st.isEmpty() && empty == -999) empty = s.index;
+        }
+        return empty;
+    }
+
+    private static Direction faceToward(LocalPlayer p, Vec3 c) {
+        Vec3 e = p.getEyePosition();
+        double dx = e.x - c.x;
+        double dy = e.y - c.y;
+        double dz = e.z - c.z;
+        if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > Math.abs(dz)) return dy > 0 ? Direction.UP : Direction.DOWN;
+        if (Math.abs(dx) > Math.abs(dz)) return dx > 0 ? Direction.EAST : Direction.WEST;
+        return dz > 0 ? Direction.SOUTH : Direction.NORTH;
+    }
+
+    private static boolean isStorage(Block b) {
+        return b instanceof ChestBlock || b instanceof BarrelBlock;
+    }
+
+    private boolean isBad(BlockPos pos) {
+        Long t = bad.get(pos.asLong());
+        if (t == null) return false;
+        if (System.currentTimeMillis() - t > BAD_MS) {
+            bad.remove(pos.asLong());
+            return false;
+        }
+        return true;
+    }
+
+    private void markBad(Level level, BlockPos pos) {
+        if (pos == null) return;
+        long now = System.currentTimeMillis();
+        bad.put(pos.asLong(), now);
+        if (pos.equals(lastChest)) lastChest = null;
+        BlockState st = level.getBlockState(pos);
+        if (st.getBlock() instanceof ChestBlock && st.hasProperty(ChestBlock.TYPE)
+                && st.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
+            bad.put(pos.relative(ChestBlock.getConnectedDirection(st)).asLong(), now);
+        }
+    }
+
+    private static boolean openable(Level level, BlockPos q) {
+        return !(level.getBlockState(q).getBlock() instanceof ChestBlock) || !level.getBlockState(q.above()).isSolidRender();
+    }
+
+    /** Naechste Kiste (oder Fass) im Umkreis, die nicht als voll oder fremd markiert ist. */
+    private BlockPos findChest(Level level, LocalPlayer p) {
+        BlockPos c = p.blockPosition();
+        int r = Math.max(4, Math.min(32, range));
+        if (lastChest != null && !isBad(lastChest) && lastChest.distManhattan(c) <= 3 * r
+                && isStorage(level.getBlockState(lastChest).getBlock()) && openable(level, lastChest)) {
+            return lastChest;
+        }
+        BlockPos best = null;
+        double bestD = Double.MAX_VALUE;
+        Vec3 eye = p.getEyePosition();
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dy = -8; dy <= 8; dy++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    BlockPos q = c.offset(dx, dy, dz);
+                    if (!isStorage(level.getBlockState(q).getBlock()) || isBad(q) || !openable(level, q)) continue;
+                    double d = eye.distanceToSqr(Vec3.atCenterOf(q));
+                    if (d < bestD) {
+                        bestD = d;
+                        best = q.immutable();
+                    }
+                }
+            }
+        }
+        return best;
     }
 }

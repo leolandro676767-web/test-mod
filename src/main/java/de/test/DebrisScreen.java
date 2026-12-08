@@ -50,6 +50,9 @@ public class DebrisScreen extends Form {
         section("Bewegung");
         toggle("Menschlich bewegen", () -> DebrisMiner.humanize, v -> DebrisMiner.humanize = v, true);
         toggle("Ab und zu umschauen", () -> DebrisMiner.lookAround, v -> DebrisMiner.lookAround = v, true);
+        toggle("Fester Blickwinkel", () -> DebrisMiner.fixedAngle, v -> DebrisMiner.fixedAngle = v, true);
+        toggle("Immer in diesem Winkel bleiben", () -> DebrisMiner.fixedStrict, v -> DebrisMiner.fixedStrict = v,
+                false);
         toggle("Netherrack durchsprinten", () -> DebrisMiner.sprintMine, v -> DebrisMiner.sprintMine = v, true);
         note("Dreht sich weicher und nicht immer gleich schnell, mit einem leichten Zittern wie an der Maus. Beim "
                 + "Gehen wandert der Blick ein paar Grad, und nach jedem Block wartet er unterschiedlich lange. "
@@ -58,6 +61,16 @@ public class DebrisScreen extends Form {
         note("„Ab und zu umschauen“ (nur mit „Menschlich bewegen“): Alle 45 Sekunden bis 2 Minuten bleibt er im "
                 + "Tunnel kurz stehen, schaut zur Seite und macht dann weiter – nur, wenn keine Lava in der Nähe "
                 + "ist.");
+        note("„Fester Blickwinkel“: Er schaut nicht jeden Tunnelblock einzeln an, sondern bleibt wie ein Spieler "
+                + "mit etwa 32° nach unten geradeaus gerichtet. So trifft das Fadenkreuz erst den Kopfblock und durch "
+                + "das Loch gleich den Fußblock, ohne dass er die Maus bewegt; beim Weitergehen bleibt der Blick "
+                + "gleich. Nur für Debris, den obersten Block im 1x3-Tunnel und die rechte Hälfte im 2x2-Tunnel "
+                + "zielt er noch einzeln.");
+        note("„Immer in diesem Winkel bleiben“ (nur mit „Fester Blickwinkel“): Der Blick bleibt durchgehend "
+                + "gleich, auch beim Laufen, ohne Umschauen und ohne Wandern. Passt der Winkel für einen Tunnelblock "
+                + "nicht, geht er erst in die Blockmitte, statt den Block anzuschauen. Gestein wirft er erst weg, "
+                + "wenn das Inventar fast voll ist (dafür muss er sich umdrehen). Debris, Funde und Lava schaut er "
+                + "weiter an.");
         note("„Netherrack durchsprinten“: Baut dein Werkzeug Netherrack sofort ab (z.B. Effizienz V), hält er die "
                 + "Maustaste gedrückt und sprintet durch, mit festem Blick 19° nach unten. Bei 18° bis 20° trifft "
                 + "das Fadenkreuz beim Laufen erst den Fußblock weiter vorne und dann den Kopfblock, aber nie den "
@@ -159,6 +172,36 @@ public class DebrisScreen extends Form {
         toggle("Ignorieren, solange noch ein Totem da ist", () -> DebrisMiner.totemIgnoreSpare,
                 v -> DebrisMiner.totemIgnoreSpare = v, false);
 
+        section("Lager-Fahrt (Home-TP)");
+        toggle("Ins Lager fahren und einlagern", () -> DebrisMiner.store, v -> DebrisMiner.store = v, false);
+        text("Beim Start", () -> DebrisMiner.storeStart, v -> DebrisMiner.storeStart = v,
+                "/delhome debris; /sethome debris", 256, () -> "/delhome debris; /sethome debris");
+        text("Zum Lager", () -> DebrisMiner.storeToStorage, v -> DebrisMiner.storeToStorage = v,
+                "/delhome debris; /sethome debris; /home lager", 256,
+                () -> "/delhome debris; /sethome debris; /home lager");
+        text("Zurück zum Abbau", () -> DebrisMiner.storeToMine, v -> DebrisMiner.storeToMine = v, "/home debris",
+                256, () -> "/home debris");
+        choice("Was einlagern", DebrisMiner.STORE_WHAT, () -> DebrisMiner.storeWhat, v -> DebrisMiner.storeWhat = v,
+                0);
+        slider("Schon ab so viel Debris (0 = wenn voll)", 0, 64, () -> DebrisMiner.storeAt,
+                v -> DebrisMiner.storeAt = v, 0);
+        slider("Kisten im Umkreis (Blöcke)", 4, 32, () -> DebrisMiner.storeRange, v -> DebrisMiner.storeRange = v,
+                16);
+        slider("Pause zwischen Befehlen (Sekunden)", 1, 10, () -> DebrisMiner.storeCmdDelay,
+                v -> DebrisMiner.storeCmdDelay = v, 2);
+        slider("Auf den Teleport warten (Sekunden)", 5, 60, () -> DebrisMiner.storeTpWait,
+                v -> DebrisMiner.storeTpWait = v, 20);
+        toggle("Nach dem Tod aufstehen und weitermachen", () -> DebrisMiner.storeDeath,
+                v -> DebrisMiner.storeDeath = v, true);
+        note("Wie bei der Rohstoff-Farm: Ist das Inventar voll (oder hat er genug Debris), setzt er mit „Zum "
+                + "Lager“ ein Home am Abbau und fährt ins Lager. Dort legt er alles Gewünschte in leere Kisten oder "
+                + "Kisten, in denen nur solche Sachen liegen (Kisten mit fremden Sachen lässt er aus), und fährt mit "
+                + "„Zurück zum Abbau“ wieder hin. Den Teleport erkennt er; ohne Teleport schickt er die Befehle "
+                + "nochmal und hält nach dem dritten Versuch an. „Beim Start“ setzt das Home gleich am Anfang: "
+                + "Stirbt er, steht er wieder auf und fährt dorthin zurück. Mehrere Befehle mit ; trennen. "
+                + "„Alle Funde“: auch Gold, Quarz und Co., aber nie Werkzeug, Rüstung, Essen, Gestein, Baublöcke, "
+                + "Shulker oder Totems. Die Lager-Fahrt geht vor „Bei vollem Inventar“ im Rückzug.");
+
         section("Rückzug (Auto-Home)");
         toggle("Rückzug-Befehl senden", () -> DebrisMiner.home, v -> DebrisMiner.home = v, false);
         text("Befehl", () -> DebrisMiner.homeCommand, v -> DebrisMiner.homeCommand = v, "/home", 256,
@@ -255,6 +298,13 @@ class TunnelScreen extends Form {
         number("Max. Länge (0 = unbegrenzt)", () -> TunnelMiner.maxLength,
                 v -> TunnelMiner.maxLength = Math.max(0, v), 0);
         choice("Abbauen", TunnelMiner.METHODS, () -> TunnelMiner.method, v -> TunnelMiner.method = v, 0);
+        toggle("Immer in diesem Winkel bleiben", () -> TunnelMiner.fixedStrict, v -> TunnelMiner.fixedStrict = v,
+                false);
+        note("„Immer in diesem Winkel bleiben“ (nur mit „Fester Blickwinkel“): Der Blick bleibt durchgehend "
+                + "gleich, auch beim Gehen, ohne Wandern. Steht er zu nah an der Wand, geht er einen kleinen Schritt "
+                + "zurück, statt Block für Block zu zielen. Gestein wirft er erst weg, wenn das Inventar fast voll "
+                + "ist. Für Erze an Wand und Decke dreht er sich weiter; wer das nicht will, schaltet „Erze an Wand "
+                + "und Decke mitnehmen“ aus.");
         note("„Fester Blickwinkel“: Er hält die Taste gedrückt und bewegt die Maus nicht zu jedem Block. Beim "
                 + "1x2-Tunnel schaut er 19° nach unten: Das Fadenkreuz trifft erst den Kopfblock, dann durch das Loch "
                 + "den Fußblock und die Fußblöcke weiter vorne – aber nie den Boden. Er geht nach, sobald vorne Platz "
@@ -298,7 +348,31 @@ class TunnelScreen extends Form {
         slider("Essen bei Hunger", 1, 19, () -> TunnelMiner.eatHunger, v -> TunnelMiner.eatHunger = v, 14);
         toggle("Goldäpfel nicht essen", () -> TunnelMiner.keepGapples, v -> TunnelMiner.keepGapples = v, true);
         note("Weggeworfen werden nur volle Stapel, nach hinten. Ein paar Baublöcke (z.B. Bruchstein) behält er zum "
-                + "Zubauen von Löchern. Ist das Inventar voll, hält er an.");
+                + "Zubauen von Löchern. Ist das Inventar voll, hält er an (oder fährt ins Lager, siehe unten).");
+
+        section("Lager-Fahrt (Home-TP)");
+        toggle("Ins Lager fahren und einlagern", () -> TunnelMiner.store, v -> TunnelMiner.store = v, false);
+        text("Beim Start", () -> TunnelMiner.storeStart, v -> TunnelMiner.storeStart = v,
+                "/delhome tunnel; /sethome tunnel", 256, () -> "/delhome tunnel; /sethome tunnel");
+        text("Zum Lager", () -> TunnelMiner.storeToStorage, v -> TunnelMiner.storeToStorage = v,
+                "/delhome tunnel; /sethome tunnel; /home lager", 256,
+                () -> "/delhome tunnel; /sethome tunnel; /home lager");
+        text("Zurück zum Abbau", () -> TunnelMiner.storeToMine, v -> TunnelMiner.storeToMine = v, "/home tunnel",
+                256, () -> "/home tunnel");
+        slider("Kisten im Umkreis (Blöcke)", 4, 32, () -> TunnelMiner.storeRange, v -> TunnelMiner.storeRange = v,
+                16);
+        slider("Pause zwischen Befehlen (Sekunden)", 1, 10, () -> TunnelMiner.storeCmdDelay,
+                v -> TunnelMiner.storeCmdDelay = v, 2);
+        slider("Auf den Teleport warten (Sekunden)", 5, 60, () -> TunnelMiner.storeTpWait,
+                v -> TunnelMiner.storeTpWait = v, 20);
+        toggle("Nach dem Tod aufstehen und weitermachen", () -> TunnelMiner.storeDeath,
+                v -> TunnelMiner.storeDeath = v, true);
+        note("Wie bei der Rohstoff-Farm: Ist das Inventar voll, setzt er mit „Zum Lager“ ein Home am Tunnel und "
+                + "fährt ins Lager. Dort legt er alle Funde (Erze, Kohle, Diamanten und Co., aber nie Werkzeug, "
+                + "Rüstung, Essen, Gestein, Baublöcke, Shulker oder Totems) in leere Kisten oder Kisten, in denen nur "
+                + "solche Sachen liegen, und fährt mit „Zurück zum Abbau“ wieder hin. Ohne Teleport schickt er die "
+                + "Befehle nochmal und hält nach dem dritten Versuch an. „Beim Start“ setzt das Home gleich am "
+                + "Anfang: Stirbt er, steht er wieder auf und fährt dorthin zurück.");
 
         section("Werkzeug");
         toggle("Spitzhacke schonen", () -> TunnelMiner.toolGuard, v -> TunnelMiner.toolGuard = v, true);

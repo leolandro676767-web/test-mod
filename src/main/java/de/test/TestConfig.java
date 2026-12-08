@@ -188,6 +188,7 @@ public final class TestConfig {
         if ("1912 Client".equals(MiscMods.bookBotText)) MiscMods.bookBotText = "1912 Utilities";
         if ("1912 Client".equals(MiscMods.spamText)) MiscMods.spamText = "1912 Utilities";
         loadStatics(p, DebrisMiner.class, "dm.");
+        loadStatics(p, Squad.class, "sq.");
         loadStatics(p, TunnelMiner.class, "tm.");
         loadStatics(p, Friends.class, "fr.");
         loadStatics(p, KillAura.class, "ka.");
@@ -246,6 +247,8 @@ public final class TestConfig {
         }
         Walker.allowPlace = bool(p, "walkPlace", Walker.allowPlace);
         Walker.allowParkour = bool(p, "walkParkour", Walker.allowParkour);
+        Walker.fixedDig = bool(p, "walkFixedDig", Walker.fixedDig);
+        Walker.fixedStrict = bool(p, "walkFixedStrict", Walker.fixedStrict);
         Walker.sprint = bool(p, "walkSprint", Walker.sprint);
         Walker.showPath = bool(p, "walkShowPath", Walker.showPath);
         Walker.maxFall = Math.max(1, Math.min(10, num(p, "walkMaxFall", Walker.maxFall)));
@@ -410,6 +413,7 @@ public final class TestConfig {
         p.setProperty("rm.xrayBlocks", writeIds(RenderMods.xrayBlocks, BuiltInRegistries.BLOCK));
         saveStatics(p, MiscMods.class, "mm.");
         saveStatics(p, DebrisMiner.class, "dm.");
+        saveStatics(p, Squad.class, "sq.");
         saveStatics(p, TunnelMiner.class, "tm.");
         saveStatics(p, Friends.class, "fr.");
         saveStatics(p, KillAura.class, "ka.");
@@ -453,6 +457,8 @@ public final class TestConfig {
         p.setProperty("espBlockTypes", writeIds(Esp.blockTypes, BuiltInRegistries.BLOCK));
         p.setProperty("walkPlace", Boolean.toString(Walker.allowPlace));
         p.setProperty("walkParkour", Boolean.toString(Walker.allowParkour));
+        p.setProperty("walkFixedDig", Boolean.toString(Walker.fixedDig));
+        p.setProperty("walkFixedStrict", Boolean.toString(Walker.fixedStrict));
         p.setProperty("walkSprint", Boolean.toString(Walker.sprint));
         p.setProperty("walkShowPath", Boolean.toString(Walker.showPath));
         p.setProperty("walkMaxFall", Integer.toString(Walker.maxFall));

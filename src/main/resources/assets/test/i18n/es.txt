@@ -1990,3 +1990,59 @@
 2164	Guardar bases nuevas automáticamente
 2165	Automático: en cuanto se registra una base nueva o aparece una coincidencia nueva, se reescriben al momento basen_SERVER.json (todas las construcciones con su estado) y duplikate_SERVER.json (los resultados), con CSV también como .csv. Estos archivos siempre están al día. El botón «Comparar todo ahora y exportar» crea además los mismos archivos con fecha y hora en el nombre, que nunca se sobrescriben.
 2166	Un nombre como export_duplikate queda en la carpeta de Minecraft; también vale una ruta completa (p. ej. C:\Bases).
+2167	«Ángulo de vista fijo»: no mira cada bloque del túnel por separado, sino que, como un jugador, sigue mirando al frente unos 32° hacia abajo. Así la mira da primero en el bloque de la cabeza y, a través del hueco, enseguida en el de los pies, sin mover el ratón; al seguir andando la vista no cambia. Solo apunta por separado a los escombros ancestrales, al bloque superior en un túnel 1x3 y a la mitad derecha en un túnel 2x2.
+2168	Mantener siempre este ángulo
+2169	«Mantener siempre este ángulo» (solo con «Ángulo de vista fijo»): la vista se mantiene igual todo el tiempo, también al andar, sin mirar alrededor y sin desviarse. Si el ángulo no sirve para un bloque del túnel, primero va al centro del bloque en vez de mirarlo. Solo tira la piedra cuando el inventario está casi lleno (para eso tiene que darse la vuelta). Sigue mirando los escombros ancestrales, los hallazgos y la lava.
+2170	«Mantener siempre este ángulo» (solo con «Ángulo de vista fijo»): la vista se mantiene igual todo el tiempo, también al andar, sin desviarse. Si está demasiado cerca de la pared, da un pasito atrás en vez de apuntar bloque a bloque. Solo tira la piedra cuando el inventario está casi lleno. Para los minerales de paredes y techo sigue girándose; si no lo quieres, desactiva «Llevarse minerales de paredes y techo».
+2171	Ángulo de vista fijo al cavar
+2172	Ángulo de vista fijo: si por el camino tiene que romper el bloque de la cabeza y el de los pies que tiene delante, mira al frente unos 32° hacia abajo y rompe los dos sin mover el ratón. «Mantener siempre este ángulo»: la vista también se queda así al andar. Los bloques que farmea los sigue mirando uno a uno; si no, no llega a ellos.
+2173	/delhome debris; /sethome debris; /home lager
+2174	/home debris
+2175	/delhome debris; /sethome debris
+2176	Escombros y netherita
+2177	Todos los hallazgos
+2178	Viajes al almacén: 
+2179	Va al almacén:
+2180	El viaje al almacén falló – Debris Miner detenido
+2181	No está en el Nether tras el viaje – Debris Miner detenido
+2182	Suficientes escombros recogidos
+2183	Viaje al almacén (TP a home)
+2184	Ir al almacén y guardar
+2185	Al empezar
+2186	Qué guardar
+2187	Ya con esta cantidad de escombros (0 = cuando esté lleno)
+2188	Reaparecer tras morir y seguir
+2189	Como en la granja de recursos: cuando el inventario está lleno (o tiene suficientes escombros), pone un home en el sitio de minado con «Al almacén» y va al almacén. Allí mete todo lo deseado en cofres vacíos o en cofres que solo tienen esas cosas (se salta los cofres con cosas ajenas) y vuelve con «Volver a minar». Detecta el teletransporte; si no lo hay, vuelve a enviar los comandos y se detiene tras el tercer intento. «Al empezar» pone el home ya al principio: si muere, reaparece y vuelve allí. Separa varios comandos con ;. «Todos los hallazgos»: también oro, cuarzo y demás, pero nunca herramientas, armadura, comida, piedra, bloques de construcción, shulkers ni tótems. El viaje al almacén tiene prioridad sobre «Con el inventario lleno» de la retirada.
+2190	Solo tira pilas completas, hacia atrás. Guarda algunos bloques de construcción (p. ej. roca) para tapar agujeros. Con el inventario lleno se detiene (o va al almacén, ver abajo).
+2191	/delhome tunnel; /sethome tunnel
+2192	/delhome tunnel; /sethome tunnel; /home lager
+2193	/home tunnel
+2194	Como en la granja de recursos: con el inventario lleno, pone un home en el túnel con «Al almacén» y va al almacén. Allí mete todos los hallazgos (minerales, carbón, diamantes y demás, pero nunca herramientas, armadura, comida, piedra, bloques de construcción, shulkers ni tótems) en cofres vacíos o en cofres que solo tienen esas cosas, y vuelve con «Volver a minar». Si no hay teletransporte, vuelve a enviar los comandos y se detiene tras el tercer intento. «Al empezar» pone el home ya al principio: si muere, reaparece y vuelve allí.
+2195	No se detectó teletransporte (revisa los comandos)
+2196	Viaje al almacén terminado, guardado:
+2197	No hay cofre libre en el almacén
+2198	Inventario lleno – va al almacén
+2199	El viaje al almacén falló – Tunnel Miner detenido
+2200	Red 1912
+2201	1912 Utilities – mod de cliente para Minecraft 26.2.
+2202	Código
+2203	OK
+2204	Muestra en el mismo servidor dónde están otros jugadores que también usan 1912 Utilities con este módulo. Solo funciona a través de este servidor; no funciona entre servidores.
+2205	Compartir
+2206	Enviar mi posición
+2207	Enviar cada (segundos)
+2208	Para ver a los demás basta con mirar. «Enviar mi posición» envía tus coordenadas como un mensaje de chat corto con una marca: los demás usuarios de 1912 te ven entonces, pero los jugadores sin la mod ven esas marcas en el chat. Actívalo solo si te parece bien.
+2209	Marcos alrededor de los demás
+2210	Vistos
+2211	Aún no se ha visto a nadie. Los demás deben tener este mismo módulo activado y «Enviar mi posición» habilitado.
+2212	Activa el módulo abajo.
+2213	Punto de ruta
+2214	Restablecer código (ocultar el módulo de nuevo)
+2215	visto hace
+2216	Información
+2217	/msg
+2218	Muestra en el mismo servidor dónde están tus amigos que también usan 1912 Utilities con este módulo, sin que aparezca nada en el chat público. Solo funciona a través de este servidor; no entre servidores.
+2219	Enviar mi posición a los amigos
+2220	Comando de susurro
+2221	Tu posición se susurra en privado a las personas de tu lista de amigos (con el comando de arriba, por defecto /msg). En ambos lados la línea entrante se oculta: os veis sin que aparezca nada en el chat. Importante: pon en la lista solo a amigos que también usen 1912, de lo contrario verán tus susurros. Los administradores con socialspy podrían leer los mensajes privados.
+2222	Amigos en la lista: #

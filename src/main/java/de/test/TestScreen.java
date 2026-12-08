@@ -518,6 +518,7 @@ public class TestScreen extends Screen {
         misc.entries.add(open("Men\u00fc-Taste \u00e4ndern",
                 () -> new KeyBindsScreen(this, this.minecraft.options)));
         misc.entries.add(open("Profile", () -> new ProfileScreen(this)));
+        misc.entries.add(open("Info", () -> Squad.screen(this)));
         misc.entries.add(open("Tasten-\u00dcbersicht", () -> new BindsScreen(this)));
         misc.entries.add(new Entry(editMode ? "Anpassen fertig" : "Men\u00fc anpassen", null, () -> {
             editMode = !editMode;

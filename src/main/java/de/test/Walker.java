@@ -40,6 +40,10 @@ public final class Walker {
     // ---------- Einstellungen (Abbauen: TestClient.autoMine) ----------
 
     public static boolean allowPlace = true;
+    /** Rohstoff-Farm: Bloecke direkt voraus mit festem Blickwinkel abbauen (nicht jeden einzeln anschauen). */
+    public static boolean fixedDig = true;
+    /** Rohstoff-Farm: auch beim Laufen immer im festen Winkel bleiben (nur mit fixedDig). */
+    public static boolean fixedStrict = false;
     public static boolean allowParkour = true;
     public static boolean sprint = true;
     public static boolean showPath = true;
@@ -1117,6 +1121,77 @@ public final class Walker {
         return isOpenable(bs) && !bs.getValue(BlockStateProperties.OPEN);
     }
 
+    // ---------- Fester Blickwinkel beim Graben ----------
+
+    /** Bevorzugter Winkel nach unten: trifft von der Blockmitte aus erst den Kopf-, dann den Fussblock davor. */
+    static final float FIXED_PITCH = 32.0f;
+    /** Zuletzt mit festem Winkel gegraben (ms) und mit welchem: beim Weitergehen bleibt der Blick so. */
+    private static long fixedUntil;
+    private static float fixedLast = FIXED_PITCH;
+
+    /**
+     * Fester Blickwinkel fuer einen Block direkt vor ihm (Kopf- oder Fusshoehe, ein Feld weiter): wie ein Spieler,
+     * der beim Tunnelgraben schraeg nach unten schaut und die Maus nicht bewegt. Bei etwa 32 Grad trifft das
+     * Fadenkreuz erst den Kopfblock und, sobald der weg ist, durch das Loch die Oberseite des Fussblocks - ohne
+     * Drehen. Gerechnet wird mit dem echten Abstand zur Wand (Auge 0,1 ueber der Kopfblock-Unterkante bzw. unter
+     * der Fussblock-Oberkante, damit ein bisschen Zittern nichts ausmacht), und der Strahl wird geprueft.
+     * Zurueck {yaw, pitch} oder null (passt nicht, dann wie bisher genau auf den Block zielen).
+     */
+    static float[] fixedAim(Level level, LocalPlayer p, BlockPos pos) {
+        if (!p.onGround() || p.isInWater()) return null;
+        BlockPos feet = BlockPos.containing(p.getX(), p.getY() + 0.2, p.getZ());
+        int dx = pos.getX() - feet.getX();
+        int dy = pos.getY() - feet.getY();
+        int dz = pos.getZ() - feet.getZ();
+        if (Math.abs(dx) + Math.abs(dz) != 1 || dy < 0 || dy > 1) return null;
+        double eyeH = p.getEyeY() - p.getY();
+        if (eyeH < 1.4) return null; // geduckt: zu tief
+        double feetY = feet.getY(); // Unterkante des Fussblocks
+        double eyeAbove = p.getEyeY() - feetY; // Auge ueber der Fussblock-Unterkante
+        double d0 = dx != 0 ? (dx > 0 ? pos.getX() - p.getX() : p.getX() - (pos.getX() + 1))
+                : (dz > 0 ? pos.getZ() - p.getZ() : p.getZ() - (pos.getZ() + 1));
+        if (d0 < 0.05 || d0 > 1.0) return null;
+        double hi = (eyeAbove - 1.1) / d0;         // flacher: trifft die Wand des Kopfblocks
+        double lo = (eyeAbove - 0.9) / (d0 + 1.0); // steiler: trifft die Oberseite des Fussblocks
+        if (lo >= hi) return null;
+        double pref = Math.tan(Math.toRadians(FIXED_PITCH));
+        double t = pref > lo && pref < hi ? pref : (lo + hi) / 2.0;
+        float pitch = (float) Math.toDegrees(Math.atan(t));
+        float yaw = Look.yawOf(dx, dz);
+        // pruefen: trifft dieser Blick wirklich zuerst pos?
+        Vec3 eye = p.getEyePosition();
+        Vec3 end = eye.add(Vec3.directionFromRotation(pitch, yaw).scale(p.blockInteractionRange()));
+        BlockHitResult r = level.clip(new net.minecraft.world.level.ClipContext(eye, end,
+                net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+        if (r == null || r.getType() != HitResult.Type.BLOCK || !r.getBlockPos().equals(pos)) return null;
+        return new float[] {yaw, pitch};
+    }
+
+    /** Gerade mit festem Winkel gegraben (oder "immer"): dann beim Gehen denselben Winkel halten. */
+    static float walkPitch(float normal) {
+        if (strictOn()) return fixedLast;
+        return System.currentTimeMillis() < fixedUntil ? fixedLast : normal;
+    }
+
+    /** Fester Winkel beim Graben fuer den Bot, der den Walker gerade benutzt. */
+    static boolean fixedOn() {
+        if (DebrisMiner.isRunning()) return DebrisMiner.fixedAngle;
+        if (TunnelMiner.isRunning()) return TunnelMiner.method == 0;
+        return fixedDig;
+    }
+
+    /** "Immer in diesem Winkel bleiben" fuer den Bot, der den Walker gerade benutzt. */
+    static boolean strictOn() {
+        if (DebrisMiner.isRunning()) return DebrisMiner.fixedAngle && DebrisMiner.fixedStrict;
+        if (TunnelMiner.isRunning()) return TunnelMiner.method == 0 && TunnelMiner.fixedStrict;
+        return TestClient.farmMode && fixedDig && fixedStrict;
+    }
+
+    static void usedFixed(float pitch) {
+        fixedLast = pitch;
+        fixedUntil = System.currentTimeMillis() + 2500L;
+    }
+
     /** Block abbauen: bestes Werkzeug nehmen, auf eine sichtbare Stelle zielen, Angriff halten. */
     private static void dig(Minecraft mc, Level level, LocalPlayer p, BlockPos pos) {
         action = "Baut ab";
@@ -1134,12 +1209,19 @@ public final class Walker {
             return;
         }
         selectTool(p, bs, hardness);
-        double[] pt = TestClient.visiblePoint(level, p, pos);
-        double ax = pt != null ? pt[0] : pos.getX() + 0.5;
-        double ay = pt != null ? pt[1] : pos.getY() + 0.5;
-        double az = pt != null ? pt[2] : pos.getZ() + 0.5;
         if (digTicks > 1) Look.holdSteady(); // beim Abbauen die Maus ruhig halten
-        boolean aimed = Look.aim(p, ax, ay, az, 4.0f);
+        float[] fa = fixedOn() ? fixedAim(level, p, pos) : null;
+        double[] pt = fa != null ? new double[0] : TestClient.visiblePoint(level, p, pos);
+        boolean aimed;
+        if (fa != null) {
+            usedFixed(fa[1]);
+            aimed = Look.turn(p, fa[0], fa[1], 30.0f, 25.0f, 2.0f);
+        } else {
+            double ax = pt != null ? pt[0] : pos.getX() + 0.5;
+            double ay = pt != null ? pt[1] : pos.getY() + 0.5;
+            double az = pt != null ? pt[2] : pos.getZ() + 0.5;
+            aimed = Look.aim(p, ax, ay, az, 4.0f);
+        }
         boolean onTarget = false;
         HitResult hr = mc.hitResult;
         if (hr instanceof BlockHitResult bh && hr.getType() == HitResult.Type.BLOCK) {
@@ -1198,7 +1280,7 @@ public final class Walker {
         double dist = Math.sqrt(dx * dx + dz * dz);
         if (dist < 0.12) return;
         float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
-        Look.turn(p, yaw, WALK_PITCH, 35.0f, 8.0f, 0.0f);
+        Look.turn(p, yaw, walkPitch(WALK_PITCH), 35.0f, 8.0f, 0.0f);
         if (precise && dist < 0.3) return;
         float err = Math.abs(Mth.wrapDegrees(yaw - p.getYRot()));
         // neben Lava erst fertig drehen, dann laufen (sonst laeuft er im Bogen) - und nie sprinten

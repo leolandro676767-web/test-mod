@@ -2166,3 +2166,59 @@
 2164	Neue Basen automatisch speichern
 2165	Automatisch: Sobald eine neue Base erfasst wird oder ein neuer Treffer dazukommt, werden basen_SERVER.json (alle Bauwerke mit Status) und duplikate_SERVER.json (die Treffer) gleich neu geschrieben, mit CSV auch als .csv. Diese Dateien sind immer auf dem neuesten Stand. Der Knopf „Jetzt alle vergleichen und exportieren“ legt zusätzlich dieselben Dateien mit Datum und Uhrzeit im Namen an, die nie überschrieben werden.
 2166	Ein Name wie export_duplikate liegt im Minecraft-Ordner, ein ganzer Pfad (z.B. C:\Basen) geht auch.
+2167	„Fester Blickwinkel“: Er schaut nicht jeden Tunnelblock einzeln an, sondern bleibt wie ein Spieler mit etwa 32° nach unten geradeaus gerichtet. So trifft das Fadenkreuz erst den Kopfblock und durch das Loch gleich den Fußblock, ohne dass er die Maus bewegt; beim Weitergehen bleibt der Blick gleich. Nur für Debris, den obersten Block im 1x3-Tunnel und die rechte Hälfte im 2x2-Tunnel zielt er noch einzeln.
+2168	Immer in diesem Winkel bleiben
+2169	„Immer in diesem Winkel bleiben“ (nur mit „Fester Blickwinkel“): Der Blick bleibt durchgehend gleich, auch beim Laufen, ohne Umschauen und ohne Wandern. Passt der Winkel für einen Tunnelblock nicht, geht er erst in die Blockmitte, statt den Block anzuschauen. Gestein wirft er erst weg, wenn das Inventar fast voll ist (dafür muss er sich umdrehen). Debris, Funde und Lava schaut er weiter an.
+2170	„Immer in diesem Winkel bleiben“ (nur mit „Fester Blickwinkel“): Der Blick bleibt durchgehend gleich, auch beim Gehen, ohne Wandern. Steht er zu nah an der Wand, geht er einen kleinen Schritt zurück, statt Block für Block zu zielen. Gestein wirft er erst weg, wenn das Inventar fast voll ist. Für Erze an Wand und Decke dreht er sich weiter; wer das nicht will, schaltet „Erze an Wand und Decke mitnehmen“ aus.
+2171	Fester Blickwinkel beim Graben
+2172	Fester Blickwinkel: Muss er unterwegs Kopf- und Fußblock vor sich abbauen, schaut er etwa 32° nach unten geradeaus und nimmt beide, ohne die Maus zu bewegen. „Immer in diesem Winkel bleiben“: auch beim Laufen bleibt der Blick so. Die Blöcke, die er farmt, schaut er weiter einzeln an, sonst kommt er nicht an sie heran.
+2173	/delhome debris; /sethome debris; /home lager
+2174	/home debris
+2175	/delhome debris; /sethome debris
+2176	Debris und Netherite
+2177	Alle Funde
+2178	~Lager-Fahrten: 
+2179	Fährt ins Lager:
+2180	Lager-Fahrt ging nicht – Debris Miner angehalten
+2181	Nach der Fahrt nicht im Nether – Debris Miner angehalten
+2182	Genug Debris gesammelt
+2183	Lager-Fahrt (Home-TP)
+2184	Ins Lager fahren und einlagern
+2185	Beim Start
+2186	Was einlagern
+2187	Schon ab so viel Debris (0 = wenn voll)
+2188	Nach dem Tod aufstehen und weitermachen
+2189	Wie bei der Rohstoff-Farm: Ist das Inventar voll (oder hat er genug Debris), setzt er mit „Zum Lager“ ein Home am Abbau und fährt ins Lager. Dort legt er alles Gewünschte in leere Kisten oder Kisten, in denen nur solche Sachen liegen (Kisten mit fremden Sachen lässt er aus), und fährt mit „Zurück zum Abbau“ wieder hin. Den Teleport erkennt er; ohne Teleport schickt er die Befehle nochmal und hält nach dem dritten Versuch an. „Beim Start“ setzt das Home gleich am Anfang: Stirbt er, steht er wieder auf und fährt dorthin zurück. Mehrere Befehle mit ; trennen. „Alle Funde“: auch Gold, Quarz und Co., aber nie Werkzeug, Rüstung, Essen, Gestein, Baublöcke, Shulker oder Totems. Die Lager-Fahrt geht vor „Bei vollem Inventar“ im Rückzug.
+2190	Weggeworfen werden nur volle Stapel, nach hinten. Ein paar Baublöcke (z.B. Bruchstein) behält er zum Zubauen von Löchern. Ist das Inventar voll, hält er an (oder fährt ins Lager, siehe unten).
+2191	/delhome tunnel; /sethome tunnel
+2192	/delhome tunnel; /sethome tunnel; /home lager
+2193	/home tunnel
+2194	Wie bei der Rohstoff-Farm: Ist das Inventar voll, setzt er mit „Zum Lager“ ein Home am Tunnel und fährt ins Lager. Dort legt er alle Funde (Erze, Kohle, Diamanten und Co., aber nie Werkzeug, Rüstung, Essen, Gestein, Baublöcke, Shulker oder Totems) in leere Kisten oder Kisten, in denen nur solche Sachen liegen, und fährt mit „Zurück zum Abbau“ wieder hin. Ohne Teleport schickt er die Befehle nochmal und hält nach dem dritten Versuch an. „Beim Start“ setzt das Home gleich am Anfang: Stirbt er, steht er wieder auf und fährt dorthin zurück.
+2195	Kein Teleport erkannt (Befehle prüfen)
+2196	Lager-Fahrt fertig, eingelagert:
+2197	Keine freie Kiste im Lager
+2198	Inventar voll – fährt ins Lager
+2199	Lager-Fahrt ging nicht – Tunnel Miner angehalten
+2200	1912-Netz
+2201	1912 Utilities – Client-Mod für Minecraft 26.2.
+2202	Code
+2203	OK
+2204	Zeigt auf demselben Server, wo andere Spieler sind, die auch 1912 Utilities mit diesem Modul anhaben. Läuft nur über diesen Server – serverübergreifend geht es nicht.
+2205	Teilen
+2206	Meine Position senden
+2207	Senden alle (Sekunden)
+2208	Zum Sehen reicht Zuschauen. „Meine Position senden“ schickt deine Koordinaten als kurze Chat-Nachricht mit einem Erkennungszeichen – andere 1912-Nutzer sehen dich dann, aber Spieler ohne die Mod sehen diese Zeichen im Chat. Nur einschalten, wenn dir das recht ist.
+2209	Kästen um die anderen
+2210	Gesehen
+2211	Noch niemanden gesehen. Andere müssen dasselbe Modul anhaben und „Meine Position senden“ eingeschaltet haben.
+2212	Modul unten einschalten.
+2213	Wegpunkt
+2214	Code zurücksetzen (Modul wieder verstecken)
+2215	zuletzt vor
+2216	Info
+2217	/msg
+2218	Zeigt auf demselben Server, wo deine Freunde sind, die auch 1912 Utilities mit diesem Modul anhaben – ohne dass etwas im öffentlichen Chat steht. Läuft nur über diesen Server, serverübergreifend geht es nicht.
+2219	Meine Position an Freunde senden
+2220	Flüster-Befehl
+2221	Deine Position wird den Leuten auf deiner Freundesliste privat zugeflüstert (mit dem Befehl oben, Standard /msg). Bei beiden wird die eingehende Zeile ausgeblendet – ihr seht euch gegenseitig, ohne dass etwas im Chat auftaucht. Wichtig: Setz nur Freunde auf die Liste, die auch 1912 benutzen, sonst sehen die deine Flüster-Nachrichten. Server-Admins mit Socialspy könnten private Nachrichten mitlesen.
+2222	Freunde auf der Liste: #

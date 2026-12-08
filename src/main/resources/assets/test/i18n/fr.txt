@@ -1986,3 +1986,59 @@
 2164	Enregistrer automatiquement les nouvelles bases
 2165	Automatique : dès qu'une nouvelle base est enregistrée ou qu'une nouvelle correspondance apparaît, basen_SERVER.json (toutes les constructions avec statut) et duplikate_SERVER.json (les résultats) sont réécrits aussitôt, avec CSV aussi en .csv. Ces fichiers sont toujours à jour. Le bouton « Tout comparer maintenant et exporter » crée en plus les mêmes fichiers avec la date et l'heure dans le nom, qui ne sont jamais écrasés.
 2166	Un nom comme export_duplikate se trouve dans le dossier Minecraft, un chemin complet (p. ex. C:\Bases) fonctionne aussi.
+2167	« Angle de vue fixe » : au lieu de regarder chaque bloc du tunnel un par un, il garde la vue droit devant, environ 32° vers le bas, comme un joueur. Le viseur touche d'abord le bloc de la tête puis, par le trou, aussitôt celui des pieds, sans bouger la souris ; en avançant, la vue reste la même. Il ne vise séparément que les débris antiques, le bloc du haut dans un tunnel 1x3 et la moitié droite dans un tunnel 2x2.
+2168	Toujours garder cet angle
+2169	« Toujours garder cet angle » (seulement avec « Angle de vue fixe ») : la vue reste la même en permanence, aussi en marchant, sans regarder autour et sans dériver. Si l'angle ne convient pas pour un bloc du tunnel, il va d'abord au milieu du bloc au lieu de le regarder. Il ne jette la pierre que quand l'inventaire est presque plein (il doit se retourner pour cela). Il regarde toujours les débris antiques, les trouvailles et la lave.
+2170	« Toujours garder cet angle » (seulement avec « Angle de vue fixe ») : la vue reste la même en permanence, aussi en marchant, sans dériver. S'il est trop près du mur, il fait un petit pas en arrière au lieu de viser bloc par bloc. Il ne jette la pierre que quand l'inventaire est presque plein. Pour les minerais des murs et du plafond, il se tourne toujours ; si vous ne le voulez pas, désactivez « Prendre les minerais des murs et du plafond ».
+2171	Angle de vue fixe en creusant
+2172	Angle de vue fixe : s'il doit casser en chemin le bloc de la tête et celui des pieds devant lui, il regarde droit devant environ 32° vers le bas et casse les deux sans bouger la souris. « Toujours garder cet angle » : la vue reste aussi ainsi en marchant. Les blocs qu'il farme, il continue de les regarder un par un, sinon il ne peut pas les atteindre.
+2173	/delhome debris; /sethome debris; /home lager
+2174	/home debris
+2175	/delhome debris; /sethome debris
+2176	Débris et netherite
+2177	Toutes les trouvailles
+2178	Trajets au stockage : 
+2179	Part au stockage :
+2180	Le trajet au stockage a échoué – Debris Miner arrêté
+2181	Pas dans le Nether après le trajet – Debris Miner arrêté
+2182	Assez de débris récoltés
+2183	Trajet au stockage (TP home)
+2184	Aller au stockage et ranger
+2185	Au démarrage
+2186	Quoi ranger
+2187	Dès cette quantité de débris (0 = quand plein)
+2188	Réapparaître après la mort et continuer
+2189	Comme pour la ferme à ressources : quand l'inventaire est plein (ou qu'il a assez de débris), il pose un home au lieu de minage avec « Vers l'entrepôt » et part au stockage. Là, il range tout ce qui est voulu dans des coffres vides ou des coffres qui ne contiennent que ces objets (il saute les coffres avec d'autres objets), puis revient avec « Retour au minage ». Il détecte le téléport ; sans téléport, il renvoie les commandes et s'arrête après le troisième essai. « Au démarrage » pose le home dès le début : s'il meurt, il réapparaît et y retourne. Séparez plusieurs commandes par ;. « Toutes les trouvailles » : aussi l'or, le quartz, etc., mais jamais les outils, l'armure, la nourriture, la pierre, les blocs de construction, les shulkers ou les totems. Le trajet au stockage passe avant « Si l'inventaire est plein » dans la retraite.
+2190	Il ne jette que des piles pleines, vers l'arrière. Il garde quelques blocs de construction (p. ex. pierre taillée) pour boucher les trous. Quand l'inventaire est plein, il s'arrête (ou part au stockage, voir plus bas).
+2191	/delhome tunnel; /sethome tunnel
+2192	/delhome tunnel; /sethome tunnel; /home lager
+2193	/home tunnel
+2194	Comme pour la ferme à ressources : quand l'inventaire est plein, il pose un home au tunnel avec « Vers l'entrepôt » et part au stockage. Là, il range toutes les trouvailles (minerais, charbon, diamants, etc., mais jamais les outils, l'armure, la nourriture, la pierre, les blocs de construction, les shulkers ou les totems) dans des coffres vides ou des coffres qui ne contiennent que ces objets, puis revient avec « Retour au minage ». Sans téléport, il renvoie les commandes et s'arrête après le troisième essai. « Au démarrage » pose le home dès le début : s'il meurt, il réapparaît et y retourne.
+2195	Aucun téléport détecté (vérifiez les commandes)
+2196	Trajet au stockage terminé, rangé :
+2197	Aucun coffre libre au stockage
+2198	Inventaire plein – part au stockage
+2199	Le trajet au stockage a échoué – Tunnel Miner arrêté
+2200	Réseau 1912
+2201	1912 Utilities – mod client pour Minecraft 26.2.
+2202	Code
+2203	OK
+2204	Montre sur le même serveur où se trouvent les autres joueurs qui utilisent aussi 1912 Utilities avec ce module. Fonctionne uniquement via ce serveur – pas d'un serveur à l'autre.
+2205	Partage
+2206	Envoyer ma position
+2207	Envoyer toutes les (secondes)
+2208	Pour voir les autres, il suffit de regarder. « Envoyer ma position » envoie tes coordonnées sous forme d'un court message de chat avec un marqueur – les autres utilisateurs de 1912 te voient alors, mais les joueurs sans le mod voient ces marqueurs dans le chat. À n'activer que si cela te convient.
+2209	Cadres autour des autres
+2210	Vus
+2211	Personne vu pour l'instant. Les autres doivent avoir ce même module activé et « Envoyer ma position » activé.
+2212	Activez le module ci-dessous.
+2213	Point de passage
+2214	Réinitialiser le code (masquer à nouveau le module)
+2215	vu il y a
+2216	Infos
+2217	/msg
+2218	Montre sur le même serveur où se trouvent tes amis qui utilisent aussi 1912 Utilities avec ce module – sans que rien n'apparaisse dans le chat public. Fonctionne uniquement via ce serveur, pas d'un serveur à l'autre.
+2219	Envoyer ma position aux amis
+2220	Commande de chuchotement
+2221	Ta position est chuchotée en privé aux personnes de ta liste d'amis (avec la commande ci-dessus, par défaut /msg). Des deux côtés, la ligne entrante est masquée – vous vous voyez sans que rien n'apparaisse dans le chat. Important : ne mets sur la liste que des amis qui utilisent aussi 1912, sinon ils verront tes chuchotements. Les admins avec socialspy pourraient lire les messages privés.
+2222	Amis sur la liste : #

@@ -701,6 +701,7 @@ public class TestClient implements ClientModInitializer {
             TravelMods.reset();
             BaseFinder.reset();
             Safe.run("Basen-Vergleich", BaseCompare::offline);
+            Safe.run("1912-Netz", Squad::reset);
             Safe.run("Shop Scanner", ShopScanner::reset);
             Safe.run("Misc", () -> MiscMods.tickOffline(mc));
             Walker.reset();
@@ -756,6 +757,7 @@ public class TestClient implements ClientModInitializer {
         Safe.run("Spieler folgen", () -> TravelMods.followTick(mc)); // vor den anderen Bots
         Safe.run("Base Finder", () -> BaseFinder.tick(mc));
         Safe.run("Basen-Vergleich", () -> BaseCompare.tick(mc));
+        Safe.run("1912-Netz", () -> Squad.tick(mc));
         Safe.run("Shop Scanner", () -> ShopScanner.tick(mc));
         Safe.run("Bewegung", () -> Movement.endTick(mc));
         Safe.run("Bewegung", () -> Movement2.endTick(mc));

@@ -50,6 +50,7 @@ public final class TunnelMiner {
     public static int direction = 0;            // 0 = Blickrichtung, 1 = Norden, 2 = Osten, 3 = Sueden, 4 = Westen
     public static int maxLength = 0;            // 0 = unbegrenzt
     public static int method = 0;               // 0 = fester Blickwinkel (Taste halten), 1 = Block fuer Block
+    public static boolean fixedStrict = false;  // immer in diesem Winkel bleiben (nicht Block fuer Block zielen)
     public static boolean cleanup = true;       // 3x3: was die Spitzhacke nicht mitnimmt, einzeln abbauen
     public static boolean fillFloor = true;     // Loecher im Boden zubauen
     public static int fluidMode = 0;            // 0 = ausweichen, 1 = anhalten
@@ -91,6 +92,21 @@ public final class TunnelMiner {
     public static boolean highlight = true;
 
     static final String[] SIZES = {"1x2", "3x3 (3x3-Spitzhacke)"};
+    // --- Lager-Fahrt per Home-Befehl (wie bei der Rohstoff-Farm) ---
+    public static boolean store = false;
+    public static String storeToStorage = "/delhome tunnel; /sethome tunnel; /home lager";
+    public static String storeToMine = "/home tunnel";
+    public static String storeStart = "/delhome tunnel; /sethome tunnel";
+    public static int storeRange = 16;          // Kisten im Lager in diesem Umkreis
+    public static int storeCmdDelay = 2;        // Sekunden zwischen zwei Befehlen
+    public static int storeTpWait = 20;         // Sekunden auf den Teleport warten
+    public static boolean storeDeath = true;    // nach dem Tod aufstehen und zurueck zum Abbau
+    private static final StorageTrip trip = new StorageTrip();
+    private static int deadTicks;
+    private static int aliveTicks;
+    private static final java.util.List<String> startCmds = new java.util.ArrayList<>();
+    private static int startCmdWait;
+
     static final String[] METHODS = {"Fester Blickwinkel", "Block für Block"};
     static final String[] ORE_SETS = {"Wertvolle", "Alle"};
     static final String[] FLUID_MODES = {"Ausweichen", "Anhalten"};
@@ -109,7 +125,7 @@ public final class TunnelMiner {
     // Zustand
     // =====================================================================================
 
-    private enum Phase { TUNNEL, EAT, COLLECT, PICKUP, RETURN }
+    private enum Phase { TUNNEL, EAT, COLLECT, PICKUP, RETURN, TRIP, DEAD }
 
     private static boolean running;
     private static boolean paused;
@@ -237,6 +253,9 @@ public final class TunnelMiner {
         startedAt = System.currentTimeMillis();
         phase = Phase.TUNNEL;
         action = "Gräbt Tunnel";
+        startCmds.clear();
+        if (store) startCmds.addAll(DebrisMiner.commands(storeStart)); // Home am Abbau setzen (fuer nach dem Tod)
+        startCmdWait = 0;
         say(mc, "Tunnel Miner gestartet: Richtung " + Lang.t(compass(mainX, mainZ)) + ", " + Lang.t(SIZES[size == 1 ? 1 : 0])
                 + ", Höhe " + tunnelY);
         return null;
@@ -247,6 +266,8 @@ public final class TunnelMiner {
         if (!running) return;
         running = false;
         Look.human = false;
+        trip.stop(mc);
+        startCmds.clear();
         if (phase == Phase.PICKUP) Pickup.stop(mc);
         if (Walker.isActive() && !TestClient.areaActive) Walker.stop(mc);
         clearKeys();
@@ -257,8 +278,11 @@ public final class TunnelMiner {
 
     /** Welt verlassen: ohne Meldung aus. */
     static void reset() {
+        // Lager-Fahrt oder nach dem Tod: beim Welt-Wechsel gibt es kurz keinen Spieler - kein Verlassen des Servers
+        if ((phase == Phase.TRIP || phase == Phase.DEAD) && Minecraft.getInstance().getConnection() != null) return;
         running = false;
         digging = false;
+        trip.stop(Minecraft.getInstance());
     }
 
     private static void clearState() {
@@ -295,7 +319,9 @@ public final class TunnelMiner {
     /** Kurzer Zustand fuer das Menue. */
     static String status() {
         if (!running) return Lang.t("Bereit");
-        return Lang.t(action) + "  ·  " + Lang.t("Länge: ") + length + "  ·  " + Lang.t("Erze: ") + oresMined;
+        String s = Lang.t(action) + "  ·  " + Lang.t("Länge: ") + length + "  ·  " + Lang.t("Erze: ") + oresMined;
+        if (store && trip.trips > 0) s += "  ·  " + Lang.t("Lager-Fahrten: ") + trip.trips;
+        return s;
     }
 
     // =====================================================================================
@@ -312,7 +338,16 @@ public final class TunnelMiner {
             return;
         }
         try {
+            if (!startCmds.isEmpty() && --startCmdWait <= 0) {
+                MiscMods.sendChat(mc, startCmds.remove(0));
+                startCmdWait = Math.max(1, storeCmdDelay) * 20;
+            }
+            if (deathTick(mc, p)) return;
             if (guard(mc, p)) return;
+            if (phase == Phase.TRIP) { // die Lager-Fahrt oeffnet selbst Kisten und setzt die Tasten
+                tripTick(mc, level, p);
+                return;
+            }
             if (mc.gui.screen() != null) {
                 pause(mc);
                 return;
@@ -353,7 +388,96 @@ public final class TunnelMiner {
             case COLLECT -> collect(p);
             case PICKUP -> pickup(mc, level, p);
             case RETURN -> returnToLine(mc, level, p);
+            default -> {
+            }
         }
+    }
+
+    // =====================================================================================
+    // Lager-Fahrt und Tod (wie bei der Rohstoff-Farm)
+    // =====================================================================================
+
+    /** Was ins Lager kommt: alle Funde - kein Werkzeug, keine Ruestung, kein Essen, kein Gestein, keine Baubloecke. */
+    static boolean storeItem(ItemStack st) {
+        if (st.isEmpty() || st.isDamageableItem() || isFood(st) || isJunk(st) || isBuild(st)) return false;
+        if (st.is(Items.TOTEM_OF_UNDYING) || st.is(Items.ENDER_CHEST)) return false;
+        return !(st.getItem() instanceof BlockItem bi
+                && bi.getBlock() instanceof net.minecraft.world.level.block.ShulkerBoxBlock);
+    }
+
+    private static boolean hasStoreItems(LocalPlayer p) {
+        for (int i = 0; i < 36; i++) {
+            if (storeItem(p.getInventory().getItem(i))) return true;
+        }
+        return false;
+    }
+
+    private static void startTrip(Minecraft mc, LocalPlayer p) {
+        if (phase == Phase.PICKUP) Pickup.stop(mc);
+        if (Walker.isActive()) Walker.stop(mc);
+        digPos = null;
+        digging = false;
+        say(mc, "Inventar voll – fährt ins Lager");
+        trip.begin(mc, p, storeToStorage, storeToMine, storeCmdDelay, storeTpWait, storeRange,
+                TunnelMiner::storeItem);
+        phase = Phase.TRIP;
+    }
+
+    private static void tripTick(Minecraft mc, Level level, LocalPlayer p) {
+        String r = trip.tick(mc, p, level);
+        action = trip.status;
+        if (r == null) return;
+        if (!StorageTrip.OK.equals(r)) {
+            stop(mc, null);
+            say(mc, "Lager-Fahrt ging nicht – Tunnel Miner angehalten");
+            say(mc, r);
+            return;
+        }
+        // wieder am Abbau: zurueck auf die Linie und weiter
+        digPos = null;
+        idleTicks = 0;
+        walkerFails = 0;
+        sideLeft = 0;
+        curX = mainX;
+        curZ = mainZ;
+        wait = 5;
+        lastFeet = null;
+        phase = Phase.RETURN;
+        action = "Gräbt Tunnel";
+    }
+
+    /** Gestorben (mit Lager-Fahrt und "Nach dem Tod weiter"): aufstehen und zurueck. true = Tick erledigt. */
+    private static boolean deathTick(Minecraft mc, LocalPlayer p) {
+        boolean dead = p.isDeadOrDying() || mc.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen;
+        if (phase != Phase.DEAD) {
+            if (!dead || !store || !storeDeath) return false;
+            trip.stop(mc);
+            if (phase == Phase.PICKUP) Pickup.stop(mc);
+            if (Walker.isActive()) Walker.stop(mc);
+            clearKeys();
+            applyKeys(mc);
+            digging = false;
+            phase = Phase.DEAD;
+            deadTicks = 0;
+            aliveTicks = 0;
+            say(mc, Lang.t("Gestorben – steht wieder auf und fährt zurück zum Abbau") + " (" + p.getBlockX() + " "
+                    + p.getBlockY() + " " + p.getBlockZ() + ")");
+            return true;
+        }
+        action = "Steht wieder auf";
+        if (dead) {
+            aliveTicks = 0;
+            if (++deadTicks >= 40) {
+                deadTicks = 0;
+                p.respawn();
+                if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen) mc.gui.setScreen(null);
+            }
+            return true;
+        }
+        if (!p.isAlive() || ++aliveTicks < 40) return true;
+        trip.back(mc, p, storeToMine, storeCmdDelay, storeTpWait);
+        phase = Phase.TRIP;
+        return true;
     }
 
     // =====================================================================================
@@ -370,7 +494,7 @@ public final class TunnelMiner {
             }
             pendingTotem--;
         }
-        if (playerLog) {
+        if (playerLog && phase != Phase.TRIP && phase != Phase.DEAD) { // im Lager sind oft Freunde
             Player other = nearbyPlayer(mc, p);
             if (other != null) {
                 disconnect(mc, Lang.t("Spieler in der Nähe: ") + other.getName().getString());
@@ -456,9 +580,14 @@ public final class TunnelMiner {
         // 2. Werkzeug
         if (!toolReady(mc, p)) return;
         // 3. Gestein wegwerfen
-        if (throwJunk(p)) return;
+        // "Immer in diesem Winkel": zum Wegwerfen muss er sich umdrehen - erst, wenn es eng wird
+        if ((!strict() || freeSlots(p) <= 3) && throwJunk(p)) return;
         if (freeSlots(p) == 0 && junkSlot(p, true) < 0) {
-            stop(mc, "Inventar voll – Tunnel Miner angehalten");
+            if (store && hasStoreItems(p)) {
+                startTrip(mc, p);
+            } else {
+                stop(mc, "Inventar voll – Tunnel Miner angehalten");
+            }
             return;
         }
         // 4. Erze an Wand und Decke
@@ -631,8 +760,15 @@ public final class TunnelMiner {
         boolean body = passable(level, next) && passable(level, next.above());
         double a = wallDistance(level, p, feet);
         double stop = (size == 1 ? 0.9 : 1.25) + stopJitter;
-        // 1x2: ganz nah an der Wand erreicht der flache Blick den Fussblock nicht mehr
-        if (!body && size == 0 && a < 1.0) return false;
+        // 1x2: ganz nah an der Wand erreicht der flache Blick den Fussblock nicht mehr - "Immer in diesem
+        // Winkel": dann einen kleinen Schritt zurueck statt den Block einzeln anzuschauen
+        if (!body && size == 0 && a < 1.0) {
+            if (!strict() || ++backTicks > 30) return false;
+            Look.turn(p, Look.yawOf(curX, curZ), pitch, 30.0f, 25.0f, 0.0f);
+            kBack = true;
+            return true;
+        }
+        backTicks = 0;
 
         double tx = curX != 0 ? p.getX() + curX * 4.0 : feet.getX() + 0.5;
         double tz = curZ != 0 ? p.getZ() + curZ * 4.0 : feet.getZ() + 0.5;
@@ -661,6 +797,13 @@ public final class TunnelMiner {
         kAttack = true;
         digging = true;
         return true;
+    }
+
+    private static int backTicks;
+
+    /** "Immer in diesem Winkel bleiben" an (und Abbauen mit festem Blickwinkel)? */
+    private static boolean strict() {
+        return method == 0 && fixedStrict;
     }
 
     private static void newStopJitter() {
@@ -1392,7 +1535,12 @@ public final class TunnelMiner {
         double dz = t.getZ() + 0.5 - p.getZ();
         if (feet(p).equals(t) && Math.abs(dx) < 0.3 && Math.abs(dz) < 0.3) return true;
         float[] w = Look.wander();
-        Look.turn(p, yaw + w[0], 25.0f + w[1], 30.0f, 10.0f, 0.0f);
+        float fp = fixedPitch(p);
+        if (strict() && !Float.isNaN(fp)) {
+            Look.turn(p, yaw, fp, 30.0f, 10.0f, 0.0f); // "Immer in diesem Winkel": auch beim Gehen, ohne Wandern
+        } else {
+            Look.turn(p, yaw + w[0], 25.0f + w[1], 30.0f, 10.0f, 0.0f);
+        }
         double dist = Math.sqrt(dx * dx + dz * dz);
         if (dist < 0.35 && feet(p).equals(t)) return false; // ausrollen lassen
         double yawR = Math.toRadians(p.getYRot());

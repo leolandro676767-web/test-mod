@@ -1970,3 +1970,59 @@
 2164	Save new bases automatically
 2165	Automatic: As soon as a new base is recorded or a new match comes up, basen_SERVER.json (all structures with status) and duplikate_SERVER.json (the matches) are rewritten right away, with CSV also as .csv. These files are always up to date. The “Compare all now and export” button additionally creates the same files with date and time in the name, which are never overwritten.
 2166	A name like export_duplikate is inside the Minecraft folder, a full path (e.g. C:\Bases) works too.
+2167	“Fixed view angle”: Instead of looking at every tunnel block one by one, it keeps looking straight ahead about 32° down, like a player. The crosshair first hits the head block and then, through the hole, the foot block right away, without moving the mouse; when walking on, the view stays the same. It only aims separately at debris, the top block in a 1x3 tunnel and the right half in a 2x2 tunnel.
+2168	Always stay at this angle
+2169	“Always stay at this angle” (only with “Fixed view angle”): The view stays the same all the time, also while walking, without looking around and without drifting. If the angle doesn't fit a tunnel block, it first moves to the middle of the block instead of looking at the block. It only throws away stone when the inventory is almost full (it has to turn around for that). It still looks at debris, finds and lava.
+2170	“Always stay at this angle” (only with “Fixed view angle”): The view stays the same all the time, also while walking, without drifting. If it stands too close to the wall, it takes a small step back instead of aiming block by block. It only throws away stone when the inventory is almost full. It still turns for ores on walls and ceiling; if you don't want that, turn off “Take ores from walls and ceiling”.
+2171	Fixed view angle when digging
+2172	Fixed view angle: If it has to break the head and foot block in front of it on the way, it looks straight ahead about 32° down and takes both without moving the mouse. “Always stay at this angle”: the view also stays like that while walking. It still looks at the blocks it farms one by one, otherwise it can't reach them.
+2173	/delhome debris; /sethome debris; /home lager
+2174	/home debris
+2175	/delhome debris; /sethome debris
+2176	Debris and netherite
+2177	All finds
+2178	Storage trips: 
+2179	Going to storage:
+2180	Storage trip failed – Debris Miner stopped
+2181	Not in the Nether after the trip – Debris Miner stopped
+2182	Collected enough debris
+2183	Storage trip (home TP)
+2184	Go to storage and store items
+2185	At start
+2186	What to store
+2187	Already at this much debris (0 = when full)
+2188	Respawn after death and continue
+2189	Like the resource farm: when the inventory is full (or it has enough debris), it sets a home at the mining spot with “To storage” and goes to storage. There it puts everything wanted into empty chests or chests that only contain such items (it skips chests with other items), and goes back with “Back to mining”. It detects the teleport; without a teleport it sends the commands again and stops after the third try. “At start” sets the home right at the beginning: if it dies, it respawns and goes back there. Separate several commands with ;. “All finds”: also gold, quartz and so on, but never tools, armor, food, stone, building blocks, shulkers or totems. The storage trip takes priority over “On full inventory” in the retreat.
+2190	Only full stacks are thrown away, backwards. It keeps a few building blocks (e.g. cobblestone) to fill holes. When the inventory is full, it stops (or goes to storage, see below).
+2191	/delhome tunnel; /sethome tunnel
+2192	/delhome tunnel; /sethome tunnel; /home lager
+2193	/home tunnel
+2194	Like the resource farm: when the inventory is full, it sets a home at the tunnel with “To storage” and goes to storage. There it puts all finds (ores, coal, diamonds and so on, but never tools, armor, food, stone, building blocks, shulkers or totems) into empty chests or chests that only contain such items, and goes back with “Back to mining”. Without a teleport it sends the commands again and stops after the third try. “At start” sets the home right at the beginning: if it dies, it respawns and goes back there.
+2195	No teleport detected (check the commands)
+2196	Storage trip done, stored:
+2197	No free chest in storage
+2198	Inventory full – going to storage
+2199	Storage trip failed – Tunnel Miner stopped
+2200	1912 Network
+2201	1912 Utilities – client mod for Minecraft 26.2.
+2202	Code
+2203	OK
+2204	Shows where other players are on the same server who also run 1912 Utilities with this module. Works only through this server – it does not work across servers.
+2205	Sharing
+2206	Send my position
+2207	Send every (seconds)
+2208	Watching is enough to see others. “Send my position” sends your coordinates as a short chat message with a marker – other 1912 users then see you, but players without the mod see those markers in chat. Only turn it on if you are fine with that.
+2209	Boxes around the others
+2210	Seen
+2211	Nobody seen yet. Others must have this same module on and “Send my position” enabled.
+2212	Turn the module on below.
+2213	Waypoint
+2214	Reset code (hide the module again)
+2215	last seen
+2216	Info
+2217	/msg
+2218	Shows where your friends are on the same server who also run 1912 Utilities with this module – without anything appearing in public chat. Works only through this server; not across servers.
+2219	Send my position to friends
+2220	Whisper command
+2221	Your position is whispered privately to the people on your friends list (with the command above, default /msg). On both sides the incoming line is hidden – you see each other without anything showing up in chat. Important: only put friends who also use 1912 on the list, otherwise they will see your whispers. Server admins with socialspy could read private messages.
+2222	Friends on the list: #
