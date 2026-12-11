@@ -172,7 +172,9 @@ public final class InfoHud {
             }
         }
         if (direction) lines.add(new String[] {Lang.t("Richtung"), facing(p.getYRot())});
-        if (fps) lines.add(new String[] {"FPS", Integer.toString(fpsNow)});
+        if (fps) {
+            lines.add(new String[] {"FPS", Integer.toString(FpsSpoof.enabled ? FpsSpoof.shown(fpsNow) : fpsNow)});
+        }
         if (ping && pingNow >= 0) lines.add(new String[] {"Ping", pingNow + " ms"});
         if (tps) {
             double t = serverTps();
@@ -389,5 +391,53 @@ public final class InfoHud {
                 footer(() -> enabled, v -> enabled = v);
             }
         };
+    }
+}
+
+/** Modul "FPS": zeigt beschoenigte FPS (immer prozentual mehr), aber bei starkem Einbruch die echten und beim Haenger 0. */
+final class FpsSpoof {
+    private FpsSpoof() {
+    }
+
+    public static boolean enabled = false;
+    public static int boost = 40;   // so viel Prozent mehr als die echten FPS
+    public static int drop = 40;    // echte zeigen, wenn die FPS um mehr als so viel Prozent unter den Schnitt fallen
+
+    private static double avg = -1;
+    private static long lastNanos;
+
+    /** Angezeigter FPS-Wert, berechnet aus dem echten. */
+    static int shown(int real) {
+        long now = System.nanoTime();
+        long gap = lastNanos == 0 ? 0 : now - lastNanos;
+        lastNanos = now;
+        if (gap > 500_000_000L) { // ueber 0,5 s kein Bild: Spiel haengt
+            avg = real;
+            return 0;
+        }
+        if (avg < 0) avg = real;
+        double limit = avg * (1.0 - Math.max(5, Math.min(90, drop)) / 100.0);
+        boolean bigDrop = real < limit; // starker, ploetzlicher Einbruch
+        avg += (real - avg) * 0.1;      // gleitender Schnitt der echten FPS
+        if (bigDrop) return real;
+        return (int) Math.round(real * (1.0 + Math.max(0, boost) / 100.0));
+    }
+
+    static void reset() {
+        avg = -1;
+        lastNanos = 0;
+    }
+
+    static Screen screen(Screen parent) {
+        return new ModuleScreen(parent, "FPS", f -> {
+            f.description("Zeigt beschönigte FPS an – immer prozentual mehr, als du wirklich hast. Bei einem starken, "
+                    + "plötzlichen Einbruch zeigt es kurz die echten FPS, und wenn das Spiel hängt, 0. Der Wert passt "
+                    + "sich immer deinen echten FPS an.");
+            f.slider("Mehr FPS (%)", 0, 300, () -> boost, v -> boost = v, 40);
+            f.slider("Echte zeigen bei Einbruch über (%)", 10, 90, () -> drop, v -> drop = v, 40);
+            f.note("Die FPS-Zahl in der Info-Anzeige wird dann beschönigt. Dafür muss in „Info-Anzeige“ die Zeile "
+                    + "„FPS“ an sein (ist standardmäßig an).");
+            f.footer(() -> enabled, v -> enabled = v);
+        });
     }
 }

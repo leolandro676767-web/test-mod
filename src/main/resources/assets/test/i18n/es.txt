@@ -2046,3 +2046,50 @@
 2220	Comando de susurro
 2221	Tu posición se susurra en privado a las personas de tu lista de amigos (con el comando de arriba, por defecto /msg). En ambos lados la línea entrante se oculta: os veis sin que aparezca nada en el chat. Importante: pon en la lista solo a amigos que también usen 1912, de lo contrario verán tus susurros. Los administradores con socialspy podrían leer los mensajes privados.
 2222	Amigos en la lista: #
+2223	/tpa
+2224	/tpaccept
+2225	1912: Ningún amigo en línea para el TPA.
+2226	TPA a
+2227	Ir allí
+2228	Comando TPA
+2229	En la lista de abajo hay un botón TPA para cada amigo. Envía una solicitud de teletransporte completamente normal (por defecto /tpa) que tu amigo debe aceptar primero: nada oculto.
+2230	Objetivo del hotkey (vacío = primer amigo en línea)
+2231	Hotkey
+2232	Hotkey: al pulsar esta tecla en el juego, tu cliente envía de inmediato un TPA al objetivo (o al primer amigo que esté en línea). Por defecto es el 7 del teclado numérico. Útil para saltar rápido a un amigo y salir del peligro.
+2233	Aceptar TPA automáticamente
+2234	Aceptar yo mismo los TPA de amigos
+2235	Comando para aceptar
+2236	Cuando está activado: si un amigo de la lista te envía un TPA (alguien quiere ir hacia TI), tu cliente lo acepta de inmediato por sí mismo, útil para que el otro pueda saltar hacia ti sin demora. Es tu propia opción en tu propio cliente; «traerlo hacia ti» (tpahere) no se acepta automáticamente. Cada quien que quiera usarlo lo activa para sí mismo.
+2237	TPA
+2238	Beta tester
+2239	Muestra FPS embellecidos: siempre un porcentaje más de los que realmente tienes. Ante una caída fuerte y repentina muestra brevemente los FPS reales, y cuando el juego se congela, 0. El valor siempre se adapta a tus FPS reales.
+2240	Más FPS (%)
+2241	Mostrar reales si cae más de (%)
+2242	Entonces se embellece el número de FPS en la pantalla de información. Para eso, la línea «FPS» debe estar activada en «Pantalla de información» (activada por defecto).
+2243	Sin objetivo para el pearl pull.
+2244	Pearl pull a
+2245	Trampilla fijada:
+2246	Mira la trampilla y vuelve a pulsar la tecla.
+2247	Pearl pull de
+2248	abriendo trampilla
+2249	Trampilla demasiado lejos.
+2250	Un atajo envía una señal extremadamente rápido a un amigo (o a tu segunda cuenta). Su cliente abre entonces de inmediato una trampilla que fijaste antes para soltar tu pearl en stasis, útil porque no puedes teletransportarte en combate.
+2251	Enviar
+2252	Objetivo (jugador, vacío = primer amigo en línea)
+2253	Pulsar esta tecla en el juego envía la señal al objetivo de inmediato.
+2254	Como puller (abrir trampilla)
+2255	Abrir la trampilla con una señal de amigos
+2256	Tecla para fijar trampilla
+2257	Trampilla:
+2258	Sin trampilla fijada.
+2259	Abrir y cerrar de nuevo
+2260	Olvidar trampilla
+2261	Como puller, mira tu trampilla en el juego y pulsa la tecla de fijar (por defecto Num 9). Cuando llega una señal de un amigo de tu lista, tu cliente abre la trampilla por sí mismo. Solo lo activan personas de tu lista de amigos, y nada de esto aparece en el chat público.
+2262	Pearl Pull
+2263	Mira la trampilla (o fija una).
+2264	Clic derecho simple (a lo que mire)
+2265	«Clic derecho simple»: el cliente hace clic en el bloque que miras como puller, lo más fácil, ya que estás delante de la trampilla y la miras de todos modos. Si prefieres una trampilla fija (por si no la estás mirando), desactívalo, mírala en el juego y pulsa la tecla de fijar (por defecto Num 9). Solo lo activan amigos de tu lista, nada aparece en el chat público.
+2266	 nether
+2267	 end
+2268	Palabra de señal
+2269	Pulsar esta tecla en el juego envía de inmediato la palabra de señal como mensaje privado al objetivo. La palabra parece un mensaje totalmente normal (p. ej. «komm»): solo tu amigo con el módulo la reconoce y la oculta.

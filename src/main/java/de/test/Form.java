@@ -788,6 +788,31 @@ abstract class Form extends Screen {
         });
     }
 
+    /** Wie nameRow, aber mit zwei Knoepfen nebeneinander. */
+    protected void nameRow(String plainName, int color, String rawB1, Runnable a1, String rawB2, Runnable a2) {
+        String t1 = Lang.t(rawB1);
+        String t2 = Lang.t(rawB2);
+        int w1 = this.font.width(t1) + 16;
+        int w2 = this.font.width(t2) + 16;
+        if (measureRow(plainName, w1 + 4 + w2)) return;
+        int y = beginRow(plainName);
+        Button b1 = place(Button.builder(Component.literal(t1), x -> {
+            a1.run();
+            TestConfig.save();
+            this.rebuildWidgets();
+        }).bounds(0, 0, w1, 20).build(), ctrlX, y);
+        Button b2 = place(Button.builder(Component.literal(t2), x -> {
+            a2.run();
+            TestConfig.save();
+            this.rebuildWidgets();
+        }).bounds(0, 0, w2, 20).build(), ctrlX + w1 + 4, y);
+        addDraw((g, ox, oy, mx, my) -> {
+            g.text(this.font, plainName, ox + PAD, oy + y + 6, Ui.mul(color), true);
+            Ui.button(g, this.font, b1, mx, my, Ui.STYLE_NORMAL);
+            Ui.button(g, this.font, b2, mx, my, Ui.STYLE_NORMAL);
+        });
+    }
+
     /** Hex-Farbe RRGGBB; leer bedeutet -1 (Standard). Daneben eine kleine Vorschau der Farbe. */
     protected void hex(String rawName, IntSupplier get, IntConsumer set) {
         String name = Lang.t(rawName);

@@ -2026,3 +2026,50 @@
 2220	Whisper command
 2221	Your position is whispered privately to the people on your friends list (with the command above, default /msg). On both sides the incoming line is hidden – you see each other without anything showing up in chat. Important: only put friends who also use 1912 on the list, otherwise they will see your whispers. Server admins with socialspy could read private messages.
 2222	Friends on the list: #
+2223	/tpa
+2224	/tpaccept
+2225	1912: No friend online for the TPA.
+2226	TPA to
+2227	Travel there
+2228	TPA command
+2229	In the list below there is a TPA button for each friend. It sends a completely normal teleport request (default /tpa) that your friend has to accept first – nothing hidden.
+2230	Hotkey target (empty = first friend online)
+2231	Hotkey
+2232	Hotkey: pressing this key in game makes your client immediately send a TPA to the target (or to the first friend who is online). Default is numpad 7. Handy for quickly jumping to a friend out of danger.
+2233	Accept TPA automatically
+2234	Accept TPA from friends myself
+2235	Accept command
+2236	When on: if a friend from the list sends you a TPA (someone wants to come to YOU), your client accepts it immediately by itself – handy so the other person can jump to you without delay. This is your own setting on your own client; “pull them to you” (tpahere) is not accepted automatically. Everyone who wants to use it turns it on for themselves.
+2237	TPA
+2238	Beta tester
+2239	Shows embellished FPS – always a percentage more than you really have. On a strong, sudden drop it briefly shows the real FPS, and when the game freezes, 0. The value always adapts to your real FPS.
+2240	More FPS (%)
+2241	Show real on drop over (%)
+2242	The FPS number in the info display is then embellished. For that, the “FPS” line must be on in “Info display” (on by default).
+2243	No target for the pearl pull.
+2244	Pearl pull to
+2245	Trapdoor set:
+2246	Look at the trapdoor and press the key again.
+2247	Pearl pull from
+2248	opening trapdoor
+2249	Trapdoor too far away.
+2250	A hotkey sends a signal extremely fast to a friend (or your second account). Their client then immediately opens a trapdoor you set beforehand to release your stasis pearl – handy because you can't teleport while in combat.
+2251	Sending
+2252	Target (player, empty = first friend online)
+2253	Pressing this key in game sends the signal to the target immediately.
+2254	As puller (open trapdoor)
+2255	Open the trapdoor on a signal from friends
+2256	Trapdoor-set key
+2257	Trapdoor:
+2258	No trapdoor set.
+2259	Open and close again
+2260	Forget trapdoor
+2261	As the puller, look at your trapdoor in game and press the set key (default Num 9). When a signal comes from a friend on your list, your client opens the trapdoor itself. It is only triggered by people on your friends list, and none of it appears in public chat.
+2262	Pearl Pull
+2263	Look at the trapdoor (or set a fixed one).
+2264	Simple right-click (whatever I look at)
+2265	“Simple right-click”: the client clicks the block you are looking at as the puller – easiest, since you stand in front of the trapdoor and look at it anyway. If you instead want a fixed trapdoor (in case you are not looking at it), turn this off, look at it in game and press the set key (default Num 9). Only triggered by friends on your list, nothing appears in public chat.
+2266	 nether
+2267	 end
+2268	Signal word
+2269	Pressing this key in game immediately sends the signal word as a private message to the target. The word looks like a completely normal message (e.g. “komm”) – only your friend with the module recognizes it and hides it.

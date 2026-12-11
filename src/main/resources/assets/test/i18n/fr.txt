@@ -2042,3 +2042,50 @@
 2220	Commande de chuchotement
 2221	Ta position est chuchotée en privé aux personnes de ta liste d'amis (avec la commande ci-dessus, par défaut /msg). Des deux côtés, la ligne entrante est masquée – vous vous voyez sans que rien n'apparaisse dans le chat. Important : ne mets sur la liste que des amis qui utilisent aussi 1912, sinon ils verront tes chuchotements. Les admins avec socialspy pourraient lire les messages privés.
 2222	Amis sur la liste : #
+2223	/tpa
+2224	/tpaccept
+2225	1912 : Aucun ami en ligne pour le TPA.
+2226	TPA à
+2227	S'y rendre
+2228	Commande TPA
+2229	Dans la liste ci-dessous, il y a un bouton TPA pour chaque ami. Il envoie une demande de téléportation tout à fait normale (par défaut /tpa) que ton ami doit d'abord accepter – rien de caché.
+2230	Cible du raccourci (vide = premier ami en ligne)
+2231	Raccourci
+2232	Raccourci : appuyer sur cette touche en jeu fait envoyer immédiatement par ton client un TPA vers la cible (ou le premier ami en ligne). Par défaut, c'est 7 du pavé numérique. Pratique pour sauter vite vers un ami hors de danger.
+2233	Accepter le TPA automatiquement
+2234	Accepter moi-même les TPA des amis
+2235	Commande pour accepter
+2236	Quand c'est activé : si un ami de la liste t'envoie un TPA (quelqu'un veut venir vers TOI), ton client l'accepte aussitôt de lui-même – pratique pour que l'autre puisse sauter vers toi sans délai. C'est ton propre réglage sur ton propre client ; « l'attirer vers toi » (tpahere) n'est pas accepté automatiquement. Chacun qui veut l'utiliser l'active pour lui-même.
+2237	TPA
+2238	Bêta-testeur
+2239	Affiche des FPS embellis – toujours un pourcentage de plus que ce que tu as vraiment. Lors d'une chute forte et soudaine, il montre brièvement les vrais FPS, et quand le jeu se fige, 0. La valeur s'adapte toujours à tes vrais FPS.
+2240	Plus de FPS (%)
+2241	Afficher les vrais si chute de plus de (%)
+2242	Le nombre de FPS dans l'affichage d'infos est alors embelli. Pour cela, la ligne « FPS » doit être activée dans « Affichage d'infos » (activée par défaut).
+2243	Aucune cible pour le pearl pull.
+2244	Pearl pull à
+2245	Trappe définie :
+2246	Regarde la trappe et appuie de nouveau sur la touche.
+2247	Pearl pull de
+2248	ouverture de la trappe
+2249	Trappe trop loin.
+2250	Un raccourci envoie un signal extrêmement vite à un ami (ou ton deuxième compte). Son client ouvre alors aussitôt une trappe définie au préalable pour libérer ta pearl en stasis – pratique car on ne peut pas se téléporter en combat.
+2251	Envoi
+2252	Cible (joueur, vide = premier ami en ligne)
+2253	Appuyer sur cette touche en jeu envoie le signal à la cible immédiatement.
+2254	En tant que puller (ouvrir la trappe)
+2255	Ouvrir la trappe sur un signal des amis
+2256	Touche pour définir la trappe
+2257	Trappe :
+2258	Aucune trappe définie.
+2259	Ouvrir et refermer aussitôt
+2260	Oublier la trappe
+2261	En tant que puller, regarde ta trappe en jeu et appuie sur la touche de définition (par défaut Num 9). Quand un signal vient d'un ami de ta liste, ton client ouvre la trappe lui-même. Cela n'est déclenché que par des personnes de ta liste d'amis, et rien de tout cela n'apparaît dans le chat public.
+2262	Pearl Pull
+2263	Regarde la trappe (ou définis-en une fixe).
+2264	Clic droit simple (ce que je regarde)
+2265	« Clic droit simple » : le client clique sur le bloc que tu regardes en tant que puller – le plus simple, puisque tu es de toute façon devant la trappe à la regarder. Si tu préfères une trappe fixe (au cas où tu ne la regardes pas), désactive-le, regarde-la en jeu et appuie sur la touche de définition (par défaut Num 9). Déclenché uniquement par des amis de ta liste, rien n'apparaît dans le chat public.
+2266	 nether
+2267	 end
+2268	Mot de signal
+2269	Appuyer sur cette touche en jeu envoie aussitôt le mot de signal en message privé à la cible. Le mot ressemble à un message tout à fait normal (p. ex. « komm ») – seul ton ami avec le module le reconnaît et le masque.

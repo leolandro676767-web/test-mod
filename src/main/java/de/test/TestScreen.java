@@ -262,6 +262,8 @@ public class TestScreen extends Screen {
                 () -> Extras.durability = !Extras.durability, () -> Extras.screen("Haltbarkeit", this)));
         player.entries.add(module("Kill Aura", () -> KillAura.enabled, KillAura::toggle,
                 () -> new KillAuraScreen(this)));
+        player.entries.add(module("Pearl Pull", () -> PearlPull.enabled,
+                () -> PearlPull.enabled = !PearlPull.enabled, () -> PearlPull.screen(this)));
         player.entries.add(module("Middle Click Extra", () -> PlayerMods.middleClickExtra,
                 () -> PlayerMods.middleClickExtra = !PlayerMods.middleClickExtra, () -> PlayerMods.screen("Middle Click Extra", this)));
         player.entries.add(module("Multitask", () -> PlayerMods.multitask,
@@ -322,6 +324,8 @@ public class TestScreen extends Screen {
                 () -> RenderMods.holeEsp = !RenderMods.holeEsp, () -> RenderMods.screen("Hole Esp", this)));
         render.entries.add(module("Info-Anzeige", () -> InfoHud.enabled,
                 () -> InfoHud.enabled = !InfoHud.enabled, () -> InfoHud.screen(this)));
+        render.entries.add(module("FPS", () -> FpsSpoof.enabled,
+                () -> FpsSpoof.enabled = !FpsSpoof.enabled, () -> FpsSpoof.screen(this)));
         render.entries.add(module("Item Esp", () -> RenderMods.itemHighlight,
                 () -> RenderMods.itemHighlight = !RenderMods.itemHighlight, () -> RenderMods.screen("Item Esp", this)));
         render.entries.add(module("Item Physics", () -> RenderMods.itemPhysics,
@@ -567,7 +571,7 @@ public class TestScreen extends Screen {
             "Trident Boost"},
         {"Kampf", "Aim Assist", "Anchor", "Auto Armor", "Auto Clicker", "Auto Gap", "Auto Mend", "Auto Pot",
             "Auto Totem", "Auto Trap", "Auto Weapon", "Auto Web", "Bow Aimbot", "Crystal Aura", "Exp Thrower",
-            "Fake Player", "Hitboxes", "Hole Filler", "Kill Aura", "No Rotate", "Potion Saver", "Reach", "Rotation",
+            "Fake Player", "Hitboxes", "Hole Filler", "Kill Aura", "No Rotate", "Pearl Pull", "Potion Saver", "Reach", "Rotation",
             "Surround", "Trigger Bot"},
         {"Spieler", "Anti Afk", "Anti Hunger", "Auto Eat", "Auto Fish", "Auto Respawn", "Fast Use", "Haltbarkeit",
             "Middle Click Extra", "Multitask", "Name Protect", "No Interact", "No Status Effects", "Portals",
@@ -575,7 +579,7 @@ public class TestScreen extends Screen {
         {"Welt", "Air Place", "Auto Farm", "Auto Light", "Auto Sign", "Auto Tool", "Auto-Logout", "Baum-F\u00e4ller",
             "Bonemeal Aura", "Debris Miner", "Ghost Hand", "Holz entrinden", "No Mining Trace", "Nuker", "Rohstoff-Farm", "Speed Mine", "Spieler folgen", "Tier-Automatik", "Tunnel Miner", "Villager Roller"},
         {"Anzeige", "Better Tab", "Better Tooltips", "Block Selection", "Blur", "Breadcrumbs", "Camera Tweaks",
-            "Entity Owner", "Fadenkreuz", "Free Look", "Fullbright", "Hand View", "Info-Anzeige", "Item Physics",
+            "Entity Owner", "FPS", "Fadenkreuz", "Free Look", "Fullbright", "Hand View", "Info-Anzeige", "Item Physics",
             "Light Overlay", "Marker", "Minimap", "No Render", "Tasten-Anzeige", "Time Changer", "Trail", "Waypoints"},
         {"ESP", "Base Finder", "Basen-Vergleich", "Block Esp", "Break Indicators", "Chams", "City Esp", "ESP", "Freecam", "Hole Esp",
             "Item Esp", "Logout Spots", "Nametags", "Pop Chams", "Shop Scanner", "Shop-Suche", "Spieler-Radar", "Storage Esp", "Tracers",

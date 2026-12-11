@@ -189,6 +189,8 @@ public final class TestConfig {
         if ("1912 Client".equals(MiscMods.spamText)) MiscMods.spamText = "1912 Utilities";
         loadStatics(p, DebrisMiner.class, "dm.");
         loadStatics(p, Squad.class, "sq.");
+        loadStatics(p, FpsSpoof.class, "fps.");
+        loadStatics(p, PearlPull.class, "pp.");
         loadStatics(p, TunnelMiner.class, "tm.");
         loadStatics(p, Friends.class, "fr.");
         loadStatics(p, KillAura.class, "ka.");
@@ -414,6 +416,8 @@ public final class TestConfig {
         saveStatics(p, MiscMods.class, "mm.");
         saveStatics(p, DebrisMiner.class, "dm.");
         saveStatics(p, Squad.class, "sq.");
+        saveStatics(p, FpsSpoof.class, "fps.");
+        saveStatics(p, PearlPull.class, "pp.");
         saveStatics(p, TunnelMiner.class, "tm.");
         saveStatics(p, Friends.class, "fr.");
         saveStatics(p, KillAura.class, "ka.");

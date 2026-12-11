@@ -114,6 +114,8 @@ public final class BaseFinder {
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> Safe.run("Basen-Vergleich", BaseCompare::stopping));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("test", "netz_1912"),
                 Safe.hud("1912-Netz", Squad::render));
+        HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath("test", "beta_tester"),
+                Safe.hud("Beta-Tester", MiscMods::betaHud));
     }
 
     static void reset() {

@@ -2222,3 +2222,50 @@
 2220	Flüster-Befehl
 2221	Deine Position wird den Leuten auf deiner Freundesliste privat zugeflüstert (mit dem Befehl oben, Standard /msg). Bei beiden wird die eingehende Zeile ausgeblendet – ihr seht euch gegenseitig, ohne dass etwas im Chat auftaucht. Wichtig: Setz nur Freunde auf die Liste, die auch 1912 benutzen, sonst sehen die deine Flüster-Nachrichten. Server-Admins mit Socialspy könnten private Nachrichten mitlesen.
 2222	Freunde auf der Liste: #
+2223	/tpa
+2224	/tpaccept
+2225	1912: Kein Freund online für die TPA.
+2226	TPA an
+2227	Hinreisen
+2228	TPA-Befehl
+2229	In der Liste unten gibt es pro Freund einen TPA-Knopf. Der schickt eine ganz normale Teleport-Anfrage (Standard /tpa), die dein Freund erst annehmen muss – nichts Verstecktes.
+2230	Hotkey-Ziel (leer = erster Freund online)
+2231	Hotkey
+2232	Hotkey: Drückst du diese Taste im Spiel, schickt dein Client sofort eine TPA an das Ziel (oder an den ersten Freund, der online ist). Standard ist Nummernblock 7. Gut, um schnell aus einer Gefahr zu einem Freund zu springen.
+2233	TPA automatisch annehmen
+2234	TPA von Freunden selbst annehmen
+2235	Annehmen-Befehl
+2236	Wenn an: Schickt dir ein Freund von der Liste eine TPA (jemand will zu DIR), nimmt dein Client sie sofort selbst an – praktisch, damit der andere ohne Verzögerung zu dir springen kann. Das ist deine eigene Einstellung auf deinem Client; „zu ihm ziehen“ (tpahere) wird nicht automatisch angenommen. Jeder, der das nutzen will, schaltet es bei sich ein.
+2237	TPA
+2238	Beta-Tester
+2239	Zeigt beschönigte FPS an – immer prozentual mehr, als du wirklich hast. Bei einem starken, plötzlichen Einbruch zeigt es kurz die echten FPS, und wenn das Spiel hängt, 0. Der Wert passt sich immer deinen echten FPS an.
+2240	Mehr FPS (%)
+2241	Echte zeigen bei Einbruch über (%)
+2242	Die FPS-Zahl in der Info-Anzeige wird dann beschönigt. Dafür muss in „Info-Anzeige“ die Zeile „FPS“ an sein (ist standardmäßig an).
+2243	Kein Ziel für den Pearl-Pull.
+2244	Pearl-Pull an
+2245	Falltür gesetzt:
+2246	Schau auf die Falltür und drück die Taste nochmal.
+2247	Pearl-Pull von
+2248	öffne Falltür
+2249	Falltür zu weit weg.
+2250	Hotkey schickt extrem schnell ein Signal an einen Freund (oder deinen zweiten Account). Dessen Client öffnet dann sofort eine vorher gesetzte Falltür, um deine Stasis-Pearl auszulösen – praktisch, weil man sich im Combat nicht teleportieren kann.
+2251	Senden
+2252	Ziel (Spieler, leer = erster Freund online)
+2253	Diese Taste im Spiel drücken schickt sofort das Signal an das Ziel.
+2254	Als Puller (Falltür öffnen)
+2255	Auf Signal von Freunden die Falltür öffnen
+2256	Falltür-setzen-Taste
+2257	Falltür:
+2258	Keine Falltür gesetzt.
+2259	Auf und gleich wieder zu
+2260	Falltür vergessen
+2261	Schau als Puller im Spiel auf deine Falltür und drück die Setzen-Taste (Standard Num 9). Kommt ein Signal von einem Freund auf deiner Liste, öffnet dein Client die Falltür sofort selbst. Es wird nur von Leuten auf deiner Freundesliste ausgelöst, und nichts davon steht im öffentlichen Chat.
+2262	Pearl Pull
+2263	Schau auf die Falltür (oder setz eine feste).
+2264	Einfach rechtsklicken (worauf ich schaue)
+2265	„Einfach rechtsklicken“: Der Client klickt auf den Block, auf den du als Puller gerade schaust – am einfachsten, du stehst eh vor der Falltür und guckst drauf. Willst du stattdessen eine feste Falltür (falls du nicht draufschaust), schalt es aus, schau im Spiel drauf und drück die Setzen-Taste (Standard Num 9). Ausgelöst wird nur von Freunden auf deiner Liste, nichts steht im öffentlichen Chat.
+2266	~ nether
+2267	~ end
+2268	Signal-Wort
+2269	Diese Taste im Spiel drücken schickt sofort das Signal-Wort per privater Nachricht an das Ziel. Das Wort sieht aus wie eine ganz normale Nachricht (z.B. „komm“) – nur dein Freund mit dem Modul erkennt es und blendet es aus.

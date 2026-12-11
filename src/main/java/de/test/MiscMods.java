@@ -4,6 +4,7 @@ import java.util.List;
 
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.gui.screens.DisconnectedScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ServerData;
@@ -14,6 +15,7 @@ import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundSwingPacket;
 import net.minecraft.world.item.ItemStack;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * Misc-Module (Kategorie "Misc"). "Offhand Crash" ist bewusst nicht enthalten - das ist ein
@@ -193,9 +195,10 @@ public final class MiscMods {
 
     public static void register() {
         ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) ->
-                !(!overlay && Squad.onChat(message.getString())) && (overlay || allowRepeat(message)));
+                !(!overlay && (Squad.onChat(message.getString()) || PearlPull.onChat(message.getString())))
+                        && (overlay || allowRepeat(message)));
         ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, params, time) -> {
-            if (Squad.onChat(message.getString())) return false; // eigenes Netz-Signal: nicht anzeigen
+            if (Squad.onChat(message.getString()) || PearlPull.onChat(message.getString())) return false;
             if (!allowRepeat(message)) return false;
             if (betterChat && betterChatFriends && sender != null && Friends.listed(sender.name())) {
                 // Spieler-Nachrichten lassen sich nicht aendern: selbst hervorgehoben einfuegen, das Original weglassen
@@ -446,6 +449,15 @@ public final class MiscMods {
                 java.util.Optional.of(primary), second));
         p.sendSystemMessage(Lang.literal("\u00a7a1912: Leuchtfeuer gesetzt: " + Lang.t(BEACON_NAMES[Math.floorMod(beaconPrimary, 5)])
                 + (beaconSecondary == 0 ? "" : " + " + BEACON_SECOND[beaconSecondary])));
+    }
+
+    /** Kleiner Hinweis oben links: "Beta-Tester" und der Name des Spielers, der die Mod gerade benutzt. */
+    static void betaHud(net.minecraft.client.gui.GuiGraphicsExtractor g, net.minecraft.client.DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.gui.hud.isHidden()) return;
+        var font = mc.font;
+        g.text(font, Lang.t("Beta-Tester"), 4, 4, Ui.mul(0xFF000000 | Theme.accent()), true);
+        g.text(font, mc.player.getGameProfile().name(), 4, 14, Ui.mul(0xFFFFFFFF), true);
     }
 
     static void sendChat(Minecraft mc, String text) {
@@ -822,7 +834,6 @@ final class Squad {
     }
 
     static final String CODE = "1912";
-    private static final String TAG = "[1912]";       // Erkennungszeichen in der Chat-Nachricht
     private static final long TIMEOUT = 120_000L;      // so lange bleibt ein Spieler in der Liste, ohne neues Signal
 
     // gespeichert (public static, ueber "sq." in TestConfig)
@@ -831,12 +842,23 @@ final class Squad {
     public static int interval = 30;                   // Sekunden zwischen zwei Sendungen
     public static boolean boxes = true;                // Kaesten um die anderen zeichnen
     public static String whisper = "/msg";             // Fluester-Befehl des Servers (z.B. /msg, /w, /tell)
+    public static String tpaCmd = "/tpa";              // Teleport-Anfrage an einen Freund (du loest sie selbst aus)
+    public static int tpaKey = GLFW.GLFW_KEY_KP_7;     // Hotkey fuer eine sofortige TPA (Standard Nummernblock 7)
+    public static String tpaTarget = "";               // an wen der Hotkey die TPA schickt (leer = erster Freund online)
+    public static boolean autoAccept = false;          // eingehende TPA von Freunden selbst annehmen (eigene Wahl)
+    public static String acceptCmd = "/tpaccept";      // Befehl zum Annehmen
 
     private static boolean on = false;                 // Modul an (nicht gespeichert: startet nie von selbst)
     static String codeInput = "";                      // Eingabefeld fuer den Code
     private static long lastSend;
+    private static String lastCoord = "";              // zuletzt gesendete Koordinaten (um das eigene Echo zu erkennen)
+    private static long lastCoordAt;
     private static int sendTick;                       // Abstand zwischen zwei Fluester-Nachrichten
     private static final java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>();
+    private static boolean tpaDown;                    // Hotkey war im letzten Tick gedrueckt (Flanke erkennen)
+    private static int acceptIn;                       // in so vielen Ticks eine erkannte TPA annehmen (0 = nichts)
+    private static long lastAccept;                    // zuletzt automatisch angenommen (Abstand halten)
+    static boolean capturing;                          // wartet im Menue auf eine neue Hotkey-Taste
 
     /** Ein gesehener Spieler. */
     private record Member(int x, int y, int z, String dim, long time) {
@@ -876,6 +898,13 @@ final class Squad {
         if (!on || !unlocked) return;
         long now = System.currentTimeMillis();
         members.values().removeIf(m -> now - m.time() > TIMEOUT);
+        hotkey(mc);
+        if (acceptIn > 0 && --acceptIn == 0 && mc.player != null) {
+            String cmd = acceptCmd == null || acceptCmd.isBlank() ? "/tpaccept" : acceptCmd.strip();
+            if (!cmd.startsWith("/")) cmd = "/" + cmd;
+            MiscMods.sendChat(mc, cmd);
+            lastAccept = now;
+        }
         // aufgestaute Fluester-Nachrichten einzeln abschicken (sonst meckert der Server wegen Spam)
         if (!queue.isEmpty()) {
             if (--sendTick > 0) return;
@@ -887,15 +916,60 @@ final class Squad {
         if (now - lastSend < Math.max(10, interval) * 1000L) return;
         lastSend = now;
         net.minecraft.core.BlockPos b = mc.player.blockPosition();
-        String payload = TAG + selfName(mc) + "," + b.getX() + "," + b.getY() + "," + b.getZ() + "," + dimPath(mc);
-        String cmd = whisper == null || whisper.isBlank() ? "/msg" : whisper.strip();
-        if (!cmd.startsWith("/")) cmd = "/" + cmd;
+        String dim = dimPath(mc);
+        String tail = dim.equals("the_nether") ? " nether" : dim.equals("the_end") ? " end" : "";
+        String coord = b.getX() + " " + b.getY() + " " + b.getZ(); // nackte Koordinaten: wie von Hand geteilt
+        lastCoord = coord;
+        lastCoordAt = System.currentTimeMillis();
+        String cmd = whisperCmd();
         String self = selfName(mc);
         // nur an Freunde fluestern, die gerade online sind (sonst kaeme eine "Spieler nicht gefunden"-Meldung zurueck)
         for (String name : Friends.all()) {
             if (name.equalsIgnoreCase(self) || mc.getConnection().getPlayerInfo(name) == null) continue;
-            queue.add(cmd + " " + name + " " + payload);
+            queue.add(cmd + " " + name + " " + coord + tail);
         }
+    }
+
+    /** Der Fluester-Befehl mit fuehrendem Schraegstrich. */
+    static String whisperCmd() {
+        String cmd = whisper == null || whisper.isBlank() ? "/msg" : whisper.strip();
+        return cmd.startsWith("/") ? cmd : "/" + cmd;
+    }
+
+    /**
+     * Welcher Freund hat die Nachricht geschickt? Der Server packt den Absender in die Fluester-Zeile
+     * ("Alex fluestert dir: ..."), also suchen wir darin einen Namen von der Freundesliste (nicht uns selbst).
+     */
+    static String senderOf(Minecraft mc, String raw) {
+        String self = selfName(mc);
+        String low = raw.toLowerCase(java.util.Locale.ROOT);
+        String best = null;
+        int bestAt = Integer.MAX_VALUE;
+        for (String name : Friends.all()) {
+            if (name.isBlank() || name.equalsIgnoreCase(self)) continue;
+            int at = low.indexOf(name.toLowerCase(java.util.Locale.ROOT));
+            if (at >= 0 && at < bestAt) {
+                bestAt = at;
+                best = name;
+            }
+        }
+        return best;
+    }
+
+    /** Drei aufeinanderfolgende ganze Zahlen (x y z) in der Nachricht finden, sonst null. */
+    private static int[] coordsIn(String raw) {
+        String[] tok = raw.replace(",", " ").split("\s+");
+        for (int i = 0; i + 2 < tok.length; i++) {
+            try {
+                int x = Integer.parseInt(tok[i]);
+                int y = Integer.parseInt(tok[i + 1]);
+                int z = Integer.parseInt(tok[i + 2]);
+                if (y >= -64 && y <= 320) return new int[] {x, y, z}; // y plausibel: eher echte Koordinaten
+            } catch (NumberFormatException ignored) {
+                // keine Zahl: weiter
+            }
+        }
+        return null;
     }
 
     /**
@@ -904,23 +978,20 @@ final class Squad {
      */
     static boolean onChat(String raw) {
         if (!on || !unlocked || raw == null) return false;
-        int i = raw.indexOf(TAG);
-        if (i < 0) return false;
-        String[] a = raw.substring(i + TAG.length()).split(",");
-        if (a.length < 5) return false;
-        try {
-            String name = a[0].trim();
-            int x = Integer.parseInt(a[1].trim());
-            int y = Integer.parseInt(a[2].trim());
-            int z = Integer.parseInt(a[3].trim());
-            String dim = a[4].trim().split("\\s")[0]; // falls der Server noch etwas anhaengt
-            if (name.isEmpty()) return false;
-            Minecraft mc = Minecraft.getInstance();
-            if (!name.equals(selfName(mc))) members.put(name, new Member(x, y, z, dim, System.currentTimeMillis()));
-            return true; // auch das eigene Echo ausblenden
-        } catch (NumberFormatException e) {
-            return false; // war doch kein Signal: Nachricht normal anzeigen
+        maybeAutoAccept(raw); // TPA eines Freundes evtl. selbst annehmen (versteckt die Zeile nicht)
+        // eigenes Echo der gerade gesendeten Koordinaten: ausblenden, aber nicht als fremde Position werten
+        if (!lastCoord.isEmpty() && System.currentTimeMillis() - lastCoordAt < 2500L && raw.contains(lastCoord)) {
+            return true;
         }
+        Minecraft mc = Minecraft.getInstance();
+        String name = senderOf(mc, raw); // nur Fluester von einem Freund tragen eine Position
+        if (name == null) return false;
+        int[] c = coordsIn(raw);
+        if (c == null) return false;
+        String low = raw.toLowerCase(java.util.Locale.ROOT);
+        String dim = low.contains("nether") ? "the_nether" : low.contains("end") ? "the_end" : "overworld";
+        members.put(name, new Member(c[0], c[1], c[2], dim, System.currentTimeMillis()));
+        return true; // die (wie Koordinaten aussehende) Zeile ausblenden
     }
 
     /** Kaesten und Namen der anderen 1912-Nutzer in derselben Dimension. */
@@ -949,6 +1020,62 @@ final class Squad {
         }
     }
 
+    /** Sofort-TPA per Hotkey (nur im Spiel, nicht im Menue/Chat). */
+    private static void hotkey(Minecraft mc) {
+        long win = GLFW.glfwGetCurrentContext();
+        boolean down = win != 0L && mc.gui.screen() == null && mc.player != null
+                && GLFW.glfwGetKey(win, tpaKey) == GLFW.GLFW_PRESS;
+        if (down && !tpaDown) sendTpa(mc);
+        tpaDown = down;
+    }
+
+    /** TPA an das Hotkey-Ziel: an tpaTarget, wenn online, sonst an den ersten Freund, der online ist. */
+    private static void sendTpa(Minecraft mc) {
+        if (mc.getConnection() == null) return;
+        String target = null;
+        if (tpaTarget != null && !tpaTarget.isBlank() && mc.getConnection().getPlayerInfo(tpaTarget.strip()) != null) {
+            target = tpaTarget.strip();
+        } else {
+            for (String name : Friends.all()) {
+                if (mc.getConnection().getPlayerInfo(name) != null) {
+                    target = name;
+                    break;
+                }
+            }
+        }
+        if (target == null) {
+            note(mc, Lang.t("1912: Kein Freund online für die TPA."));
+            return;
+        }
+        tpa(target);
+        note(mc, "§d1912: " + Lang.t("TPA an") + " " + target);
+    }
+
+    private static void note(Minecraft mc, String text) {
+        if (mc.player != null) mc.player.sendSystemMessage(Lang.literal(text));
+    }
+
+    /** Eingehende TPA eines Freundes (jemand will zu DIR) selbst annehmen, wenn eingeschaltet. */
+    private static void maybeAutoAccept(String raw) {
+        if (!autoAccept || acceptIn > 0 || System.currentTimeMillis() - lastAccept < 3000L) return;
+        String low = raw.toLowerCase(java.util.Locale.ROOT);
+        if (!low.contains("tpa") && !low.contains("teleport")) return;
+        if (low.contains("here")) return; // "tpahere" zieht DICH weg - das nehmen wir nicht automatisch an
+        for (String fr : Friends.all()) {
+            if (!fr.isBlank() && low.contains(fr.toLowerCase(java.util.Locale.ROOT))) {
+                acceptIn = 3; // gleich annehmen (kleine Verzoegerung, damit der Server die Anfrage sicher hat)
+                return;
+            }
+        }
+    }
+
+    /** Normale Teleport-Anfrage an einen Freund (du loest sie aus, er muss sie annehmen). */
+    private static void tpa(String name) {
+        String cmd = tpaCmd == null || tpaCmd.isBlank() ? "/tpa" : tpaCmd.strip();
+        if (!cmd.startsWith("/")) cmd = "/" + cmd;
+        MiscMods.sendChat(Minecraft.getInstance(), cmd + " " + name);
+    }
+
     private static void addWaypoint(String name, Member m) {
         String entry = name.replaceAll("[,;]", " ") + "," + m.x() + "," + m.y() + "," + m.z() + "," + m.dim();
         StringBuilder list = new StringBuilder();
@@ -966,8 +1093,14 @@ final class Squad {
         TestConfig.save();
     }
 
+    static void setKey(int code) {
+        tpaKey = code;
+        TestConfig.save();
+    }
+
     static Screen screen(Screen parent) {
-        return new ModuleScreen(parent, "1912 Utilities", f -> {
+        capturing = false;
+        ModuleScreen.Builder b = f -> {
             if (!unlocked) {
                 // sieht wie eine Info-Seite aus; erst der richtige Code schaltet das Modul frei
                 f.description("1912 Utilities – Client-Mod für Minecraft 26.2.");
@@ -990,6 +1123,26 @@ final class Squad {
             f.toggle("Meine Position an Freunde senden", () -> broadcast, v -> broadcast = v, true);
             f.text("Flüster-Befehl", () -> whisper, v -> whisper = v, "/msg", 16, () -> "/msg");
             f.slider("Senden alle (Sekunden)", 10, 120, () -> interval, v -> interval = v, 30);
+            f.section("Hinreisen");
+            f.text("TPA-Befehl", () -> tpaCmd, v -> tpaCmd = v, "/tpa", 16, () -> "/tpa");
+            f.note("In der Liste unten gibt es pro Freund einen TPA-Knopf. Der schickt eine ganz normale "
+                    + "Teleport-Anfrage (Standard /tpa), die dein Freund erst annehmen muss – nichts Verstecktes.");
+            f.text("Hotkey-Ziel (leer = erster Freund online)", () -> tpaTarget, v -> tpaTarget = v, "", 16, () -> "");
+            f.wideButton(capturing ? Lang.t("Taste drücken")
+                    : Lang.t("Hotkey") + ": " + Keybinds.keyName(tpaKey), false, () -> {
+                capturing = true;
+                f.refresh();
+            }, true);
+            f.note("Hotkey: Drückst du diese Taste im Spiel, schickt dein Client sofort eine TPA an das Ziel (oder an "
+                    + "den ersten Freund, der online ist). Standard ist Nummernblock 7. Gut, um schnell aus einer "
+                    + "Gefahr zu einem Freund zu springen.");
+            f.section("TPA automatisch annehmen");
+            f.toggle("TPA von Freunden selbst annehmen", () -> autoAccept, v -> autoAccept = v, false);
+            f.text("Annehmen-Befehl", () -> acceptCmd, v -> acceptCmd = v, "/tpaccept", 16, () -> "/tpaccept");
+            f.note("Wenn an: Schickt dir ein Freund von der Liste eine TPA (jemand will zu DIR), nimmt dein Client "
+                    + "sie sofort selbst an – praktisch, damit der andere ohne Verzögerung zu dir springen kann. Das "
+                    + "ist deine eigene Einstellung auf deinem Client; „zu ihm ziehen“ (tpahere) wird nicht "
+                    + "automatisch angenommen. Jeder, der das nutzen will, schaltet es bei sich ein.");
             f.note("Deine Position wird den Leuten auf deiner Freundesliste privat zugeflüstert (mit dem Befehl oben, "
                     + "Standard /msg). Bei beiden wird die eingehende Zeile ausgeblendet – ihr seht euch gegenseitig, "
                     + "ohne dass etwas im Chat auftaucht. Wichtig: Setz nur Freunde auf die Liste, die auch 1912 "
@@ -1012,7 +1165,7 @@ final class Squad {
                 Member m = e.getValue();
                 long sec = (now - m.time()) / 1000L;
                 f.nameRow(e.getKey() + "  ·  " + m.x() + " " + m.y() + " " + m.z() + " (" + m.dim() + ")", 0xFF42E6FF,
-                        "Wegpunkt", () -> addWaypoint(e.getKey(), m));
+                        "TPA", () -> tpa(e.getKey()), "Wegpunkt", () -> addWaypoint(e.getKey(), m));
                 f.note(sec < 60 ? fillSec(sec) : (sec / 60) + " min");
             }
             f.wideButton("Code zurücksetzen (Modul wieder verstecken)", false, () -> {
@@ -1023,7 +1176,8 @@ final class Squad {
                 f.refresh();
             }, true);
             f.footer(Squad::isOn, Squad::setOn);
-        });
+        };
+        return new SquadScreen(parent, b);
     }
 
     private static String fillSec(long sec) {
@@ -1033,5 +1187,248 @@ final class Squad {
     private static String fillInt(String text, int value) {
         int i = text.indexOf('#');
         return i < 0 ? text : text.substring(0, i) + value + text.substring(i + 1);
+    }
+}
+
+/** Menue des 1912-Netzes - faengt beim Zuweisen des Hotkeys die naechste Taste ab. */
+class SquadScreen extends ModuleScreen {
+    SquadScreen(Screen parent, Builder builder) {
+        super(parent, "1912 Utilities", builder);
+    }
+
+    @Override
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        if (Squad.capturing) {
+            if (event.key() != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) Squad.setKey(event.key());
+            Squad.capturing = false;
+            refresh();
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+}
+
+/**
+ * Modul "Pearl Pull": Hotkey schickt extrem schnell ein Signal an einen Freund/zweiten Account; dessen Client oeffnet
+ * dann sofort selbst eine vorher gesetzte Falltuer, um deine Stasis-Pearl auszuloesen (im Combat kann man sich nicht
+ * teleportieren). Reine Zusammenarbeit zwischen euch: Der Puller schaltet es bei sich ein und setzt seine Falltuer,
+ * ausgeloest wird nur von Leuten auf der Freundesliste.
+ */
+final class PearlPull {
+    private PearlPull() {
+    }
+
+    public static boolean enabled = false;
+    public static String target = "";                     // wem das Signal gilt (leer = erster Freund online)
+    public static int pullKey = org.lwjgl.glfw.GLFW.GLFW_KEY_KP_8;  // Hotkey: Signal senden
+    public static boolean receive = false;                // ich bin der Puller: auf Signal die Falltuer oeffnen
+    public static int setKey = org.lwjgl.glfw.GLFW.GLFW_KEY_KP_9;   // Hotkey: anvisierte Falltuer uebernehmen
+    public static boolean twice = false;                  // auf und gleich wieder zu
+    public static boolean lookClick = true;               // einfach rechtsklicken auf das, worauf der Puller schaut
+    public static String word = "komm";                   // Signal-Wort (sieht aus wie eine normale Nachricht)
+    // gesetzte Falltuer
+    public static boolean hasBlock = false;
+    public static int bx;
+    public static int by;
+    public static int bz;
+    public static String bdim = "";
+
+    static int capture;                                   // 0 = nichts, 1 = Sende-Taste, 2 = Setz-Taste (Menue)
+    private static boolean pullDown;
+    private static boolean setDown;
+    private static int actIn;                             // in so vielen Ticks die Falltuer bedienen
+    private static int actLeft;                           // noch so oft (fuer "auf und zu")
+    private static long lastAct;
+
+    static void tick(Minecraft mc) {
+        if (!enabled) return;
+        long win = org.lwjgl.glfw.GLFW.glfwGetCurrentContext();
+        boolean inGame = win != 0L && mc.gui.screen() == null && mc.player != null;
+        boolean pd = inGame && org.lwjgl.glfw.GLFW.glfwGetKey(win, pullKey) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+        if (pd && !pullDown) sendPull(mc);
+        pullDown = pd;
+        boolean sd = inGame && receive && org.lwjgl.glfw.GLFW.glfwGetKey(win, setKey) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+        if (sd && !setDown) setBlock(mc);
+        setDown = sd;
+        if (actIn > 0 && --actIn == 0) toggle(mc);
+    }
+
+    private static void note(Minecraft mc, String text) {
+        if (mc.player != null) mc.player.sendSystemMessage(Lang.literal(text));
+    }
+
+    /** Signal senden (so schnell wie moeglich: eine private Nachricht an den Freund). */
+    private static void sendPull(Minecraft mc) {
+        if (mc.getConnection() == null || mc.player == null) return;
+        String t = target != null && !target.isBlank() && mc.getConnection().getPlayerInfo(target.strip()) != null
+                ? target.strip() : firstFriend(mc);
+        if (t == null) {
+            note(mc, "§d1912: " + Lang.t("Kein Ziel für den Pearl-Pull."));
+            return;
+        }
+        String w = word == null || word.isBlank() ? "komm" : word.strip();
+        MiscMods.sendChat(mc, Squad.whisperCmd() + " " + t + " " + w);
+        note(mc, "§d1912: " + Lang.t("Pearl-Pull an") + " " + t);
+    }
+
+    private static String firstFriend(Minecraft mc) {
+        for (String name : Friends.all()) {
+            if (mc.getConnection() != null && mc.getConnection().getPlayerInfo(name) != null) return name;
+        }
+        return null;
+    }
+
+    /** Beim Puller: die Falltuer uebernehmen, auf die er gerade schaut. */
+    private static void setBlock(Minecraft mc) {
+        net.minecraft.world.phys.HitResult hr = mc.hitResult;
+        if (hr instanceof net.minecraft.world.phys.BlockHitResult bh
+                && hr.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && mc.level != null) {
+            net.minecraft.core.BlockPos pos = bh.getBlockPos();
+            bx = pos.getX();
+            by = pos.getY();
+            bz = pos.getZ();
+            bdim = mc.level.dimension().identifier().toString();
+            hasBlock = true;
+            TestConfig.save();
+            note(mc, "§d1912: " + Lang.t("Falltür gesetzt:") + " " + bx + " " + by + " " + bz);
+        } else {
+            note(mc, "§d1912: " + Lang.t("Schau auf die Falltür und drück die Taste nochmal."));
+        }
+    }
+
+    /** Eingehendes Signal pruefen: ist das Signal-Wort von einem Freund drin, Zeile ausblenden und ggf. ausloesen. */
+    static boolean onChat(String raw) {
+        if (!enabled || raw == null) return false;
+        String w = (word == null || word.isBlank() ? "komm" : word.strip()).toLowerCase(java.util.Locale.ROOT);
+        boolean hasWord = false;
+        for (String t : raw.toLowerCase(java.util.Locale.ROOT).replace(",", " ").split("\\s+")) {
+            if (t.equals(w)) {
+                hasWord = true;
+                break;
+            }
+        }
+        if (!hasWord) return false;
+        Minecraft mc = Minecraft.getInstance();
+        String name = Squad.senderOf(mc, raw);
+        if (name == null) return false; // nur von einem Freund
+        if (receive && actIn == 0 && System.currentTimeMillis() - lastAct > 400L) {
+            actIn = 1;
+            actLeft = twice ? 2 : 1;
+            lastAct = System.currentTimeMillis();
+            note(mc, "§d1912: " + Lang.t("Pearl-Pull von") + " " + name + " – " + Lang.t("öffne Falltür"));
+        }
+        return true; // Signalzeile nie anzeigen (auch das eigene Echo nicht)
+    }
+
+    /** Die Falltuer bedienen (Rechtsklick). */
+    private static void toggle(Minecraft mc) {
+        LocalPlayer p = mc.player;
+        if (p == null || mc.level == null || mc.gameMode == null) return;
+        // einfach rechtsklicken: genau das nehmen, worauf der Puller gerade schaut (wie die rechte Maustaste)
+        if (lookClick && mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult look
+                && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            mc.gameMode.useItemOn(p, net.minecraft.world.InteractionHand.MAIN_HAND, look);
+            p.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            if (--actLeft > 0) actIn = 4;
+            return;
+        }
+        if (!hasBlock) {
+            if (lookClick) note(mc, "§d1912: " + Lang.t("Schau auf die Falltür (oder setz eine feste)."));
+            return;
+        }
+        if (!bdim.equals(mc.level.dimension().identifier().toString())) return;
+        net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(bx, by, bz);
+        net.minecraft.world.phys.Vec3 c = net.minecraft.world.phys.Vec3.atCenterOf(pos);
+        if (p.getEyePosition().distanceToSqr(c) > 6.0 * 6.0) {
+            note(mc, "§d1912: " + Lang.t("Falltür zu weit weg."));
+            return;
+        }
+        net.minecraft.core.Direction face = faceToward(p, c);
+        Look.aim(p, c.x, c.y, c.z, 30.0f);
+        net.minecraft.world.phys.Vec3 hitAt = c.add(face.getStepX() * 0.5, face.getStepY() * 0.5,
+                face.getStepZ() * 0.5);
+        mc.gameMode.useItemOn(p, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(hitAt, face, pos, false));
+        p.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        if (--actLeft > 0) actIn = 4; // nochmal (auf und wieder zu)
+    }
+
+    private static net.minecraft.core.Direction faceToward(LocalPlayer p, net.minecraft.world.phys.Vec3 c) {
+        net.minecraft.world.phys.Vec3 e = p.getEyePosition();
+        double dx = e.x - c.x;
+        double dy = e.y - c.y;
+        double dz = e.z - c.z;
+        if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > Math.abs(dz)) {
+            return dy > 0 ? net.minecraft.core.Direction.UP : net.minecraft.core.Direction.DOWN;
+        }
+        if (Math.abs(dx) > Math.abs(dz)) return dx > 0 ? net.minecraft.core.Direction.EAST : net.minecraft.core.Direction.WEST;
+        return dz > 0 ? net.minecraft.core.Direction.SOUTH : net.minecraft.core.Direction.NORTH;
+    }
+
+    static void setKey(int code) {
+        if (capture == 1) pullKey = code;
+        if (capture == 2) setKey = code;
+        capture = 0;
+        TestConfig.save();
+    }
+
+    static Screen screen(Screen parent) {
+        capture = 0;
+        ModuleScreen.Builder b = f -> {
+            f.description("Hotkey schickt extrem schnell ein Signal an einen Freund (oder deinen zweiten Account). "
+                    + "Dessen Client öffnet dann sofort eine vorher gesetzte Falltür, um deine Stasis-Pearl auszulösen "
+                    + "– praktisch, weil man sich im Combat nicht teleportieren kann.");
+            f.section("Senden");
+            f.text("Ziel (Spieler, leer = erster Freund online)", () -> target, v -> target = v, "", 16, () -> "");
+            f.wideButton(capture == 1 ? Lang.t("Taste drücken")
+                    : Lang.t("Hotkey") + ": " + Keybinds.keyName(pullKey), false, () -> {
+                capture = 1;
+                f.refresh();
+            }, true);
+            f.text("Signal-Wort", () -> word, v -> word = v, "komm", 24, () -> "komm");
+            f.note("Diese Taste im Spiel drücken schickt sofort das Signal-Wort per privater Nachricht an das Ziel. "
+                    + "Das Wort sieht aus wie eine ganz normale Nachricht (z.B. „komm“) – nur dein Freund mit dem Modul "
+                    + "erkennt es und blendet es aus.");
+            f.section("Als Puller (Falltür öffnen)");
+            f.toggle("Auf Signal von Freunden die Falltür öffnen", () -> receive, v -> receive = v, false);
+            f.wideButton(capture == 2 ? Lang.t("Taste drücken")
+                    : Lang.t("Falltür-setzen-Taste") + ": " + Keybinds.keyName(setKey), false, () -> {
+                capture = 2;
+                f.refresh();
+            }, true);
+            f.note(() -> hasBlock ? Lang.t("Falltür:") + " " + bx + " " + by + " " + bz : Lang.t("Keine Falltür gesetzt."));
+            f.toggle("Einfach rechtsklicken (worauf ich schaue)", () -> lookClick, v -> lookClick = v, true);
+            f.toggle("Auf und gleich wieder zu", () -> twice, v -> twice = v, false);
+            f.wideButton("Falltür vergessen", false, () -> {
+                hasBlock = false;
+                TestConfig.save();
+                f.refresh();
+            }, true);
+            f.note("„Einfach rechtsklicken“: Der Client klickt auf den Block, auf den du als Puller gerade schaust – "
+                    + "am einfachsten, du stehst eh vor der Falltür und guckst drauf. Willst du stattdessen eine feste "
+                    + "Falltür (falls du nicht draufschaust), schalt es aus, schau im Spiel drauf und drück die "
+                    + "Setzen-Taste (Standard Num 9). Ausgelöst wird nur von Freunden auf deiner Liste, nichts steht "
+                    + "im öffentlichen Chat.");
+            f.footer(() -> enabled, v -> enabled = v);
+        };
+        return new PearlScreen(parent, b);
+    }
+}
+
+/** Menue von Pearl Pull – faengt beim Zuweisen eines Hotkeys die naechste Taste ab. */
+class PearlScreen extends ModuleScreen {
+    PearlScreen(Screen parent, Builder builder) {
+        super(parent, "Pearl Pull", builder);
+    }
+
+    @Override
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        if (PearlPull.capture != 0) {
+            if (event.key() != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) PearlPull.setKey(event.key());
+            PearlPull.capture = 0;
+            refresh();
+            return true;
+        }
+        return super.keyPressed(event);
     }
 }
