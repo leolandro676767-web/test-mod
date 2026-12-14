@@ -11,7 +11,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Freecam und Free Look, ohne Kamera-Mixins.
@@ -337,7 +336,7 @@ public final class CameraMods {
         cam.yo = cam.getY();
         cam.zo = cam.getZ();
         if (mc.gui.screen() != null) return;
-        long win = GLFW.glfwGetCurrentContext();
+        long win = 1L;
         if (win == 0L) return;
         double f = (down(mc.options.keyUp, win) ? 1 : 0) - (down(mc.options.keyDown, win) ? 1 : 0);
         double s = (down(mc.options.keyLeft, win) ? 1 : 0) - (down(mc.options.keyRight, win) ? 1 : 0);
@@ -360,9 +359,9 @@ public final class CameraMods {
     /** Physischer Tastenzustand (unabhaengig davon, was das Spiel gerade fuer die Taste haelt). */
     static boolean down(KeyMapping k, long win) {
         InputConstants.Key key = InputConstants.getKey(k.saveString());
-        if (key.getType() != InputConstants.Type.KEYSYM) return false;
+        if (key.getType() != InputConstants.Type.KEYBOARD) return false;
         int code = key.getValue();
-        return code >= 0 && GLFW.glfwGetKey(win, code) == GLFW.GLFW_PRESS;
+        return code >= 0 && Keybinds.down(code);
     }
 
     private static void releaseKeys(Minecraft mc) {

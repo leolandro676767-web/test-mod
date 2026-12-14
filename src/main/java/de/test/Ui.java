@@ -35,6 +35,11 @@ final class Ui {
     static final int STYLE_PRIMARY = 1;
     static final int STYLE_ON = 2;
 
+    /** Statusfarben (z.B. Bots: auf dem Server, im Menue, antwortet nicht). */
+    static final int OK_GREEN = 0xFF5BE08A;
+    static final int WARN_YELLOW = 0xFFF0C850;
+    static final int BAD_RED = 0xFFFF6B6B;
+
     static final int HEADER_H = 22;
     /** Eckenradius der Panels. */
     static final int RADIUS = 5;
@@ -215,6 +220,22 @@ final class Ui {
         pose.translate(x, y + (1f - sc) * 4f);
         pose.scale(sc, sc);
         text(g, font, s, 0, 0, color, shadow);
+        pose.popMatrix();
+    }
+
+    /** Wie {@link #fitText}, aber ohne Uebersetzung (fuer Namen und fertige Texte). */
+    static void fitPlain(GuiGraphicsExtractor g, Font font, String s, int x, int y, int max, int color, boolean shadow) {
+        int w = font.width(s);
+        if (max <= 0 || w <= max) {
+            g.text(font, s, x, y, mul(color), shadow);
+            return;
+        }
+        float sc = max / (float) w;
+        var pose = g.pose();
+        pose.pushMatrix();
+        pose.translate(x, y + (1f - sc) * 4f);
+        pose.scale(sc, sc);
+        g.text(font, s, 0, 0, mul(color), shadow);
         pose.popMatrix();
     }
 
@@ -407,6 +428,100 @@ final class Ui {
         fill(g, cx - 3, y + 9, cx + 3, y + 11, c);
         if (plus) fill(g, cx - 1, y + 7, cx + 1, y + 13, c);
     }
+
+    // ---------- Karten (z.B. Bots-Menue) ----------
+
+    /** Karte: runde Flaeche mit feinem Rand, links ein farbiger Streifen (z.B. der Status). hover 0..1. */
+    static void card(GuiGraphicsExtractor g, int x, int y, int w, int h, int stripe, float hover) {
+        roundRect(g, x, y, w, h, 5, lerp(LINE, Theme.accent(), hover * 0.55f));
+        roundRect(g, x + 1, y + 1, w - 2, h - 2, 4, lerp(0xE81B1530, Theme.btnHover(), hover * 0.3f));
+        gradientV(g, x + 2, y + 1, x + w - 2, y + 9, 0x14FFFFFF, 0x00FFFFFF);
+        if ((stripe >>> 24) != 0) roundRect(g, x + 1, y + 5, 2, h - 10, 1, stripe);
+    }
+
+    /** Leuchtender Statuspunkt um cx/cy. */
+    static void dot(GuiGraphicsExtractor g, int cx, int cy, int color) {
+        roundRect(g, cx - 4, cy - 4, 9, 9, 4, withA(color, 0x38));
+        roundRect(g, cx - 2, cy - 2, 5, 5, 2, color);
+    }
+
+    /** Kleines Schild mit Text (wird uebersetzt), rechtsbuendig an right. Gibt die Breite zurueck. */
+    static int pillRight(GuiGraphicsExtractor g, Font font, String text, int right, int y, int color) {
+        String s = Lang.t(text);
+        int w = font.width(s) + 10;
+        int x = right - w;
+        roundRect(g, x, y, w, 12, 6, withA(color, 0x30));
+        g.text(font, s, x + 5, y + 2, mul(color), false);
+        return w;
+    }
+
+    /** Fortschrittsbalken (frac 0..1) mit runden Enden. */
+    static void bar(GuiGraphicsExtractor g, int x, int y, int w, int h, float frac, int color) {
+        roundRect(g, x, y, w, h, h / 2, 0x22FFFFFF);
+        int fw = Math.round(w * Math.max(0f, Math.min(1f, frac)));
+        if (fw <= 0) return;
+        roundRect(g, x, y, Math.max(h, fw), h, h / 2, color);
+        fill(g, x + 1, y, x + Math.max(h, fw) - 1, y + 1, lerp(color, 0xFFFFFFFF, 0.35f));
+    }
+
+    // kleine Pixelbilder (# = Pixel), z.B. fuer Reiter und Karten
+    static final String[] ICON_HEART = {
+        ".##.##.",
+        "#######",
+        "#######",
+        ".#####.",
+        "..###..",
+        "...#..."
+    };
+    static final String[] ICON_FOOD = {
+        "...###.",
+        "..#####",
+        "..#####",
+        ".####..",
+        "#.##...",
+        "##....."
+    };
+    static final String[] ICON_RAM = {
+        ".#.#.#.",
+        "#######",
+        "#.....#",
+        "#.....#",
+        "#######",
+        ".#.#.#."
+    };
+    static final String[] ICON_BOTS = {
+        "...#...",
+        ".#####.",
+        "#.....#",
+        "#.#.#.#",
+        "#.....#",
+        ".#####."
+    };
+    static final String[] ICON_FARM = {
+        "...#...",
+        ".#.#.#.",
+        "..###..",
+        "...#...",
+        ".#.#.#.",
+        "..###..",
+        "...#..."
+    };
+    static final String[] ICON_CMD = {
+        "#......",
+        ".#.....",
+        "..#....",
+        ".#.....",
+        "#..####"
+    };
+    static final String[] ICON_GEAR = {
+        "..#.#..",
+        ".#####.",
+        "##...##",
+        ".#...#.",
+        "##...##",
+        ".#####.",
+        "..#.#.."
+    };
 
     /** So breit muss ein Knopf sein, damit sein Text ganz hineinpasst. */
     static int buttonWidth(Font font, String text) {

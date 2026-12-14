@@ -455,7 +455,7 @@ public final class Movement {
             int prev = inv.getSelectedSlot();
             inv.setSelectedSlot(slot);
             mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(hit, face, against, false));
-            p.swing(InteractionHand.MAIN_HAND);
+            TestClient.swingArm(p, InteractionHand.MAIN_HAND);
             inv.setSelectedSlot(prev);
             return true;
         }

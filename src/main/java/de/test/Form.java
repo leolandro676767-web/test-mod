@@ -105,12 +105,12 @@ abstract class Form extends Screen {
 
     /** Schrittweite fuer −/+ und das Mausrad: 1, mit Shift 10, mit Strg 100. */
     static int stepAmount() {
-        long win = org.lwjgl.glfw.GLFW.glfwGetCurrentContext();
+        long win = 1L;
         if (win == 0L) return 1;
-        if (keyDown(win, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL) || keyDown(win, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_CONTROL)) {
+        if (keyDown(win, com.mojang.blaze3d.platform.InputConstants.KEY_LCONTROL) || keyDown(win, com.mojang.blaze3d.platform.InputConstants.KEY_RCONTROL)) {
             return 100;
         }
-        if (keyDown(win, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT) || keyDown(win, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT)) {
+        if (keyDown(win, com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT) || keyDown(win, com.mojang.blaze3d.platform.InputConstants.KEY_RSHIFT)) {
             return 10;
         }
         return 1;
@@ -122,7 +122,7 @@ abstract class Form extends Screen {
     }
 
     private static boolean keyDown(long win, int key) {
-        return org.lwjgl.glfw.GLFW.glfwGetKey(win, key) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+        return Keybinds.down(key);
     }
 
     /** Neuer Wert nach d Schritten: nie unter min, nach oben auch ueber das Reglerende (bis STEP_LIMIT). */
@@ -153,6 +153,14 @@ abstract class Form extends Screen {
 
     // Ein-/Ausblenden
     private final long openedAt = System.currentTimeMillis();
+    private long rowsAt = openedAt;  // ab hier blenden die Zeilen nacheinander ein (auch nach Reiter-Wechsel)
+    private float shownH = -1f;      // angezeigte Inhaltshoehe: folgt weich, wenn sich der Inhalt aendert
+
+    // Rueckmeldung unten im Fenster (z.B. "Gesendet"), gilt fuer jedes offene 1912-Menue
+    private static String toastText;
+    private static boolean toastError;
+    private static long toastAt;
+    private static final long TOAST_MS = 3000L;
     private boolean closing;
     private boolean closed;
     private long closeAt;
@@ -1019,9 +1027,27 @@ abstract class Form extends Screen {
      * on (darf null sein, auch einzelne Eintraege): leuchtet der Knopf, ist das gerade "an".
      */
     protected void buttonRow(String[] rawTexts, Runnable[] actions, BooleanSupplier[] on) {
-        String[] texts = Lang.all(rawTexts);
-        int n = texts.length;
+        List<Supplier<String>> t = new ArrayList<>();
+        for (String s : rawTexts) t.add(() -> s);
+        buttonRow(t, actions, on);
+    }
+
+    /** Wie oben, die Beschriftungen werden aber bei jedem Bild neu gelesen (z.B. "Sicher?" nach dem ersten Klick). */
+    protected void buttonRow(List<Supplier<String>> rawTexts, Runnable[] actions, BooleanSupplier[] on) {
+        IntSupplier[] styles = new IntSupplier[rawTexts.size()];
+        for (int i = 0; i < styles.length; i++) {
+            BooleanSupplier o = on != null && i < on.length ? on[i] : null;
+            styles[i] = o == null ? () -> Ui.STYLE_NORMAL : () -> o.getAsBoolean() ? Ui.STYLE_ON : Ui.STYLE_NORMAL;
+        }
+        buttonRowStyled(rawTexts, actions, styles);
+    }
+
+    /** Knopfreihe, bei der jeder Knopf seinen Stil selbst liefert (z.B. "Sicher?" auffaellig hervorgehoben). */
+    protected void buttonRowStyled(List<Supplier<String>> rawTexts, Runnable[] actions, IntSupplier[] styles) {
+        int n = rawTexts.size();
         if (n == 0) return;
+        String[] texts = new String[n];
+        for (int i = 0; i < n; i++) texts[i] = Lang.t(rawTexts.get(i).get());
         if (measuring) {
             rowsSeen++;
             int need = 0;
@@ -1043,10 +1069,204 @@ abstract class Form extends Screen {
         }
         addDraw((g, ox, oy, mx, my) -> {
             for (int i = 0; i < n; i++) {
-                boolean lit = on != null && i < on.length && on[i] != null && on[i].getAsBoolean();
-                Ui.button(g, this.font, bs[i], mx, my, lit ? Ui.STYLE_ON : Ui.STYLE_NORMAL);
+                String now = Lang.t(rawTexts.get(i).get());
+                if (!now.equals(bs[i].getMessage().getString())) bs[i].setMessage(Component.literal(now));
+                int style = styles != null && i < styles.length && styles[i] != null ? styles[i].getAsInt()
+                        : Ui.STYLE_NORMAL;
+                Ui.button(g, this.font, bs[i], mx, my, style);
             }
         });
+    }
+
+    /**
+     * Knopf in einer eigenen Zeile (rx/ry wie bei customRow), im Stil des Menues gezeichnet. Beschriftung und Stil
+     * werden bei jedem Bild neu gelesen (z.B. leuchtend, solange etwas an ist).
+     */
+    protected Button rowButton(int rx, int ry, int w, int h, Supplier<String> rawText, IntSupplier style,
+            Runnable action) {
+        Button b = place(Button.builder(Component.literal(Lang.t(rawText.get())), x -> {
+            action.run();
+            TestConfig.save();
+        }).bounds(0, 0, w, h).build(), rx, ry);
+        addDraw((g, ox, oy, mx, my) -> {
+            String now = Lang.t(rawText.get());
+            if (!now.equals(b.getMessage().getString())) b.setMessage(Component.literal(now));
+            Ui.button(g, this.font, b, mx, my, style.getAsInt());
+        });
+        return b;
+    }
+
+    /**
+     * Reiter oben im Fenster (eine Zeile, gehoert zu keinem Abschnitt). Die Markierung gleitet zum gewaehlten
+     * Reiter, der neue Inhalt blendet Zeile fuer Zeile ein. Bei der Suche gibt es keine Reiter (gesucht wird in allen).
+     * icons darf null sein (sonst ein kleines Pixelbild je Reiter, siehe {@link Ui#pattern}).
+     */
+    protected void tabs(String[] rawNames, String[][] icons, IntSupplier get, IntConsumer set) {
+        int n = rawNames.length;
+        if (n == 0) return;
+        if (measuring) {
+            rowsSeen++;
+            int need = 0;
+            for (String s : rawNames) need += this.font.width(Lang.t(s)) + (icons != null ? 11 : 0) + 18;
+            needLine = Math.max(needLine, need);
+            return;
+        }
+        endSection();
+        curRow++;
+        skip = filtering();
+        if (skip) return;
+        int y = relY;
+        rowY = y;
+        int total = pw - 2 * PAD;
+        int tw = total / n;
+        String key = getClass().getSimpleName() + ":tabs";
+        Button[] bs = new Button[n];
+        for (int i = 0; i < n; i++) {
+            int idx = i;
+            int w = i == n - 1 ? total - tw * (n - 1) : tw;
+            bs[i] = place(Button.builder(Component.literal(Lang.t(rawNames[i])), x -> {
+                if (get.getAsInt() == idx) return;
+                set.accept(idx);
+                TestConfig.save();
+                scrollTarget = 0f;
+                scroll = 0f;
+                rowsAt = System.currentTimeMillis();
+                this.rebuildWidgets();
+            }).bounds(0, 0, w, 22).build(), PAD + i * tw, y);
+        }
+        addDraw((g, ox, oy, mx, my) -> {
+            int x0 = ox + PAD;
+            int y0 = oy + y;
+            int cur = Math.floorMod(get.getAsInt(), n);
+            Ui.roundRect(g, x0, y0, total, 22, 6, Ui.LINE);
+            Ui.roundRect(g, x0 + 1, y0 + 1, total - 2, 20, 5, 0xF0110D1A);
+            // gleitende Markierung unter dem gewaehlten Reiter
+            float pos = Ui.ease(key, 0, cur, 0.3f);
+            int hx = x0 + 2 + Math.round(pos * tw);
+            int hw = (cur == n - 1 ? total - tw * (n - 1) : tw) - 4;
+            Ui.roundGradientH(g, hx, y0 + 2, hw, 18, 4, Theme.headAt(0.1f), Theme.headAt(0.9f), true, true);
+            for (int i = 0; i < n; i++) {
+                Button b = bs[i];
+                boolean sel = i == cur;
+                boolean over = mx >= b.getX() && mx < b.getX() + b.getWidth() && my >= b.getY() && my < b.getY() + 22;
+                float hv = Ui.ease(b, 0, over && !sel ? 1f : 0f, 0.3f);
+                if (hv > 0.02f) {
+                    Ui.roundRect(g, b.getX() + 2, b.getY() + 2, b.getWidth() - 4, 18, 4,
+                            Ui.withA(0xFFFFFF, Math.round(0x16 * hv)));
+                }
+                int color = sel ? 0xFFFFFFFF : Ui.lerp(Ui.MUTED, Ui.TEXT, hv);
+                String label = Lang.t(rawNames[i]);
+                int iconW = icons != null && i < icons.length && icons[i] != null ? icons[i][0].length() + 4 : 0;
+                int maxW = b.getWidth() - 10;
+                int lw = Math.min(maxW - iconW, this.font.width(label));
+                int sx = b.getX() + (b.getWidth() - (iconW + lw)) / 2;
+                if (iconW > 0) Ui.pattern(g, icons[i], sx, b.getY(), iconW - 4, 22, color);
+                Ui.fitText(g, this.font, label, sx + iconW, b.getY() + 7, maxW - iconW, color, true);
+            }
+        });
+        relY += 22 + 8;
+    }
+
+    /**
+     * Schilder nebeneinander (brechen um, wenn die Zeile voll ist), z.B. Spielernamen zum Anklicken. Die Texte werden
+     * so gezeigt, wie sie kommen (nicht uebersetzt). dots: Farbe eines Statuspunkts je Schild (0 = keiner, darf null
+     * sein), on: leuchtet das Schild (gewaehlt oder an), click: was ein Klick tut. Beides wird laufend gelesen.
+     */
+    protected void chips(String[] labels, java.util.function.IntUnaryOperator dots, java.util.function.IntPredicate on,
+            IntConsumer click) {
+        int n = labels.length;
+        if (n == 0) return;
+        if (measuring) {
+            rowsSeen++;
+            return;
+        }
+        curRow++;
+        skip = filtering() && !secMatches;
+        if (skip) return;
+        flushSection();
+        int total = pw - 2 * PAD;
+        int[] xs = new int[n];
+        int[] ys = new int[n];
+        int[] ws = new int[n];
+        int cx = 0;
+        int cy = 0;
+        for (int i = 0; i < n; i++) {
+            boolean dot = dots != null && dots.applyAsInt(i) != 0;
+            int w = Math.min(total, this.font.width(labels[i]) + 18 + (dot ? 10 : 0));
+            if (cx > 0 && cx + w > total) {
+                cx = 0;
+                cy += 24;
+            }
+            xs[i] = cx;
+            ys[i] = cy;
+            ws[i] = w;
+            cx += w + 4;
+        }
+        int y = relY;
+        rowY = y;
+        Button[] bs = new Button[n];
+        for (int i = 0; i < n; i++) {
+            int idx = i;
+            bs[i] = place(Button.builder(Component.literal(labels[i]), x -> {
+                click.accept(idx);
+                TestConfig.save();
+            }).bounds(0, 0, ws[i], 20).build(), PAD + xs[i], y + ys[i]);
+        }
+        addDraw((g, ox, oy, mx, my) -> {
+            for (int i = 0; i < n; i++) {
+                Button b = bs[i];
+                int x = b.getX();
+                int by = b.getY();
+                int w = b.getWidth();
+                boolean lit = on.test(i);
+                boolean over = mx >= x && mx < x + w && my >= by && my < by + 20;
+                float hv = Ui.ease(b, 0, over ? 1f : 0f, 0.3f);
+                float t = Ui.ease(b, 1, lit ? 1f : 0f, 0.3f);
+                Ui.roundRect(g, x, by, w, 20, 10, Ui.lerp(Ui.lerp(Ui.LINE, Theme.accent(), hv * 0.8f), Theme.border(), t));
+                Ui.roundRect(g, x + 1, by + 1, w - 2, 18, 9, Ui.lerp(Ui.BTN, Theme.btnHover(), hv));
+                if (t > 0.02f) {
+                    Ui.roundGradientH(g, x + 1, by + 1, w - 2, 18, 9, Ui.withA(Theme.headAt(0.1f), Math.round(255 * t)),
+                            Ui.withA(Theme.headAt(0.9f), Math.round(255 * t)), true, true);
+                }
+                int tx = x + 9;
+                int dc = dots == null ? 0 : dots.applyAsInt(i);
+                if (dc != 0) {
+                    Ui.dot(g, tx + 2, by + 10, dc);
+                    tx += 10;
+                }
+                int color = Ui.lerp(Ui.lerp(Ui.TEXT, 0xFFFFFFFF, hv), 0xFFFFFFFF, t);
+                Ui.fitPlain(g, this.font, labels[i], tx, by + 6, x + w - 9 - tx, color, true);
+            }
+        });
+        relY += cy + 20 + 6;
+    }
+
+    /** Mess-Durchgang? (Menues mit Reitern messen alle Reiter, damit das Fenster beim Wechseln gleich breit bleibt.) */
+    protected boolean measuringPass() {
+        return measuring;
+    }
+
+    /** Wird gerade gesucht? (Dann zeigen Menues mit Reitern den Inhalt aller Reiter.) */
+    protected boolean searching() {
+        return filtering();
+    }
+
+    /** Suchfeld immer zeigen (auch wenn der aktuelle Reiter nur wenige Zeilen hat). */
+    protected void forceSearch() {
+        searchable = true;
+    }
+
+    /** Mindestbreite des Inhalts (z.B. fuer eigene Zeilen wie Karten, die beim Messen nicht mitzaehlen). */
+    protected void wantWidth(int w) {
+        if (measuring) needLine = Math.max(needLine, w);
+    }
+
+    /** Kurze Rueckmeldung unten im offenen Menue (gruen, bei Fehlern rot), 3 Sekunden lang. */
+    static void toast(String text, boolean error) {
+        if (text == null || text.isBlank()) return;
+        toastText = text;
+        toastError = error;
+        toastAt = System.currentTimeMillis();
     }
 
     /** Breiter Knopf ueber die ganze Panelbreite (beendet den aktuellen Abschnitt). */
@@ -1125,7 +1345,7 @@ abstract class Form extends Screen {
 
     private float rowAlpha(long now, int row) {
         if (!Theme.animations) return 1f;
-        float r = (now - openedAt - Math.min(row * 22L, 260L)) / 150f;
+        float r = (now - rowsAt - Math.min(row * 22L, 260L)) / 150f;
         r = Math.max(0f, Math.min(1f, r));
         return 1f - (1f - r) * (1f - r);
     }
@@ -1193,7 +1413,14 @@ abstract class Form extends Screen {
             open[j] = Ui.ease(s.key, 1, isCollapsed(s.key) ? 0f : 1f, 0.25f);
             contentF -= (1f - open[j]) * s.contentH;
         }
-        int content = Math.round(contentF);
+        // anderer Inhalt (z.B. anderer Reiter): die Hoehe gleitet statt zu springen
+        if (shownH < 0f || !Theme.animations) {
+            shownH = contentF;
+        } else {
+            shownH += (contentF - shownH) * Ui.step(0.3f);
+            if (Math.abs(contentF - shownH) < 0.5f) shownH = contentF;
+        }
+        int content = Math.round(shownH);
 
         // Sichtbarer Ausschnitt: passt der Inhalt nicht auf den Bildschirm, wird gescrollt
         int headH = Ui.HEADER_H;
@@ -1249,7 +1476,7 @@ abstract class Form extends Screen {
             float v = it.sec() >= 0 ? open[it.sec()] : 1f;
             if (v < 0.03f) continue;
             int oy = bodyTop + Math.round(shift(it.y(), it.sec(), open)) - sc;
-            if (oy + it.y() > bodyBottom + 4 || oy + it.y() + 48 < bodyTop) continue;
+            if (oy + it.y() > bodyBottom + 4 || oy + it.y() + 96 < bodyTop) continue;
             Ui.alpha = ga * rowAlpha(now, it.row()) * v;
             it.d().draw(g, px, oy, bmx, bmy);
         }
@@ -1283,6 +1510,21 @@ abstract class Form extends Screen {
             int thumbY = trackY + Math.round((trackH - thumbH) * (sc / (float) maxScroll));
             boolean overBar = mouseX >= px + pw - 8 && mouseX < px + pw && inView;
             Ui.scrollbar(g, px + pw - 5, trackY, trackH, thumbY, thumbH, Ui.ease(this, 2, overBar ? 1f : 0f, 0.3f));
+        }
+
+        // Rueckmeldung (blendet ein und nach 3 Sekunden aus)
+        long age = now - toastAt;
+        if (toastText != null && age >= 0 && age < TOAST_MS) {
+            float ta = age < 150 ? age / 150f : age > TOAST_MS - 400 ? (TOAST_MS - age) / 400f : 1f;
+            Ui.alpha = ga * Math.max(0f, Math.min(1f, ta));
+            int c = toastError ? Ui.BAD_RED : Ui.OK_GREEN;
+            int tw = Math.min(pw - 2 * PAD, this.font.width(toastText) + 18);
+            int tx = px + (pw - tw) / 2;
+            int ty = bodyBottom - 24 + Math.round((1f - Math.min(1f, age / 150f)) * 4f);
+            Ui.roundRect(g, tx - 1, ty - 1, tw + 2, 18, 8, Ui.withA(c, 0xA0));
+            Ui.roundRect(g, tx, ty, tw, 16, 7, 0xF2161020);
+            Ui.fitPlain(g, this.font, toastText, tx + 9, ty + 4, tw - 18, c, true);
+            Ui.alpha = ga;
         }
 
         // Feste Fusszeile

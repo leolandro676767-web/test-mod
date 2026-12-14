@@ -191,6 +191,10 @@ public final class TestConfig {
         loadStatics(p, Squad.class, "sq.");
         loadStatics(p, FpsSpoof.class, "fps.");
         loadStatics(p, PearlPull.class, "pp.");
+        // Tasten stehen im alten Format in der Datei (siehe Keybinds.fromSaved)
+        if (p.getProperty("sq.tpaKey") != null) Squad.tpaKey = savedKey(Squad.tpaKey, com.mojang.blaze3d.platform.InputConstants.KEY_NUMPAD7);
+        if (p.getProperty("pp.pullKey") != null) PearlPull.pullKey = savedKey(PearlPull.pullKey, com.mojang.blaze3d.platform.InputConstants.KEY_NUMPAD8);
+        if (p.getProperty("pp.setKey") != null) PearlPull.setKey = savedKey(PearlPull.setKey, com.mojang.blaze3d.platform.InputConstants.KEY_NUMPAD9);
         loadStatics(p, Bots.class, "bo.");
         loadStatics(p, TunnelMiner.class, "tm.");
         loadStatics(p, Friends.class, "fr.");
@@ -207,6 +211,7 @@ public final class TestConfig {
         loadStatics(p, KiesFarm.class, "kf.");
         readIds(p.getProperty("wo.nukerBlocks"), BuiltInRegistries.BLOCK, WorldMods.nukerBlocks);
         readIds(p.getProperty("kf.blocks"), BuiltInRegistries.BLOCK, KiesFarm.farmBlocks);
+        readIds(p.getProperty("bo.farmBlocks"), BuiltInRegistries.BLOCK, Bots.farmBlocks);
         readIds(p.getProperty("kf.items"), BuiltInRegistries.ITEM, KiesFarm.depositItems);
         readIds(p.getProperty("kf.area"), BuiltInRegistries.ITEM, KiesFarm.areaItems);
         try {
@@ -276,6 +281,12 @@ public final class TestConfig {
         } catch (IOException e) {
             System.err.println("[1912] Konnte Einstellungen nicht speichern: " + e);
         }
+    }
+
+    /** Gespeicherte Taste (altes Format) in den 26.3-Code umrechnen; unbekannt: Standard behalten. */
+    private static int savedKey(int saved, int fallback) {
+        int code = Keybinds.fromSaved(saved);
+        return code > 0 ? code : fallback;
     }
 
     /** Alle Einstellungen, wie sie gespeichert werden. */
@@ -419,6 +430,9 @@ public final class TestConfig {
         saveStatics(p, Squad.class, "sq.");
         saveStatics(p, FpsSpoof.class, "fps.");
         saveStatics(p, PearlPull.class, "pp.");
+        p.setProperty("sq.tpaKey", Integer.toString(Keybinds.toSaved(Squad.tpaKey)));
+        p.setProperty("pp.pullKey", Integer.toString(Keybinds.toSaved(PearlPull.pullKey)));
+        p.setProperty("pp.setKey", Integer.toString(Keybinds.toSaved(PearlPull.setKey)));
         saveStatics(p, Bots.class, "bo.");
         saveStatics(p, TunnelMiner.class, "tm.");
         saveStatics(p, Friends.class, "fr.");
@@ -435,6 +449,7 @@ public final class TestConfig {
         saveStatics(p, KiesFarm.class, "kf.");
         p.setProperty("wo.nukerBlocks", writeIds(WorldMods.nukerBlocks, BuiltInRegistries.BLOCK));
         p.setProperty("kf.blocks", writeIds(KiesFarm.farmBlocks, BuiltInRegistries.BLOCK));
+        p.setProperty("bo.farmBlocks", writeIds(Bots.farmBlocks, BuiltInRegistries.BLOCK));
         p.setProperty("kf.items", writeIds(KiesFarm.depositItems, BuiltInRegistries.ITEM));
         p.setProperty("kf.area", writeIds(KiesFarm.areaItems, BuiltInRegistries.ITEM));
         p.setProperty("kf.total", Long.toString(KiesFarm.totalFarmed));

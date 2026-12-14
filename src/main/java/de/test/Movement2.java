@@ -20,7 +20,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Weitere Bewegungs-Module: Air Jump, Anchor, Anti Void, Auto Jump, Auto Wasp, Blink, Click Tp,
@@ -107,7 +106,7 @@ public final class Movement2 {
     private static void runGuiMove(Minecraft mc) {
         Screen s = mc.gui.screen();
         if (s == null || !screenAllowsMovement(mc)) return;
-        long win = GLFW.glfwGetCurrentContext();
+        long win = 1L;
         if (win == 0L) return;
         KeyMapping[] keys = {mc.options.keyUp, mc.options.keyDown, mc.options.keyLeft,
                 mc.options.keyRight, mc.options.keyJump, mc.options.keySprint};
@@ -117,10 +116,10 @@ public final class Movement2 {
 
     private static void setFromKeyboard(KeyMapping k, long win) {
         InputConstants.Key key = InputConstants.getKey(k.saveString());
-        if (key.getType() != InputConstants.Type.KEYSYM) return;
+        if (key.getType() != InputConstants.Type.KEYBOARD) return;
         int code = key.getValue();
         if (code < 0) return;
-        k.setDown(GLFW.glfwGetKey(win, code) == GLFW.GLFW_PRESS);
+        k.setDown(Keybinds.down(code));
     }
 
     // ---------- Tick-Ende ----------

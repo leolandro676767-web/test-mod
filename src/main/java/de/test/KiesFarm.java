@@ -95,7 +95,144 @@ public final class KiesFarm {
 
     // ---------- Zustand ----------
 
-    private enum Phase { FARM, TO_STORAGE, WAIT_STORAGE, SCAN, DEPOSIT, TO_FARM, WAIT_FARM, DEAD }
+    private enum Phase { FARM, TO_STORAGE, WAIT_STORAGE, SCAN, DEPOSIT, DROP, TO_FARM, WAIT_FARM, DEAD }
+
+    // ---------- Bots: statt ins Lager per TPA zum Hauptaccount und dort abwerfen ----------
+
+    static final int UNLOAD_STORAGE = 0;
+    static final int UNLOAD_DROP = 1;
+    /** Abgeben: ins Lager (Kisten) oder zum Hauptaccount teleportieren und abwerfen. Setzt der Hauptaccount. */
+    public static int unload = UNLOAD_STORAGE;
+    /** TPA-Befehl fuers Abgeben (Vorlage wie im Bots-Menue, siehe Swarm.tpaChat). */
+    public static String dropTpa = "/tpa";
+    private static int dropTicks;
+    private static boolean dropTrip;          // diese Fahrt geht zum Hauptaccount (nicht ins Lager)
+
+    /** Abwerfen statt einlagern: nur als Bot und nur, wenn der Hauptaccount bekannt ist. */
+    static boolean dropping() {
+        return unload == UNLOAD_DROP && Bots.bot && dropTarget() != null;
+    }
+
+    /** Befehle fuer die Abgabe-Fahrt: normal die Lager-Befehle, beim Abwerfen mit der TPA statt des Lager-Teleports. */
+    static String storageCmds() {
+        if (!dropping()) return toStorage;
+        return dropCommands(toStorage, Swarm.tpaChat(dropTpa, dropTarget(), selfName()));
+    }
+
+    private static String selfName() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc == null ? "" : mc.getUser().getName();
+    }
+
+    /**
+     * Lager-Befehle ohne den letzten (das ist der Teleport ins Lager) und dafuer die TPA. Aus
+     * "/delhome farm; /sethome farm; /home lager" wird "/delhome farm; /sethome farm; /tpa Ichim_1912": das Home
+     * "farm" stimmt also weiter, und "Zurueck zur Farm" bringt ihn nach dem Abwerfen wieder hin.
+     */
+    static String dropCommands(String storage, String tpaLine) {
+        List<String> c = new ArrayList<>(cmdsOf(storage));
+        if (!c.isEmpty()) c.remove(c.size() - 1);
+        c.add(tpaLine);
+        return String.join("; ", c);
+    }
+
+    /** An wen abgeben: der verbundene Hauptaccount, sonst der eingetragene. */
+    private static String dropTarget() {
+        String h = Swarm.hostName();
+        if (SwarmNet.validName(h)) return h;
+        String m = Bots.mainName == null ? "" : Bots.mainName.strip();
+        return SwarmNet.validName(m) ? m : null;
+    }
+
+    /** Beim Hauptaccount: nacheinander die gefarmten Sachen abwerfen, dann zurueck zum Abbau. */
+    private static void drop(Minecraft mc, LocalPlayer p) {
+        Walker.stop(mc);
+        if (TestClient.minerGuard(mc, p)) return;
+        TestClient.releaseKeys(mc);
+        setStatus(mc, "Gibt die Sachen ab");
+        if (containerOpen(mc)) {
+            closeForeignScreen(mc, p); // eine offene Kiste o.ae. wuerde die Klicks ins Inventar schlucken
+            return;
+        }
+        if (dropTicks++ == 0) tripStartGravel = gravel(p);
+        // erst zum Hauptaccount drehen (waagrecht: dann fliegt alles rund 3 Bloecke weit, also vor ihn)
+        if (!faceTarget(mc, p) && dropTicks < 20) return;
+        if (dropTicks % 3 != 0) return; // ruhig nacheinander, nicht alles in einem Tick
+        int slot = nextDropSlot(p);
+        if (slot < 0 || dropTicks > 60 * 20) {
+            finishDrop(mc, p);
+            return;
+        }
+        throwSlot(mc, p, slot);
+    }
+
+    /** Menue-Platz (9-35 Inventar, 36-44 Hotbar) in den Inventar-Platz umrechnen (Hotbar = 0-8). */
+    static int invIndex(int menuSlot) {
+        return menuSlot >= 36 ? menuSlot - 36 : menuSlot;
+    }
+
+    /**
+     * Naechster Platz zum Abwerfen: dasselbe, was er sonst einlagert (mit "1 Stück lassen" bleibt dort eines).
+     * Ruestung, Zweithand und Werkbank-Felder nie. -1 = alles abgegeben.
+     */
+    private static int nextDropSlot(LocalPlayer p) {
+        var slots = p.inventoryMenu.slots;
+        for (int i = 9; i < Math.min(45, slots.size()); i++) {
+            ItemStack st = slots.get(i).getItem();
+            if (!st.isEmpty() && keep(st) && st.getCount() > keepCount(p, invIndex(i), st)) return i;
+        }
+        return -1;
+    }
+
+    /** Einen Platz abwerfen: ganz (wie Strg+Q) oder, wenn eines bleiben soll, alles bis auf eines. */
+    private static void throwSlot(Minecraft mc, LocalPlayer p, int slot) {
+        if (mc.gameMode == null) return;
+        int id = p.inventoryMenu.containerId;
+        ItemStack st = p.inventoryMenu.slots.get(slot).getItem();
+        if (keepCount(p, invIndex(slot), st) <= 0) {
+            mc.gameMode.handleContainerInput(id, slot, 1, net.minecraft.world.inventory.ContainerInput.THROW, p);
+            return;
+        }
+        // aufnehmen, eines zuruecklegen, den Rest nach vorne werfen
+        mc.gameMode.handleContainerInput(id, slot, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, p);
+        mc.gameMode.handleContainerInput(id, slot, 1, net.minecraft.world.inventory.ContainerInput.PICKUP, p);
+        mc.gameMode.handleContainerInput(id, -999, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, p);
+    }
+
+    /** Waagrecht zum Hauptaccount drehen. true = ausgerichtet (oder er ist nicht zu sehen). */
+    private static boolean faceTarget(Minecraft mc, LocalPlayer p) {
+        String target = dropTarget();
+        if (target == null || mc.level == null) return true;
+        for (var o : mc.level.players()) {
+            if (o == p || !o.getGameProfile().name().equalsIgnoreCase(target)) continue;
+            double dx = o.getX() - p.getX();
+            double dz = o.getZ() - p.getZ();
+            if (dx * dx + dz * dz < 1.0) {
+                // steht direkt auf ihm: einfach geradeaus werfen
+                return Look.turnNow(p, p.getYRot(), 0.0f, 30.0f, 25.0f, 3.0f);
+            }
+            return Look.aimNow(p, o.getX(), p.getEyeY(), o.getZ(), 3.0f);
+        }
+        return true;
+    }
+
+    /** Alles abgeworfen: Statistik, Meldung, zurueck zum Abbau (wie nach dem Einlagern). */
+    private static void finishDrop(Minecraft mc, LocalPlayer p) {
+        int put = Math.max(0, tripStartGravel - gravel(p));
+        stored += put;
+        trips++;
+        countTrip = false;
+        dropTrip = false;
+        if (finalTrip) {
+            finish(mc, fill(Lang.t("Bereich fertig, # # abgegeben – Rohstoff-Farm aus"), Integer.toString(put),
+                    itemName()));
+            return;
+        }
+        say(mc, fill(Lang.t("Fahrt #: # # abgegeben – zurück zum Abbau"), Integer.toString(trips),
+                Integer.toString(put), itemName()));
+        TestConfig.save();
+        startCommands(mc, p, toFarm, Phase.TO_FARM);
+    }
 
     private static Phase phase = Phase.FARM;
     private static boolean running;
@@ -470,6 +607,7 @@ public final class KiesFarm {
         phase = Phase.FARM;
         areaDone = false;
         finalTrip = false;
+        dropTrip = false;
         toolBlock = null;
         gotoWait = 0;
         gotoFails = 0;
@@ -504,11 +642,11 @@ public final class KiesFarm {
         }
         say(mc, Lang.t("Rohstoff-Farm an") + " · " + Lang.t(MODES[runMode]));
         // im Bereich erst zaehlen, wenn er weiss, was dort herausfaellt (sonst beim ersten Einlagern)
-        if (countStorage && mc.player != null && (runMode == BLOCKS || !areaItems.isEmpty())) {
+        if (countStorage && !dropping() && mc.player != null && (runMode == BLOCKS || !areaItems.isEmpty())) {
             // erst ins Lager und alle Kisten durchschauen, damit gleich angezeigt werden kann, wie viel dort liegt
             countTrip = true;
             say(mc, "Zählt zuerst das Lager");
-            startCommands(mc, mc.player, toStorage, Phase.TO_STORAGE);
+            startCommands(mc, mc.player, storageCmds(), Phase.TO_STORAGE);
         }
     }
 
@@ -524,6 +662,7 @@ public final class KiesFarm {
         running = false;
         areaDone = false;
         finalTrip = false;
+        dropTrip = false;
         toolBlock = null;
         TestClient.stopBot(mc);
         Walker.noGrief = false;
@@ -546,7 +685,8 @@ public final class KiesFarm {
         if (++statusTicks >= 10) {
             statusTicks = 0;
             String line = Lang.t("Rohstoff-Farm") + " · " + Lang.t(text);
-            if (mc.player != null && (phase == Phase.TO_STORAGE || phase == Phase.WAIT_STORAGE || phase == Phase.DEPOSIT)) {
+            if (mc.player != null && (phase == Phase.TO_STORAGE || phase == Phase.WAIT_STORAGE || phase == Phase.DEPOSIT
+                    || phase == Phase.DROP)) {
                 line += " · " + progress(mc.player);
             }
             TestClient.showLine(mc, line);
@@ -586,6 +726,7 @@ public final class KiesFarm {
             case WAIT_STORAGE, WAIT_FARM -> waitTeleport(mc, p);
             case SCAN -> scan(mc, p, level);
             case DEPOSIT -> deposit(mc, p, level);
+            case DROP -> drop(mc, p);
             case DEAD -> dead(mc, p);
         }
     }
@@ -694,7 +835,7 @@ public final class KiesFarm {
                 finalTrip = true;
                 TestClient.stopFarm(mc);
                 say(mc, Lang.t(areaDoneMsg) + " – " + Lang.t("bringt den Rest ins Lager"));
-                startCommands(mc, p, toStorage, Phase.TO_STORAGE);
+                startCommands(mc, p, storageCmds(), Phase.TO_STORAGE);
             } else {
                 finish(mc, Lang.t(areaDoneMsg) + " – " + Lang.t("Rohstoff-Farm aus"));
             }
@@ -809,8 +950,8 @@ public final class KiesFarm {
 
     private static void goStorage(Minecraft mc, LocalPlayer p, String message) {
         TestClient.stopFarm(mc);
-        say(mc, message);
-        startCommands(mc, p, toStorage, Phase.TO_STORAGE);
+        say(mc, dropping() ? "Fährt zum Hauptaccount und gibt alles ab" : message);
+        startCommands(mc, p, storageCmds(), Phase.TO_STORAGE);
     }
 
     /**
@@ -966,19 +1107,24 @@ public final class KiesFarm {
         mustTeleport = true;
         Walker.stop(mc);
         TestClient.releaseKeys(mc);
+        // Abwerfen beim Hauptaccount: ihm ueber die Verbindung auf dem PC sagen, dass gleich eine TPA kommt
+        dropTrip = next == Phase.TO_STORAGE && dropping();
+        if (dropTrip) SwarmNet.report("TPAME");
     }
 
     private static void sendCommands(Minecraft mc, LocalPlayer p) {
         Walker.stop(mc);
         if (TestClient.minerGuard(mc, p)) return;
         TestClient.releaseKeys(mc);
-        setStatus(mc, phase == Phase.TO_STORAGE ? "Fährt ins Lager" : "Fährt zurück zum Abbau");
+        setStatus(mc, phase != Phase.TO_STORAGE ? "Fährt zurück zum Abbau"
+                : dropTrip ? "Fährt zum Hauptaccount" : "Fährt ins Lager");
         if (cmdWait > 0) {
             cmdWait--;
             return;
         }
         if (mc.gui.screen() != null && !(mc.gui.screen() instanceof DeathScreen)) {
-            closeForeignScreen(mc, p); // offenes Fenster schluckt sonst den Befehl
+            // offenes Fenster schluckt sonst den Befehl (ein TPA-Menue klickt TpaConfirm gleich selbst an)
+            if (!TpaConfirm.busy()) closeForeignScreen(mc, p);
             if (mc.gui.screen() != null) return;
         }
         if (cmdIndex < cmds.size()) {
@@ -1012,6 +1158,12 @@ public final class KiesFarm {
             if (++settleTicks < 30) return;
             tpTries = 0;
             tpSaid = false;
+            if (phase == Phase.WAIT_STORAGE && dropTrip) {
+                phase = Phase.DROP; // beim Hauptaccount: abwerfen
+                dropTicks = 0;
+                markProgress(p);
+                return;
+            }
             if (phase == Phase.WAIT_STORAGE) {
                 Walker.noGrief = true; // im Lager nichts abbauen und nichts setzen
                 if (!rememberFull) badChests.clear();
@@ -1050,7 +1202,7 @@ public final class KiesFarm {
         Phase back = phase == Phase.WAIT_STORAGE ? Phase.TO_STORAGE : Phase.TO_FARM;
         // beim erneuten Versuch nicht noch einmal das Home loeschen/setzen, nur noch den letzten Befehl
         // (der eigentliche Teleport) - sonst stimmt das Kies-Home nach mehreren Versuchen trotzdem
-        String raw = back == Phase.TO_STORAGE ? toStorage : toFarm;
+        String raw = back == Phase.TO_STORAGE ? storageCmds() : toFarm;
         Vec3 from = cmdFrom;
         String fromDim = cmdDim;
         startCommands(mc, p, raw, back);
@@ -1256,7 +1408,7 @@ public final class KiesFarm {
             Direction face = faceToward(p, c);
             Vec3 hitAt = c.add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
             mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(hitAt, face, scanPos, false));
-            p.swing(InteractionHand.MAIN_HAND);
+            TestClient.swingArm(p, InteractionHand.MAIN_HAND);
             scanOpenWait = 30;
             scanMenu = -1;
         }
@@ -1397,7 +1549,7 @@ public final class KiesFarm {
             Direction face = faceToward(p, c);
             Vec3 hitAt = c.add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
             mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(hitAt, face, chest, false));
-            p.swing(InteractionHand.MAIN_HAND);
+            TestClient.swingArm(p, InteractionHand.MAIN_HAND);
             openWait = 30;
             menuId = -1;
         }
@@ -2274,7 +2426,7 @@ final class StorageTrip {
             Direction face = faceToward(p, c);
             Vec3 hitAt = c.add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
             mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(hitAt, face, chest, false));
-            p.swing(InteractionHand.MAIN_HAND);
+            TestClient.swingArm(p, InteractionHand.MAIN_HAND);
             openWait = 30;
             menuId = -1;
         }

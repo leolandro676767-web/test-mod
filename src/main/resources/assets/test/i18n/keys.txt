@@ -2435,3 +2435,79 @@
 2433	Freunde (Menü → Freunde) und deine eigenen Accounts (Bots-Menü) zählen nicht. Mit 0 reicht jeder Spieler, den dein Spiel sieht (meist bis etwa 100 Blöcke). Danach verbindet Auto Reconnect nicht von selbst neu.
 2434	Liste leeren
 2435	Noch keine eigenen Accounts bekannt.
+2436	Bots zusammen
+2437	Ist der Arbeitsspeicher voll, laggt alles: Gib im Launcher jedem Bot nur etwa 2 GB RAM. Bei 16 GB passen meist dein Hauptaccount und 3 Bots.
+2438	RAM sparen
+2439	RAM sparen: Gibt alle 2 Minuten ungenutzten Arbeitsspeicher an Windows zurück. Wie viel ein Spiel höchstens nimmt, legt der Launcher fest: Für Bots reichen etwa 2 GB.
+2440	dieses Spiel
+2441	Abgeben
+2442	Bereich fertig, # # abgegeben – Rohstoff-Farm aus
+2443	Bots: Abbauen (mehrere möglich)
+2444	Fahrt #: # # abgegeben – zurück zum Abbau
+2445	Fährt zum Hauptaccount
+2446	Fährt zum Hauptaccount und gibt alles ab
+2447	Gibt die Sachen ab
+2448	Ins Lager
+2449	Rohstoff-Farm: Die Bots bauen die gewählten Blöcke ab (nichts gewählt = wie deine eigene Rohstoff-Farm). „Ins Lager“: Sie lagern mit den Befehlen unten ein, jeder Bot braucht dafür sein eigenes Home „lager“ (z.B. per Schnellbefehl „/sethome lager“ an den Kisten). „Zu mir“: Ist das Inventar voll, schickt der Bot dir eine TPA, die automatisch angenommen wird, wirft alles vor dir ab und fährt mit „Zurück zur Farm“ wieder hin. Die anderen Farmen laufen mit den Einstellungen des Bots.
+2450	TPA-Menü selbst bestätigen
+2451	Zu mir (TPA) und abwerfen
+2452	wie deine Rohstoff-Farm
+2453	Öffnet der Server nach /tpa oder /tpaccept ein Menü, klickt die Mod die grüne Glasscheibe oder grüne Wolle selbst an. Nur in den 5 Sekunden nach dem Befehl, damit nie etwas in einem Shop angeklickt wird.
+2454	# Bots verbunden
+2455	1 Bot verbunden
+2456	Alle beenden
+2457	Alle farmen lassen
+2458	Alles läuft nur über deinen PC (oder dein LAN), nicht über den Minecraft-Server.
+2459	An alle senden
+2460	Antwortet nicht
+2461	Auf dem Server
+2462	Auf jedem Zweitaccount dieses Menü öffnen und dort „Dieses Spiel ist ein Bot“ klicken.
+2463	Befehle der Farm
+2464	Bot ist aus
+2465	Bot-Spiele werden beendet
+2466	Bots sind aus
+2467	Bots starten
+2468	Das ist nicht dein Hauptaccount: Befehle werden ignoriert.
+2469	Dauerspringen
+2470	Dauerspringen an
+2471	Dauerspringen aus
+2472	Der Bot gehorcht nur dem Hauptaccount und meldet ihm alle 2 Sekunden, wie es ihm geht.
+2473	Die Bots farmen mit ihren eigenen Einstellungen.
+2474	Die Bots stellst du im Bots-Menü unter „Einstellungen“ ein.
+2475	Dieses Spiel ist ein Bot
+2476	Dort muss „Bots“ an sein und „Ich bin ein Bot“ aus.
+2477	Erscheinen als Knöpfe in der Bot-Steuerung.
+2478	Im Menü
+2479	Ist das Inventar voll, kommt der Bot per TPA zu dir, wirft alles vor dir ab und fährt mit „Zurück zur Farm“ wieder hin.
+2480	Ist das Inventar voll, lagert der Bot mit „Zum Lager“ ein. Jeder Bot braucht dafür sein eigenes Home „lager“ an den Kisten.
+2481	Keine Meldung
+2482	Leistungsmodus: Sichtweite 2, 10 FPS, kein Ton. Beim Ausschalten kommt alles zurück.
+2483	Lösen bei dir kein Auto-Logout aus und halten keine Miner an.
+2484	Mehrere Befehle mit ; trennen. Bei „Zu mir“ ersetzt die TPA den letzten Befehl zum Lager.
+2485	Noch keine Bots verbunden
+2486	Online bleiben: wiederbeleben, nach einem Rauswurf neu verbinden, nicht wegen AFK fliegen.
+2487	RAM sparen: gibt alle 2 Minuten ungenutzten Arbeitsspeicher an Windows zurück.
+2488	RAM: Gib im Launcher jedem Bot etwa 2 GB. Bei 16 GB passen meist dein Hauptaccount und 3 Bots.
+2489	Schließt alle Bot-Spiele, wenn gerade kein Menü offen ist.
+2490	Schnellbefehle
+2491	Sicher?
+2492	Steuern
+2493	Tasten: Im Hauptmenü „Tasten zuweisen“, dann einen „Bots:“-Eintrag anklicken.
+2494	Tipps
+2495	Unten „Aktiv“ einschalten.
+2496	Wartet auf
+2497	Wartet auf die erste Meldung
+2498	Was das macht
+2499	Zu mir
+2500	Zweitaccounts melden sich über deinen PC an.
+2501	antworten nicht
+2502	den Hauptaccount
+2503	läuft zu dir
+2504	unterwegs auf den Server
+2505	wird beendet
+2506	ausgeloggt
+2507	farmen
+2508	Fernsteuerung: Die Bots machen deine Bewegungen nach. Die Taste für dieses Menü schaltet sie wieder aus.
+2509	Im Bots-Menü unten „Aktiv“ einschalten.
+2510	Klick auf einen Namen: nur dieser Bot fängt an oder hört auf.
+2511	Steuern geht nur vom Hauptaccount aus.

@@ -46,7 +46,6 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
 
 public class TestClient implements ClientModInitializer {
     public static boolean walking = false;
@@ -241,7 +240,7 @@ public class TestClient implements ClientModInitializer {
         // Nur das Menue steht in den Minecraft-Steuerungen. Laufen/Stopp (G), Block waehlen (K),
         // Alle Module aus/an (J) und alle Module bekommen ihre Tasten im 1912-Menue ("Tasten zuweisen").
         guiKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.test.gui", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, category));
+                "key.test.gui", InputConstants.Type.KEYBOARD, com.mojang.blaze3d.platform.InputConstants.KEY_H, category));
         Esp.register();
         KillAura.register();
         InfoHud.register();
@@ -264,6 +263,7 @@ public class TestClient implements ClientModInitializer {
             Safe.run("Spieler", () -> PlayerMods.startTick(mc));
             Safe.run("Freecam", () -> CameraMods.startTick(mc));
             Safe.run("Auto Totem", () -> Survival.totemTick(mc)); // vor dem Bewegungs-Paket, wie ein Tastendruck
+            Safe.run("Bots", () -> Swarm.startTick(mc)); // zuletzt: Fernsteuerung hat das letzte Wort
         });
         ClientTickEvents.END_CLIENT_TICK.register(TestClient::onTick);
         // Free Look erst ganz zum Schluss: alle Module (auch das Laufen) haben die Laufrichtung gesetzt
@@ -305,7 +305,7 @@ public class TestClient implements ClientModInitializer {
         }
 
         mc.gameMode.attack(mc.player, target);
-        mc.player.swing(InteractionHand.MAIN_HAND);
+        TestClient.swingArm(mc.player, InteractionHand.MAIN_HAND);
         clickerReadyTicks = 0;
         rollClickerFactor();
     }
@@ -349,13 +349,20 @@ public class TestClient implements ClientModInitializer {
         }
     }
 
+    /**
+     * Arm schwingen wie bei einem Linksklick. Seit 26.3 schickt swing() selbst nichts mehr an den Server: die
+     * Animation laeuft hier, der Server bekommt (wie bei Minecraft selbst) ein Punch-Paket.
+     */
+    static void swingArm(net.minecraft.client.player.LocalPlayer p, InteractionHand hand) {
+        if (p == null) return;
+        p.swing(hand, p.getItemInHand(hand).getAttackAnimation(), false);
+        if (p.connection != null) p.connection.send(net.minecraft.network.protocol.game.ServerboundPunchPacket.INSTANCE);
+    }
+
     /** Umbenannt (Amboss) oder vom Server mit eigenem Namen versehen? */
     static boolean renamed(ItemStack st) {
         if (st.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) return true;
-        for (var e : st.getComponentsPatch().entrySet()) {
-            if (e.getKey() == net.minecraft.core.component.DataComponents.ITEM_NAME) return true;
-        }
-        return false;
+        return st.getComponentsPatch().split().added().has(net.minecraft.core.component.DataComponents.ITEM_NAME);
     }
 
     private static void runAutoDrop(Minecraft mc) {
@@ -1582,7 +1589,7 @@ public class TestClient implements ClientModInitializer {
         boolean aimed = Look.aim(p, c.x, c.y, c.z, 15.0f);
         if (aimed && p.getAttackStrengthScale(0.5f) >= 0.9f) {
             mc.gameMode.attack(p, target);
-            p.swing(InteractionHand.MAIN_HAND);
+            TestClient.swingArm(p, InteractionHand.MAIN_HAND);
         }
         return true;
     }
@@ -1852,7 +1859,7 @@ public class TestClient implements ClientModInitializer {
         BlockHitResult hit = new BlockHitResult(new Vec3(below.getX() + 0.5, below.getY() + 1.0, below.getZ() + 0.5),
                 Direction.UP, below, false);
         mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, hit);
-        p.swing(InteractionHand.MAIN_HAND);
+        TestClient.swingArm(p, InteractionHand.MAIN_HAND);
         inv.setSelectedSlot(prev);
         placed.add(feet.asLong()); // die Fackel nicht wieder abbauen
         return true;
@@ -2240,7 +2247,7 @@ public class TestClient implements ClientModInitializer {
         inv.setSelectedSlot(slot);
         BlockHitResult hit = new BlockHitResult(hitVec, face, against, false);
         mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
-        mc.player.swing(InteractionHand.MAIN_HAND);
+        TestClient.swingArm(mc.player, InteractionHand.MAIN_HAND);
         inv.setSelectedSlot(prev);
         placed.add(placePos.asLong());
         return true;

@@ -13,9 +13,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
-import net.minecraft.network.protocol.game.ServerboundSwingPacket;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Misc-Module (Kategorie "Misc"). "Offhand Crash" ist bewusst nicht enthalten - das ist ein
@@ -122,6 +120,7 @@ public final class MiscMods {
     public static String swarmTpaCmd = "/tpa";
     public static String swarmAcceptCmd = "/tpaccept";
     public static boolean swarmAutoAccept = true;   // TPA der Worker als Host gleich selbst annehmen
+    public static boolean tpaConfirm = true;        // TPA-Menue des Servers selbst bestaetigen (gruene Scheibe/Wolle)
 
     // ---------- Zustand ----------
 
@@ -198,6 +197,9 @@ public final class MiscMods {
     }
 
     public static void register() {
+        // gesendete Befehle (eigene und von der Mod): nach /tpa & Co. ein Bestaetigungs-Menue des Servers selbst anklicken
+        net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(cmd ->
+                Safe.run("TPA-Menü selbst bestätigen", () -> TpaConfirm.onCommand(cmd)));
         ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
             if (!overlay) Swarm.onChat(message.getString());
             return !(!overlay && (Squad.onChat(message.getString()) || PearlPull.onChat(message.getString())))
@@ -267,7 +269,7 @@ public final class MiscMods {
     /** Vom ConnectionMixin ueber PlayerMods.onSend. true = Paket nicht senden. */
     public static boolean onSend(Packet<?> packet) {
         if (packetCanceller) {
-            if (cancelSwing && packet instanceof ServerboundSwingPacket) return true;
+            if (cancelSwing && packet instanceof net.minecraft.network.protocol.game.ServerboundPunchPacket) return true;
             if (cancelInteract && packet instanceof ServerboundInteractPacket) return true;
             if (cancelAction && packet instanceof ServerboundPlayerActionPacket) return true;
             if (cancelMove && packet instanceof ServerboundMovePlayerPacket) return true;
@@ -876,7 +878,7 @@ final class Squad {
     public static boolean boxes = true;                // Kaesten um die anderen zeichnen
     public static String whisper = "/msg";             // Fluester-Befehl des Servers (z.B. /msg, /w, /tell)
     public static String tpaCmd = "/tpa";              // Teleport-Anfrage an einen Freund (du loest sie selbst aus)
-    public static int tpaKey = GLFW.GLFW_KEY_KP_7;     // Hotkey fuer eine sofortige TPA (Standard Nummernblock 7)
+    public static int tpaKey = com.mojang.blaze3d.platform.InputConstants.KEY_NUMPAD7;     // Hotkey fuer eine sofortige TPA (Standard Nummernblock 7)
     public static String tpaTarget = "";               // an wen der Hotkey die TPA schickt (leer = erster Freund online)
     public static boolean autoAccept = false;          // eingehende TPA von Freunden selbst annehmen (eigene Wahl)
     public static String acceptCmd = "/tpaccept";      // Befehl zum Annehmen
@@ -1055,9 +1057,9 @@ final class Squad {
 
     /** Sofort-TPA per Hotkey (nur im Spiel, nicht im Menue/Chat). */
     private static void hotkey(Minecraft mc) {
-        long win = GLFW.glfwGetCurrentContext();
+        long win = 1L;
         boolean down = win != 0L && mc.gui.screen() == null && mc.player != null
-                && GLFW.glfwGetKey(win, tpaKey) == GLFW.GLFW_PRESS;
+                && Keybinds.down(tpaKey);
         if (down && !tpaDown) sendTpa(mc);
         tpaDown = down;
     }
@@ -1171,6 +1173,7 @@ final class Squad {
                     + "Gefahr zu einem Freund zu springen.");
             f.section("TPA automatisch annehmen");
             f.toggle("TPA von Freunden selbst annehmen", () -> autoAccept, v -> autoAccept = v, false);
+            f.toggle("TPA-Menü selbst bestätigen", () -> MiscMods.tpaConfirm, v -> MiscMods.tpaConfirm = v, true);
             f.text("Annehmen-Befehl", () -> acceptCmd, v -> acceptCmd = v, "/tpaccept", 16, () -> "/tpaccept");
             f.note("Wenn an: Schickt dir ein Freund von der Liste eine TPA (jemand will zu DIR), nimmt dein Client "
                     + "sie sofort selbst an – praktisch, damit der andere ohne Verzögerung zu dir springen kann. Das "
@@ -1232,7 +1235,7 @@ class SquadScreen extends ModuleScreen {
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
         if (Squad.capturing) {
-            if (event.key() != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) Squad.setKey(event.key());
+            if (event.key() != com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) Squad.setKey(event.key());
             Squad.capturing = false;
             refresh();
             return true;
@@ -1253,9 +1256,9 @@ final class PearlPull {
 
     public static boolean enabled = false;
     public static String target = "";                     // wem das Signal gilt (leer = erster Freund online)
-    public static int pullKey = org.lwjgl.glfw.GLFW.GLFW_KEY_KP_8;  // Hotkey: Signal senden
+    public static int pullKey = com.mojang.blaze3d.platform.InputConstants.KEY_NUMPAD8;  // Hotkey: Signal senden
     public static boolean receive = false;                // ich bin der Puller: auf Signal die Falltuer oeffnen
-    public static int setKey = org.lwjgl.glfw.GLFW.GLFW_KEY_KP_9;   // Hotkey: anvisierte Falltuer uebernehmen
+    public static int setKey = com.mojang.blaze3d.platform.InputConstants.KEY_NUMPAD9;   // Hotkey: anvisierte Falltuer uebernehmen
     public static boolean twice = false;                  // auf und gleich wieder zu
     public static boolean lookClick = true;               // einfach rechtsklicken auf das, worauf der Puller schaut
     public static String word = "komm";                   // Signal-Wort (sieht aus wie eine normale Nachricht)
@@ -1275,12 +1278,12 @@ final class PearlPull {
 
     static void tick(Minecraft mc) {
         if (!enabled) return;
-        long win = org.lwjgl.glfw.GLFW.glfwGetCurrentContext();
+        long win = 1L;
         boolean inGame = win != 0L && mc.gui.screen() == null && mc.player != null;
-        boolean pd = inGame && org.lwjgl.glfw.GLFW.glfwGetKey(win, pullKey) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+        boolean pd = inGame && Keybinds.down(pullKey);
         if (pd && !pullDown) sendPull(mc);
         pullDown = pd;
-        boolean sd = inGame && receive && org.lwjgl.glfw.GLFW.glfwGetKey(win, setKey) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+        boolean sd = inGame && receive && Keybinds.down(setKey);
         if (sd && !setDown) setBlock(mc);
         setDown = sd;
         if (actIn > 0 && --actIn == 0) toggle(mc);
@@ -1361,7 +1364,7 @@ final class PearlPull {
         if (lookClick && mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult look
                 && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
             mc.gameMode.useItemOn(p, net.minecraft.world.InteractionHand.MAIN_HAND, look);
-            p.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            TestClient.swingArm(p, net.minecraft.world.InteractionHand.MAIN_HAND);
             if (--actLeft > 0) actIn = 4;
             return;
         }
@@ -1382,7 +1385,7 @@ final class PearlPull {
                 face.getStepZ() * 0.5);
         mc.gameMode.useItemOn(p, net.minecraft.world.InteractionHand.MAIN_HAND,
                 new net.minecraft.world.phys.BlockHitResult(hitAt, face, pos, false));
-        p.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        TestClient.swingArm(p, net.minecraft.world.InteractionHand.MAIN_HAND);
         if (--actLeft > 0) actIn = 4; // nochmal (auf und wieder zu)
     }
 
@@ -1457,7 +1460,7 @@ class PearlScreen extends ModuleScreen {
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
         if (PearlPull.capture != 0) {
-            if (event.key() != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) PearlPull.setKey(event.key());
+            if (event.key() != com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) PearlPull.setKey(event.key());
             PearlPull.capture = 0;
             refresh();
             return true;

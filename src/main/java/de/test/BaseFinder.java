@@ -2112,7 +2112,7 @@ final class BaseCompare {
             f.wideButton("Ordner öffnen", false, () -> {
                 try {
                     Files.createDirectories(folder());
-                    net.minecraft.util.Util.getPlatform().openPath(folder());
+                    com.mojang.blaze3d.Blaze3D.openPath(folder());
                 } catch (java.io.IOException | RuntimeException e) {
                     Safe.report("Basen-Vergleich", e);
                 }

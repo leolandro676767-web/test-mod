@@ -1261,7 +1261,7 @@ public class TestScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0) {
+        if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
             Column c = headerAt(event.x(), event.y());
             if (c != null) {
                 dragCol = c;
@@ -1602,9 +1602,9 @@ public class TestScreen extends Screen {
         waitHeld.retainAll(now); // losgelassene Tasten duerfen wieder zaehlen
         for (int code : now) {
             if (waitHeld.contains(code)) continue;
-            if (code == org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE || code == org.lwjgl.glfw.GLFW.GLFW_KEY_DELETE) {
+            if (code == com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE || code == com.mojang.blaze3d.platform.InputConstants.KEY_DELETE) {
                 Keybinds.clear(waiting);
-            } else if (code != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+            } else if (code != com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
                 Keybinds.set(waiting, code);
                 java.util.List<String> same = Keybinds.namesFor(code);
                 bindInfo = same.size() < 2 ? null

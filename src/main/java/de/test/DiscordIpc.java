@@ -445,6 +445,8 @@ final class SwarmNet {
 
     /** Vom Host empfangene Befehle (nur beim Worker gefuellt). */
     static final Queue<String> INBOX = new ConcurrentLinkedQueue<>();
+    /** Host: Bots, die gleich zum Abgeben eine TPA schicken ("TPAME"); der Haupt-Thread nimmt sie an. */
+    static final Queue<String> TPA_ASKS = new ConcurrentLinkedQueue<>();
 
     private static volatile String status = "Aus";
     /** Eigener Spielername (setzt Swarm.tick im Spiel-Thread); Worker melden ihn beim Verbinden. */
@@ -665,6 +667,9 @@ final class SwarmNet {
                         if (validName(n)) names.put(s, n);
                     } else if (line.startsWith("STATE ") && line.length() <= 400) {
                         reports.put(s, new Report(line.substring(6), System.currentTimeMillis()));
+                    } else if (line.equals("TPAME")) {
+                        String n = names.get(s);
+                        if (n != null && TPA_ASKS.size() < 50) TPA_ASKS.offer(n);
                     }
                 }
             } catch (IOException e) {

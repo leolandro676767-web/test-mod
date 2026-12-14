@@ -2147,7 +2147,7 @@
 2341	The bot only obeys the main account entered here and reports its server, health, food and position to it every 2 seconds. On the main account, “Bots” must be on and “I am a bot” off.
 2342	Your bots
 2343	No bots connected yet. On each alt account, open “Bots” and turn on “I am a bot”.
-2344	Close
+2344	Quit
 2345	To the server
 2346	Key to close
 2347	Press a key (Del = no key)
@@ -2238,3 +2238,79 @@
 2433	Friends (Menu → Friends) and your own accounts (Bots menu) don't count. With 0, any player your game can see is enough (usually up to about 100 blocks). Auto Reconnect won't rejoin by itself afterwards.
 2434	Clear list
 2435	No own accounts known yet.
+2436	bots combined
+2437	When the memory is full, everything lags: give each bot only about 2 GB of RAM in the launcher. With 16 GB, your main account and 3 bots usually fit.
+2438	Save RAM
+2439	Save RAM: every 2 minutes, unused memory is given back to Windows. How much a game can take at most is set in the launcher: about 2 GB is enough for bots.
+2440	this game
+2441	Unload
+2442	Area done, # # handed over – Resource Farm off
+2443	Bots: mining (several possible)
+2444	Trip #: # # handed over – back to mining
+2445	Going to the main account
+2446	Going to the main account to hand everything over
+2447	Handing the items over
+2448	To storage
+2449	Resource Farm: the bots mine the chosen blocks (nothing chosen = like your own Resource Farm). “To storage”: they store everything using the commands below; each bot needs its own home “lager” for this (e.g. with the quick command “/sethome lager” at the chests). “To me”: when its inventory is full, the bot sends you a TPA that is accepted automatically, drops everything in front of you and goes back with “Back to the farm”. The other farms run with the bot's own settings.
+2450	Confirm TPA menu automatically
+2451	To me (TPA) and drop
+2452	like your Resource Farm
+2453	If the server opens a menu after /tpa or /tpaccept, the mod clicks the green glass pane or green wool by itself. Only within 5 seconds of the command, so nothing in a shop is ever clicked.
+2454	# bots connected
+2455	1 bot connected
+2456	Quit all
+2457	Let all farm
+2458	Everything runs only through your PC (or your LAN), not through the Minecraft server.
+2459	Send to all
+2460	Not responding
+2461	On the server
+2462	On every alt account, open this menu and click “This game is a bot” there.
+2463	Farm commands
+2464	Bot is off
+2465	Bot games are closing
+2466	Bots are off
+2467	Bots are starting
+2468	That is not your main account: commands are ignored.
+2469	Constant jumping
+2470	Constant jumping on
+2471	Constant jumping off
+2472	The bot only obeys the main account and tells it every 2 seconds how it is doing.
+2473	The bots farm with their own settings.
+2474	You set up the bots in the Bots menu under “Settings”.
+2475	This game is a bot
+2476	There, “Bots” must be on and “I am a bot” off.
+2477	They show up as buttons in the bot control.
+2478	In the menu
+2479	When its inventory is full, the bot comes to you by TPA, drops everything in front of you and goes back with “Back to the farm”.
+2480	When its inventory is full, the bot stores everything using “To storage”. Each bot needs its own home “lager” at the chests.
+2481	No report
+2482	Performance mode: render distance 2, 10 FPS, no sound. Turning it off restores everything.
+2483	They never trigger your Auto-Logout and never stop your miners.
+2484	Separate several commands with ;. With “To me”, the TPA replaces the last storage command.
+2485	No bots connected yet
+2486	Stay online: respawn, reconnect after a kick, never get kicked for being AFK.
+2487	Save RAM: returns unused memory to Windows every 2 minutes.
+2488	RAM: give each bot about 2 GB in the launcher. With 16 GB, your main account and 3 bots usually fit.
+2489	Closes all bot games when no menu is open.
+2490	Quick commands
+2491	Sure?
+2492	Control
+2493	Keys: in the main menu click “Assign keys”, then a “Bots:” entry.
+2494	Tips
+2495	Turn on “Active” below.
+2496	Waiting for
+2497	Waiting for the first report
+2498	What this does
+2499	To me
+2500	Alt accounts connect through your PC.
+2501	not responding
+2502	the main account
+2503	walking to you
+2504	on the way to the server
+2505	closing
+2506	logged out
+2507	farming
+2508	Remote control: the bots copy your movements. The key for this menu turns it off again.
+2509	Turn on “Active” at the bottom of the Bots menu.
+2510	Click a name: only that bot starts or stops.
+2511	Control only works from the main account.

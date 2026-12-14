@@ -41,8 +41,8 @@ public abstract class ItemEntityRendererMixin {
         if (!RenderMods.itemPhysics) return;
         Float angle = TEST$ANGLE.get(state);
         pose.translate(0f, 0.02f, 0f);
-        pose.mulPose(new Quaternionf().rotationY(angle == null ? 0f : angle));
-        pose.mulPose(new Quaternionf().rotationX((float) (Math.PI / 2)));
+        pose.rotate(new Quaternionf().rotationY(angle == null ? 0f : angle));
+        pose.rotate(new Quaternionf().rotationX((float) (Math.PI / 2)));
         // Minecraft hebt das Item danach nach "oben" an - nach dem Hinlegen ist das zur Seite
         pose.translate(0f, -TEST$LIFT, 0f);
     }

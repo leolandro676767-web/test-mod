@@ -2163,7 +2163,7 @@
 2341	Le bot n'obéit qu'au compte principal indiqué et lui envoie toutes les 2 secondes le serveur, la vie, la faim et la position. Sur le compte principal, « Bots » doit être activé et « Je suis un bot » désactivé.
 2342	Tes bots
 2343	Aucun bot connecté pour l'instant. Sur chaque compte secondaire, ouvre « Bots » et active « Je suis un bot ».
-2344	Fermer
+2344	Quitter
 2345	Sur le serveur
 2346	Touche pour fermer
 2347	Appuie sur une touche (Suppr = aucune)
@@ -2255,3 +2255,79 @@
 2433	Les amis (Menu → Amis) et tes propres comptes (menu Bots) ne comptent pas. Avec 0, n'importe quel joueur visible par ton jeu suffit (généralement jusqu'à environ 100 blocs). Ensuite, Auto Reconnect ne se reconnecte pas tout seul.
 2434	Vider la liste
 2435	Aucun compte à toi connu pour l'instant.
+2436	bots au total
+2437	Quand la mémoire est pleine, tout rame : dans le launcher, donne à chaque bot seulement environ 2 Go de RAM. Avec 16 Go, ton compte principal et 3 bots passent en général.
+2438	Économiser la RAM
+2439	Économiser la RAM : toutes les 2 minutes, la mémoire inutilisée est rendue à Windows. La quantité maximale qu'un jeu peut prendre se règle dans le launcher : environ 2 Go suffisent pour les bots.
+2440	ce jeu
+2441	Livrer
+2442	Zone terminée, # # livré – ferme à ressources désactivée
+2443	Bots : minage (plusieurs possibles)
+2444	Trajet # : # # livré – retour au minage
+2445	Va vers le compte principal
+2446	Va vers le compte principal pour tout livrer
+2447	Livre les objets
+2448	Vers l'entrepôt
+2449	Ferme à ressources : les bots minent les blocs choisis (rien de choisi = comme ta propre Ferme à ressources). « Vers l'entrepôt » : ils rangent tout avec les commandes ci-dessous ; chaque bot a besoin de son propre home « lager » (par ex. avec la commande rapide « /sethome lager » près des coffres). « Vers moi » : quand son inventaire est plein, le bot t'envoie un TPA accepté automatiquement, jette tout devant toi et repart avec « Retour à la ferme ». Les autres fermes utilisent les réglages du bot.
+2450	Confirmer le menu TPA automatiquement
+2451	Vers moi (TPA) et jeter
+2452	comme ta Ferme à ressources
+2453	Si le serveur ouvre un menu après /tpa ou /tpaccept, le mod clique tout seul sur la vitre verte ou la laine verte. Seulement dans les 5 secondes après la commande, pour ne jamais rien cliquer dans une boutique.
+2454	# bots connectés
+2455	1 bot connecté
+2456	Tout quitter
+2457	Faire farmer tous
+2458	Tout passe uniquement par ton PC (ou ton LAN), pas par le serveur Minecraft.
+2459	Envoyer à tous
+2460	Ne répond pas
+2461	Sur le serveur
+2462	Sur chaque compte secondaire, ouvre ce menu et clique sur « Ce jeu est un bot ».
+2463	Commandes de la ferme
+2464	Le bot est désactivé
+2465	Les jeux des bots se ferment
+2466	Les bots sont désactivés
+2467	Les bots démarrent
+2468	Ce n'est pas ton compte principal : les commandes sont ignorées.
+2469	Saut continu
+2470	Saut continu activé
+2471	Saut continu désactivé
+2472	Le bot n'obéit qu'au compte principal et lui dit toutes les 2 secondes comment il va.
+2473	Les bots farment avec leurs propres réglages.
+2474	Les bots se règlent dans le menu Bots, sous « Paramètres ».
+2475	Ce jeu est un bot
+2476	Là-bas, « Bots » doit être activé et « Je suis un bot » désactivé.
+2477	Ils apparaissent comme boutons dans le contrôle des bots.
+2478	Dans le menu
+2479	Quand son inventaire est plein, le bot vient à toi par TPA, jette tout devant toi et repart avec « Retour à la ferme ».
+2480	Quand son inventaire est plein, le bot range tout avec « Vers l'entrepôt ». Chaque bot a besoin de son propre home « lager » près des coffres.
+2481	Pas de rapport
+2482	Mode performance : distance d'affichage 2, 10 FPS, pas de son. En le désactivant, tout revient.
+2483	Ils ne déclenchent pas ton Auto-Logout et n'arrêtent pas tes mineurs.
+2484	Sépare plusieurs commandes par ;. Avec « Vers moi », le TPA remplace la dernière commande vers l'entrepôt.
+2485	Aucun bot connecté pour l'instant
+2486	Rester en ligne : réapparaître, se reconnecter après une expulsion, ne pas être expulsé pour AFK.
+2487	Économiser la RAM : rend la mémoire inutilisée à Windows toutes les 2 minutes.
+2488	RAM : donne environ 2 Go à chaque bot dans le launcher. Avec 16 Go, ton compte principal et 3 bots passent en général.
+2489	Ferme tous les jeux des bots quand aucun menu n'est ouvert.
+2490	Commandes rapides
+2491	Sûr ?
+2492	Contrôler
+2493	Touches : dans le menu principal, « Attribuer des touches », puis une entrée « Bots: ».
+2494	Astuces
+2495	Active « Actif » en bas.
+2496	En attente de
+2497	En attente du premier rapport
+2498	Ce que ça fait
+2499	Vers moi
+2500	Les comptes secondaires se connectent via ton PC.
+2501	ne répondent pas
+2502	le compte principal
+2503	marche vers toi
+2504	en route vers le serveur
+2505	fermeture
+2506	déconnecté
+2507	farment
+2508	Télécommande : les bots imitent tes mouvements. La touche de ce menu la coupe à nouveau.
+2509	Active « Actif » en bas du menu Bots.
+2510	Clique sur un nom : seul ce bot commence ou s'arrête.
+2511	Le contrôle ne marche que depuis le compte principal.

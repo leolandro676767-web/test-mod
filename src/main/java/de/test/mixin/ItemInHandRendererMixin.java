@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Hand View: Hand in der Ego-Sicht verschieben und skalieren. */
-@Mixin(targets = "net.minecraft.client.renderer.ItemInHandRenderer")
+@Mixin(targets = "net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer")
 public abstract class ItemInHandRendererMixin {
     @Inject(method = "submitArmWithItem", at = @At("HEAD"), require = 0)
     private void test$handStart(CallbackInfo ci, @Local(argsOnly = true) PoseStack pose,

@@ -26,7 +26,7 @@ public final class BetterTab {
     static void frame(Minecraft mc) {
         tabHeld = false;
         if (!RenderMods.betterTab) return;
-        long win = org.lwjgl.glfw.GLFW.glfwGetCurrentContext();
+        long win = 1L;
         if (win != 0L && CameraMods.down(mc.options.keyPlayerList, win)) {
             tabHeld = true;
             mc.options.keyPlayerList.setDown(false);

@@ -298,7 +298,7 @@ public final class WorldMods {
                 : Math.abs(dy) >= Math.abs(dz) ? (dy > 0 ? Direction.UP : Direction.DOWN)
                 : (dz > 0 ? Direction.SOUTH : Direction.NORTH);
         Combat.sendRotation(mc, p, Combat.rotationTo(p, c));
-        if (mc.gameMode.continueDestroyBlock(pos, face)) p.swing(InteractionHand.MAIN_HAND);
+        if (mc.gameMode.continueDestroyBlock(pos, face)) TestClient.swingArm(p, InteractionHand.MAIN_HAND);
         if (level.getBlockState(pos).isAir()) {
             dig = null;
             return true;
@@ -372,7 +372,7 @@ public final class WorldMods {
         int prev = inv.getSelectedSlot();
         inv.setSelectedSlot(slot);
         mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(hit, Direction.UP, on, false));
-        p.swing(InteractionHand.MAIN_HAND);
+        TestClient.swingArm(p, InteractionHand.MAIN_HAND);
         inv.setSelectedSlot(prev);
     }
 
@@ -493,7 +493,7 @@ public final class WorldMods {
             Vec3 hit = Vec3.atCenterOf(pos);
             Combat.sendRotation(mc, p, Combat.rotationTo(p, hit));
             mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(hit, Direction.UP, pos, false));
-            p.swing(InteractionHand.MAIN_HAND);
+            TestClient.swingArm(p, InteractionHand.MAIN_HAND);
             done++;
         }
         if (farmReplant) done += replant(mc, p, done);
@@ -972,7 +972,8 @@ public final class WorldMods {
                     BlockState s = level.getBlockState(pos);
                     if (!(s.getBlock() instanceof BonemealableBlock bb)) continue;
                     if (bmOnlyCrops && !cropLike(s.getBlock())) continue;
-                    if (!bb.isValidBonemealTarget(level, pos, s) || !inReach(p, pos)) continue;
+                    if (!bb.isValidBonemealTarget(level, pos, s, net.minecraft.world.level.block.BonemealSource.INTERACTION)
+                    || !inReach(p, pos)) continue;
                     double d = eye.distanceToSqr(Vec3.atCenterOf(pos));
                     if (d < bestD) {
                         bestD = d;
@@ -988,7 +989,7 @@ public final class WorldMods {
         int prev = inv.getSelectedSlot();
         inv.setSelectedSlot(slot);
         mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(hit, Direction.UP, best, false));
-        p.swing(InteractionHand.MAIN_HAND);
+        TestClient.swingArm(p, InteractionHand.MAIN_HAND);
         inv.setSelectedSlot(prev);
         bmTimer = Math.max(0, bmDelay);
     }
@@ -1046,7 +1047,7 @@ public final class WorldMods {
         int prev = inv.getSelectedSlot();
         inv.setSelectedSlot(slot);
         mc.gameMode.interact(p, e, new EntityHitResult(e, c), InteractionHand.MAIN_HAND);
-        p.swing(InteractionHand.MAIN_HAND);
+        TestClient.swingArm(p, InteractionHand.MAIN_HAND);
         inv.setSelectedSlot(prev);
     }
 
@@ -1266,7 +1267,7 @@ public final class WorldMods {
         if (smeltOnlyCoal || st.isDamageableItem() || i.contains("bucket")) return false;
         // Holzstaemme werden lieber zu Holzkohle (die schiebt das Spiel in den oberen Platz)
         if (i.endsWith("_log") || i.endsWith("_wood") || i.endsWith("_stem") || i.endsWith("_hyphae")) return false;
-        return mc.level.fuelValues().isFuel(st);
+        return st.has(net.minecraft.core.component.DataComponents.COOKING_FUEL);
     }
 
     private static void smeltTick(Minecraft mc, LocalPlayer p) {
@@ -1948,7 +1949,7 @@ public final class WorldMods {
                 if (!Look.aim(p, top.x, top.y, top.z, 6.0f)) return;
                 p.getInventory().setSelectedSlot(log);
                 mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(top, Direction.UP, below, false));
-                p.swing(InteractionHand.MAIN_HAND);
+                TestClient.swingArm(p, InteractionHand.MAIN_HAND);
                 sStep = 10;
                 sStepTicks = 0;
                 sTries++;
@@ -1990,7 +1991,7 @@ public final class WorldMods {
                 if (!Look.aim(p, hit.x, hit.y, hit.z, 6.0f)) return;
                 p.getInventory().setSelectedSlot(axe);
                 mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(hit, face, sSpot, false));
-                p.swing(InteractionHand.MAIN_HAND);
+                TestClient.swingArm(p, InteractionHand.MAIN_HAND);
                 sStep = 11;
                 sStepTicks = 0;
                 sTries++;
@@ -2030,7 +2031,7 @@ public final class WorldMods {
                 Vec3 hit = c.add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
                 boolean aimed = Look.aim(p, hit.x, hit.y, hit.z, 8.0f);
                 if (p.getInventory().getSelectedSlot() != axe) p.getInventory().setSelectedSlot(axe);
-                if (aimed && mc.gameMode.continueDestroyBlock(sSpot, face)) p.swing(InteractionHand.MAIN_HAND);
+                if (aimed && mc.gameMode.continueDestroyBlock(sSpot, face)) TestClient.swingArm(p, InteractionHand.MAIN_HAND);
                 if (++sStepTicks > 400) stripFinish(mc, Lang.t("Kann den Stamm nicht abbauen"));
             }
             default -> sStep = 0;
@@ -2136,7 +2137,7 @@ public final class WorldMods {
         Direction face = faceTo(p, c);
         Vec3 hit = c.add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
         mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(hit, face, sChest, false));
-        p.swing(InteractionHand.MAIN_HAND);
+        TestClient.swingArm(p, InteractionHand.MAIN_HAND);
         sOpenWait = 30;
     }
 

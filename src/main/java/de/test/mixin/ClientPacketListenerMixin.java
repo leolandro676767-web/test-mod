@@ -98,9 +98,10 @@ public abstract class ClientPacketListenerMixin {
     }
 
     // ESP: ein Chunk ist (neu) angekommen - die Block-Suchen nehmen ihn sofort dran
-    @Inject(method = "updateLevelChunk", at = @At("TAIL"), require = 0)
-    private void test$chunkLoaded(int x, int z, ClientboundLevelChunkPacketData data, CallbackInfo ci) {
-        Safe.run("ESP", () -> ChunkScanHooks.chunkChanged(x, z));
+    @Inject(method = "handleLevelChunkWithLight", at = @At("TAIL"), require = 0)
+    private void test$chunkLoaded(net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket packet,
+            CallbackInfo ci) {
+        Safe.run("ESP", () -> ChunkScanHooks.chunkChanged(packet.x(), packet.z()));
     }
 
     /** Auto Fish: aufgehobene Items zaehlen (der Fang nach dem Einholen). Nur im Haupt-Thread, solange das Item noch da ist. */

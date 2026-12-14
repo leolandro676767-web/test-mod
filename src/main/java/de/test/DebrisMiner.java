@@ -2427,7 +2427,7 @@ public final class DebrisMiner {
                 }
                 mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND,
                         new BlockHitResult(hit, Direction.UP, boxPos.below(), false));
-                p.swing(InteractionHand.MAIN_HAND);
+                TestClient.swingArm(p, InteractionHand.MAIN_HAND);
                 box = Box.WAIT_PLACED;
                 ticks = 0;
             }
@@ -2449,7 +2449,7 @@ public final class DebrisMiner {
                 }
                 if (++aimedTicks < 2) return;
                 mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(c, Direction.UP, boxPos, false));
-                p.swing(InteractionHand.MAIN_HAND);
+                TestClient.swingArm(p, InteractionHand.MAIN_HAND);
                 box = Box.WAIT_OPEN;
                 ticks = 0;
             }

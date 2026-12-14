@@ -1103,7 +1103,7 @@ public final class Walker {
                 }
                 Direction face = dir(s.fx - s.tx, s.fz - s.tz);
                 mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(c, face, dp, false));
-                p.swing(InteractionHand.MAIN_HAND);
+                TestClient.swingArm(p, InteractionHand.MAIN_HAND);
                 doorCooldown = 10;
             }
             return true;

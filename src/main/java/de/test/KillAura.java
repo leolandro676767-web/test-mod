@@ -10,7 +10,6 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.protocol.game.ServerboundSwingPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -145,10 +144,10 @@ public final class KillAura {
         if (silent) Combat.sendRotation(mc, p, rot);
         mc.gameMode.attack(p, target);
         if (swing) {
-            p.swing(InteractionHand.MAIN_HAND);
+            TestClient.swingArm(p, InteractionHand.MAIN_HAND);
         } else {
             var conn = mc.getConnection();
-            if (conn != null) conn.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+            if (conn != null) conn.send(net.minecraft.network.protocol.game.ServerboundPunchPacket.INSTANCE);
         }
         if (targetMode == 1) switchIndex++;
     }

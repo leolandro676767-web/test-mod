@@ -57,7 +57,6 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Shop Scanner: liest Shop-Schilder (Zeile 1 Besitzer, Zeile 2 Anzahl, Zeile 3 Preise mit B = du kaufst und
@@ -369,8 +368,8 @@ public final class ShopScanner {
 
     /** Ein Schild lesen (vorne, sonst hinten); null = kein Shop-Schild. */
     private static Shop read(ClientLevel level, SignBlockEntity sign, BlockPos pos, long now) {
-        Shop s = parse(sign.getFrontText(), pos);
-        if (s == null) s = parse(sign.getBackText(), pos);
+        Shop s = parse(sign.getText(net.minecraft.world.level.block.entity.SignTextSlot.FRONT), pos);
+        if (s == null) s = parse(sign.getText(net.minecraft.world.level.block.entity.SignTextSlot.BACK), pos);
         if (s == null) return null;
         findChest(level, pos, s);
         if (onlyChests && s.chest == NONE) return null;
@@ -380,7 +379,7 @@ public final class ShopScanner {
     }
 
     private static Shop parse(SignText text, BlockPos pos) {
-        Component[] m = text.getMessages(false);
+        Component[] m = text.getMessages(false).toArray(new Component[0]);
         if (m == null || m.length < 4) return null;
         double[] pr = ShopText.prices(ShopText.clean(m[2].getString()));
         if (pr == null) return null;
@@ -1467,7 +1466,7 @@ final class ShopScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if ((event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) && !left.isEmpty()) {
+        if ((event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN || event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER) && !left.isEmpty()) {
             choose(left.get(0).key()); // Enter: das oberste Item der Liste
             return true;
         }

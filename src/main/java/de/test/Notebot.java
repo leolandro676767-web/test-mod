@@ -253,7 +253,7 @@ public final class Notebot {
             if (st.getValue(NoteBlock.NOTE) == e.getKey()) continue;
             mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND,
                     new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
-            p.swing(InteractionHand.MAIN_HAND);
+            TestClient.swingArm(p, InteractionHand.MAIN_HAND);
             wait = Math.max(1, MiscMods.notebotTuneDelay);
             return;
         }
@@ -289,7 +289,7 @@ public final class Notebot {
             mc.getConnection().send(new ServerboundPlayerActionPacket(
                     ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, pos, Direction.UP));
         }
-        if (notes.length > 0) p.swing(InteractionHand.MAIN_HAND);
+        if (notes.length > 0) TestClient.swingArm(p, InteractionHand.MAIN_HAND);
         wait = Math.max(1, MiscMods.notebotTempo) - 1;
     }
 }

@@ -12,7 +12,6 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Eigene Tasten fuer jedes Modul, direkt im Menue zugewiesen. Gedrueckt wird nur, wenn kein
@@ -30,7 +29,7 @@ public final class Keybinds {
     static final String SELECT_NAME = "Block w\u00e4hlen";
     static final String SORT_NAME = "Inventar sortieren";
 
-    /** Modulname -> GLFW-Tastencode. */
+    /** Modulname -> Tastencode (seit 26.3: SDL-Scancode, wie InputConstants.KEY_...). */
     static final Map<String, Integer> BINDS = new LinkedHashMap<>();
 
     /** Was eine Taste ausloest (wird vom Hauptmenue gefuellt). */
@@ -82,7 +81,7 @@ public final class Keybinds {
         for (String k : p.stringPropertyNames()) {
             if (!k.startsWith("bind.")) continue;
             try {
-                int code = Integer.parseInt(p.getProperty(k).trim());
+                int code = fromSaved(Integer.parseInt(p.getProperty(k).trim()));
                 if (code > 0) BINDS.put(current(k.substring(5)), code);
             } catch (NumberFormatException e) {
                 // kaputter Eintrag: ignorieren
@@ -90,14 +89,14 @@ public final class Keybinds {
         }
         // Einmalig die alten Standardtasten uebernehmen (danach gilt, was man selbst einstellt)
         if (p.getProperty("bindDefaults") == null) {
-            putDefault(PANIC_NAME, GLFW.GLFW_KEY_J);
-            putDefault(STOP_NAME, GLFW.GLFW_KEY_G);
-            putDefault(SELECT_NAME, GLFW.GLFW_KEY_K);
+            putDefault(PANIC_NAME, com.mojang.blaze3d.platform.InputConstants.KEY_J);
+            putDefault(STOP_NAME, com.mojang.blaze3d.platform.InputConstants.KEY_G);
+            putDefault(SELECT_NAME, com.mojang.blaze3d.platform.InputConstants.KEY_K);
         }
         // Spaeter dazugekommen (auch einmalig): Ende = alle Bot-Spiele beenden, falls Ende noch frei ist
-        if (p.getProperty("bindBotQuit") == null) putDefault(Bots.QUIT_NAME, GLFW.GLFW_KEY_END);
+        if (p.getProperty("bindBotQuit") == null) putDefault(Bots.QUIT_NAME, com.mojang.blaze3d.platform.InputConstants.KEY_END);
         // ebenso: Num 5 = Bot-Steuerung (Menue; bei laufender Fernsteuerung: aus)
-        if (p.getProperty("bindBotPanel") == null) putDefault(Bots.PANEL_NAME, GLFW.GLFW_KEY_KP_5);
+        if (p.getProperty("bindBotPanel") == null) putDefault(Bots.PANEL_NAME, com.mojang.blaze3d.platform.InputConstants.KEY_NUMPAD5);
     }
 
     private static void putDefault(String name, int code) {
@@ -110,7 +109,69 @@ public final class Keybinds {
         p.setProperty("bindDefaults", "1");
         p.setProperty("bindBotQuit", "1");
         p.setProperty("bindBotPanel", "1");
-        for (var e : BINDS.entrySet()) p.setProperty("bind." + e.getKey(), Integer.toString(e.getValue()));
+        for (var e : BINDS.entrySet()) p.setProperty("bind." + e.getKey(), Integer.toString(toSaved(e.getValue())));
+    }
+
+    // ---------- alte Tastencodes (bis 26.2: GLFW) ----------
+    //
+    // Seit 26.3 nutzt Minecraft SDL statt GLFW, die Tasten haben andere Nummern. Gespeichert wird weiter im alten
+    // Format: so passen die Einstellungen in beiden Fassungen (26.2 und 26.3). Tasten ohne alte Nummer werden mit
+    // SAVED_SDL + Code gespeichert.
+
+    private static final int SAVED_SDL = 100_000;
+    /** Paare: alter GLFW-Code, neuer SDL-Code. */
+    private static final int[] GLFW_SDL = {
+        32, 44, 39, 52, 44, 54, 45, 45, 46, 55, 47, 56, 48, 39, 49, 30, 50, 31, 51, 32, 52, 33, 53, 34, 54, 35,
+        55, 36, 56, 37, 57, 38, 59, 51, 61, 46, 91, 47, 92, 49, 93, 48, 96, 53, 161, 100,
+        256, 41, 257, 40, 258, 43, 259, 42, 260, 73, 261, 76, 262, 79, 263, 80, 264, 81, 265, 82, 266, 75, 267, 78,
+        268, 74, 269, 77, 280, 57, 281, 71, 282, 83, 283, 70, 284, 72,
+        320, 98, 321, 89, 322, 90, 323, 91, 324, 92, 325, 93, 326, 94, 327, 95, 328, 96, 329, 97,
+        330, 99, 331, 84, 332, 85, 333, 86, 334, 87, 335, 88, 336, 103,
+        340, 225, 341, 224, 342, 226, 343, 227, 344, 229, 345, 228, 346, 230, 347, 231, 348, 101
+    };
+
+    /** Alter GLFW-Code -> SDL-Code (-1 = unbekannt). */
+    static int fromGlfw(int glfw) {
+        if (glfw >= 65 && glfw <= 90) return glfw - 65 + 4;          // A-Z
+        if (glfw >= 290 && glfw <= 301) return glfw - 290 + 58;      // F1-F12
+        if (glfw >= 302 && glfw <= 313) return glfw - 302 + 104;     // F13-F24
+        for (int i = 0; i < GLFW_SDL.length; i += 2) {
+            if (GLFW_SDL[i] == glfw) return GLFW_SDL[i + 1];
+        }
+        return -1;
+    }
+
+    /** SDL-Code -> alter GLFW-Code (-1 = gibt es dort nicht). */
+    static int toGlfw(int sdl) {
+        if (sdl >= 4 && sdl <= 29) return sdl - 4 + 65;
+        if (sdl >= 58 && sdl <= 69) return sdl - 58 + 290;
+        if (sdl >= 104 && sdl <= 115) return sdl - 104 + 302;
+        for (int i = 0; i < GLFW_SDL.length; i += 2) {
+            if (GLFW_SDL[i + 1] == sdl) return GLFW_SDL[i];
+        }
+        return -1;
+    }
+
+    /** Gespeicherten Wert lesen (altes Format oder SAVED_SDL + Code). */
+    static int fromSaved(int v) {
+        if (v >= SAVED_SDL) return v - SAVED_SDL;
+        return fromGlfw(v);
+    }
+
+    /** Zum Speichern: wenn moeglich der alte Code (passt auch in 26.2), sonst SAVED_SDL + Code. */
+    static int toSaved(int sdl) {
+        int g = toGlfw(sdl);
+        return g > 0 ? g : SAVED_SDL + sdl;
+    }
+
+    /** Ist die Taste (SDL-Code) gerade gedrueckt? Ungueltige Codes sind nie gedrueckt. */
+    static boolean down(int code) {
+        if (code <= 0 || code >= 512) return false;
+        try {
+            return com.mojang.blaze3d.platform.InputConstants.isKeyDown(code);
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     // ---------- Tasten ----------
@@ -162,10 +223,10 @@ public final class Keybinds {
     /** Alle gerade gedrueckten Tasten (Tastatur). */
     static Set<Integer> pressedNow() {
         Set<Integer> out = new HashSet<>();
-        long win = GLFW.glfwGetCurrentContext();
+        long win = 1L;
         if (win == 0L) return out;
-        for (int code = GLFW.GLFW_KEY_SPACE; code <= GLFW.GLFW_KEY_LAST; code++) {
-            if (GLFW.glfwGetKey(win, code) == GLFW.GLFW_PRESS) out.add(code);
+        for (int code = 1; code < 300; code++) {
+            if (Keybinds.down(code)) out.add(code);
         }
         return out;
     }
@@ -173,7 +234,7 @@ public final class Keybinds {
     /** Im Tick: zugewiesene Tasten ausloesen (nur im Spiel, nicht in Menues oder im Chat). */
     static void tick(Minecraft mc) {
         if (BINDS.isEmpty()) return;
-        long win = GLFW.glfwGetCurrentContext();
+        long win = 1L;
         if (win == 0L || mc.player == null) return;
         boolean inGame = mc.gui.screen() == null;
         // Taste -> Module (eine Taste kann mehrere haben)
@@ -181,7 +242,7 @@ public final class Keybinds {
         for (var e : BINDS.entrySet()) byKey.computeIfAbsent(e.getValue(), k -> new java.util.ArrayList<>()).add(e.getKey());
         for (var e : byKey.entrySet()) {
             int code = e.getKey();
-            if (GLFW.glfwGetKey(win, code) != GLFW.GLFW_PRESS) {
+            if (!Keybinds.down(code)) {
                 held.remove(code);
                 for (String name : e.getValue()) releaseHold(name);
                 continue;
@@ -320,46 +381,49 @@ public final class Keybinds {
     private static String keyNameDe(int code) {
         String n = null;
         try {
-            n = GLFW.glfwGetKeyName(code, 0);
+            n = com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD.getOrCreate(code).getDisplayName().getString();
         } catch (RuntimeException e) {
             // ohne Fenster kein Name
         }
-        if (n != null && !n.isBlank()) return n.toUpperCase(java.util.Locale.ROOT);
-        if (code >= GLFW.GLFW_KEY_F1 && code <= GLFW.GLFW_KEY_F25) return "F" + (code - GLFW.GLFW_KEY_F1 + 1);
-        if (code >= GLFW.GLFW_KEY_KP_0 && code <= GLFW.GLFW_KEY_KP_9) return "Num " + (code - GLFW.GLFW_KEY_KP_0);
+        // einzelne Zeichen (Buchstaben, Ziffern, Satzzeichen) so, wie sie auf der Tastatur stehen
+        if (n != null && n.codePointCount(0, n.length()) == 1) return n.toUpperCase(java.util.Locale.ROOT);
+        if (code >= com.mojang.blaze3d.platform.InputConstants.KEY_F1 && code <= com.mojang.blaze3d.platform.InputConstants.KEY_F12) return "F" + (code - com.mojang.blaze3d.platform.InputConstants.KEY_F1 + 1);
+        if (code >= com.mojang.blaze3d.platform.InputConstants.KEY_F13 && code <= com.mojang.blaze3d.platform.InputConstants.KEY_F24) return "F" + (code - com.mojang.blaze3d.platform.InputConstants.KEY_F13 + 13);
+        if (code >= com.mojang.blaze3d.platform.InputConstants.KEY_NUMPAD1 && code <= com.mojang.blaze3d.platform.InputConstants.KEY_NUMPAD9) return "Num " + (code - com.mojang.blaze3d.platform.InputConstants.KEY_NUMPAD1 + 1);
+        if (code == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPAD0) return "Num 0";
         return switch (code) {
-            case GLFW.GLFW_KEY_SPACE -> "Leertaste";
-            case GLFW.GLFW_KEY_ENTER -> "Enter";
-            case GLFW.GLFW_KEY_TAB -> "Tab";
-            case GLFW.GLFW_KEY_BACKSPACE -> "Rücktaste";
-            case GLFW.GLFW_KEY_INSERT -> "Einfg";
-            case GLFW.GLFW_KEY_DELETE -> "Entf";
-            case GLFW.GLFW_KEY_RIGHT -> "Rechts";
-            case GLFW.GLFW_KEY_LEFT -> "Links";
-            case GLFW.GLFW_KEY_DOWN -> "Runter";
-            case GLFW.GLFW_KEY_UP -> "Hoch";
-            case GLFW.GLFW_KEY_PAGE_UP -> "Bild hoch";
-            case GLFW.GLFW_KEY_PAGE_DOWN -> "Bild runter";
-            case GLFW.GLFW_KEY_HOME -> "Pos1";
-            case GLFW.GLFW_KEY_END -> "Ende";
-            case GLFW.GLFW_KEY_CAPS_LOCK -> "Feststell";
-            case GLFW.GLFW_KEY_LEFT_SHIFT -> "Shift links";
-            case GLFW.GLFW_KEY_RIGHT_SHIFT -> "Shift rechts";
-            case GLFW.GLFW_KEY_LEFT_CONTROL -> "Strg links";
-            case GLFW.GLFW_KEY_RIGHT_CONTROL -> "Strg rechts";
-            case GLFW.GLFW_KEY_LEFT_ALT -> "Alt";
-            case GLFW.GLFW_KEY_RIGHT_ALT -> "Alt Gr";
-            case GLFW.GLFW_KEY_KP_ENTER -> "Num Enter";
-            case GLFW.GLFW_KEY_KP_ADD -> "Num +";
-            case GLFW.GLFW_KEY_KP_SUBTRACT -> "Num -";
-            case GLFW.GLFW_KEY_KP_MULTIPLY -> "Num *";
-            case GLFW.GLFW_KEY_KP_DIVIDE -> "Num /";
-            case GLFW.GLFW_KEY_KP_DECIMAL -> "Num ,";
-            case GLFW.GLFW_KEY_PAUSE -> "Pause";
-            case GLFW.GLFW_KEY_PRINT_SCREEN -> "Druck";
-            case GLFW.GLFW_KEY_SCROLL_LOCK -> "Rollen";
-            case GLFW.GLFW_KEY_NUM_LOCK -> "Num";
-            default -> "Taste " + code;
+            case com.mojang.blaze3d.platform.InputConstants.KEY_SPACE -> "Leertaste";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_RETURN -> "Enter";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_TAB -> "Tab";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE -> "Rücktaste";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_INSERT -> "Einfg";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_DELETE -> "Entf";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT -> "Rechts";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_LEFT -> "Links";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_DOWN -> "Runter";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_UP -> "Hoch";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_PAGEUP -> "Bild hoch";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_PAGEDOWN -> "Bild runter";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_HOME -> "Pos1";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_END -> "Ende";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_CAPSLOCK -> "Feststell";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT -> "Shift links";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_RSHIFT -> "Shift rechts";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_LCONTROL -> "Strg links";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_RCONTROL -> "Strg rechts";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_LALT -> "Alt";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_RALT -> "Alt Gr";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER -> "Num Enter";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_ADD -> "Num +";
+            case 86 /* Num - */ -> "Num -";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_MULTIPLY -> "Num *";
+            case 84 /* Num / */ -> "Num /";
+            case 99 /* Num , */ -> "Num ,";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_PAUSE -> "Pause";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_PRINTSCREEN -> "Druck";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_SCROLLLOCK -> "Rollen";
+            case com.mojang.blaze3d.platform.InputConstants.KEY_NUMLOCK -> "Num";
+            default -> n != null && !n.isBlank() ? n : "Taste " + code;
         };
     }
 

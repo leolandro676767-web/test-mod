@@ -217,7 +217,7 @@ public final class CombatMods {
         }
         trigWait = -1;
         mc.gameMode.attack(p, le);
-        p.swing(InteractionHand.MAIN_HAND);
+        TestClient.swingArm(p, InteractionHand.MAIN_HAND);
     }
 
     private static boolean trigValid(LivingEntity le) {
@@ -712,7 +712,7 @@ public final class CombatMods {
             if (c != null) {
                 Combat.sendRotation(mc, p, Combat.rotationTo(p, c.getBoundingBox().getCenter()));
                 mc.gameMode.attack(p, c);
-                p.swing(InteractionHand.MAIN_HAND);
+                TestClient.swingArm(p, InteractionHand.MAIN_HAND);
                 caBreakTimer = caBreakDelay;
             }
         }
@@ -849,7 +849,7 @@ public final class CombatMods {
         Vec3 hit = new Vec3(base.getX() + 0.5, base.getY() + 1.0, base.getZ() + 0.5);
         Combat.sendRotation(mc, p, Combat.rotationTo(p, hit));
         mc.gameMode.useItemOn(p, hand, new BlockHitResult(hit, Direction.UP, base, false));
-        p.swing(hand);
+        TestClient.swingArm(p, hand);
         return true;
     }
 
@@ -984,7 +984,7 @@ public final class CombatMods {
             int prev = inv.getSelectedSlot();
             inv.setSelectedSlot(slot);
             mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(hit, face, against, false));
-            p.swing(InteractionHand.MAIN_HAND);
+            TestClient.swingArm(p, InteractionHand.MAIN_HAND);
             inv.setSelectedSlot(prev);
             return true;
         }

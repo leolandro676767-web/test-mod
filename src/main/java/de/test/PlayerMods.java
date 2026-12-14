@@ -530,7 +530,7 @@ public final class PlayerMods {
         if (!mc.level.getBlockState(pos).canBeReplaced()) return false;
         mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
-        p.swing(InteractionHand.MAIN_HAND);
+        TestClient.swingArm(p, InteractionHand.MAIN_HAND);
         return true;
     }
 
@@ -547,7 +547,7 @@ public final class PlayerMods {
             if (pos.equals(direct) || mc.level.getBlockEntity(pos) == null) continue;
             mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND,
                     new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
-            p.swing(InteractionHand.MAIN_HAND);
+            TestClient.swingArm(p, InteractionHand.MAIN_HAND);
             return;
         }
     }
@@ -577,7 +577,7 @@ public final class PlayerMods {
             mc.options.keyJump.setDown(true);
             afkJumpPressed = true;
         }
-        if (antiAfkSwing) p.swing(InteractionHand.MAIN_HAND);
+        if (antiAfkSwing) TestClient.swingArm(p, InteractionHand.MAIN_HAND);
         if (antiAfkTurn) {
             if (!afkTurned) {
                 afkBaseYaw = p.getYRot();
@@ -1426,11 +1426,11 @@ public final class PlayerMods {
         HitResult hit = mc.hitResult;
         if (multitaskMine && hit instanceof BlockHitResult bh && hit.getType() == HitResult.Type.BLOCK) {
             mc.gameMode.continueDestroyBlock(bh.getBlockPos(), bh.getDirection());
-            p.swing(InteractionHand.MAIN_HAND);
+            TestClient.swingArm(p, InteractionHand.MAIN_HAND);
         } else if (multitaskAttack && attackPressed && hit instanceof EntityHitResult eh
                 && !Friends.protect(eh.getEntity())) {
             mc.gameMode.attack(p, eh.getEntity());
-            p.swing(InteractionHand.MAIN_HAND);
+            TestClient.swingArm(p, InteractionHand.MAIN_HAND);
         }
     }
 

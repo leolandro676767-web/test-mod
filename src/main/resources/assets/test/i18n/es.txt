@@ -2167,7 +2167,7 @@
 2341	El bot solo obedece a la cuenta principal indicada y le informa cada 2 segundos del servidor, la vida, el hambre y la posición. En la cuenta principal, «Bots» debe estar activado y «Soy un bot» desactivado.
 2342	Tus bots
 2343	Aún no hay bots conectados. En cada cuenta secundaria, abre «Bots» y activa «Soy un bot».
-2344	Cerrar
+2344	Salir
 2345	Al servidor
 2346	Tecla para cerrar
 2347	Pulsa una tecla (Supr = ninguna)
@@ -2259,3 +2259,79 @@
 2433	Los amigos (Menú → Amigos) y tus propias cuentas (menú Bots) no cuentan. Con 0 basta cualquier jugador que tu juego vea (normalmente hasta unos 100 bloques). Después, Auto Reconnect no vuelve a conectar solo.
 2434	Vaciar lista
 2435	Aún no se conoce ninguna cuenta propia.
+2436	bots en total
+2437	Si la memoria está llena, todo va a tirones: en el launcher, da a cada bot solo unos 2 GB de RAM. Con 16 GB suelen caber tu cuenta principal y 3 bots.
+2438	Ahorrar RAM
+2439	Ahorrar RAM: cada 2 minutos devuelve a Windows la memoria que no se usa. Cuánta puede usar como máximo un juego se ajusta en el launcher: para los bots bastan unos 2 GB.
+2440	este juego
+2441	Entregar
+2442	Área terminada, # # entregado – granja de recursos desactivada
+2443	Bots: minar (varios posibles)
+2444	Viaje #: # # entregado – de vuelta a minar
+2445	Yendo a la cuenta principal
+2446	Yendo a la cuenta principal para entregarlo todo
+2447	Entregando los objetos
+2448	Al almacén
+2449	Granja de recursos: los bots pican los bloques elegidos (nada elegido = como tu propia Granja de recursos). «Al almacén»: lo guardan con los comandos de abajo; cada bot necesita su propio home «lager» (p. ej. con el comando rápido «/sethome lager» junto a los cofres). «A mí»: con el inventario lleno, el bot te envía un TPA que se acepta solo, suelta todo delante de ti y vuelve con «Volver a la granja». Las demás granjas usan los ajustes del bot.
+2450	Confirmar el menú de TPA solo
+2451	A mí (TPA) y soltar
+2452	como tu Granja de recursos
+2453	Si el servidor abre un menú tras /tpa o /tpaccept, el mod pulsa solo el panel de cristal verde o la lana verde. Solo en los 5 segundos tras el comando, para no pulsar nunca nada en una tienda.
+2454	# bots conectados
+2455	1 bot conectado
+2456	Cerrar todos
+2457	Poner a farmear a todos
+2458	Todo va solo por tu PC (o tu LAN), no por el servidor de Minecraft.
+2459	Enviar a todos
+2460	No responde
+2461	En el servidor
+2462	En cada cuenta secundaria, abre este menú y pulsa «Este juego es un bot».
+2463	Comandos de la granja
+2464	El bot está apagado
+2465	Cerrando los juegos de los bots
+2466	Los bots están apagados
+2467	Los bots se están iniciando
+2468	Esa no es tu cuenta principal: se ignoran los comandos.
+2469	Salto continuo
+2470	Salto continuo activado
+2471	Salto continuo desactivado
+2472	El bot solo obedece a la cuenta principal y le dice cada 2 segundos cómo está.
+2473	Los bots farmean con sus propios ajustes.
+2474	Los bots se ajustan en el menú Bots, en «Ajustes».
+2475	Este juego es un bot
+2476	Allí, «Bots» debe estar activado y «Soy un bot» desactivado.
+2477	Aparecen como botones en el control de bots.
+2478	En el menú
+2479	Con el inventario lleno, el bot viene a ti por TPA, suelta todo delante de ti y vuelve con «Volver a la granja».
+2480	Con el inventario lleno, el bot lo guarda con «Al almacén». Cada bot necesita su propio home «lager» junto a los cofres.
+2481	Sin informe
+2482	Modo rendimiento: distancia de renderizado 2, 10 FPS, sin sonido. Al desactivarlo vuelve todo.
+2483	No activan tu Auto-Logout ni detienen tus mineros.
+2484	Separa varios comandos con ;. Con «A mí», el TPA sustituye el último comando al almacén.
+2485	Aún no hay bots conectados
+2486	Seguir conectado: reaparecer, reconectar tras una expulsión, no ser expulsado por AFK.
+2487	Ahorrar RAM: devuelve la memoria sin usar a Windows cada 2 minutos.
+2488	RAM: da a cada bot unos 2 GB en el launcher. Con 16 GB suelen caber tu cuenta principal y 3 bots.
+2489	Cierra todos los juegos de los bots cuando no hay ningún menú abierto.
+2490	Comandos rápidos
+2491	¿Seguro?
+2492	Controlar
+2493	Teclas: en el menú principal, «Asignar teclas» y luego una entrada «Bots:».
+2494	Consejos
+2495	Activa «Activo» abajo.
+2496	Esperando a
+2497	Esperando el primer informe
+2498	Qué hace esto
+2499	A mí
+2500	Las cuentas secundarias se conectan a través de tu PC.
+2501	no responden
+2502	la cuenta principal
+2503	va hacia ti
+2504	de camino al servidor
+2505	cerrando
+2506	desconectado
+2507	farmeando
+2508	Control remoto: los bots copian tus movimientos. La tecla de este menú lo vuelve a apagar.
+2509	Activa «Activo» abajo en el menú Bots.
+2510	Pulsa un nombre: solo ese bot empieza o para.
+2511	Solo se puede controlar desde la cuenta principal.
