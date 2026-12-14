@@ -36,7 +36,7 @@ final class Levels {
 
     /** Zusaetzlich im Standardmodus: Anzeige und Komfort, kein unfairer Vorteil. */
     private static final Set<String> NORMAL = Set.of(
-            "Auto Walk",
+            "Auto Walk", "Weiche Bewegungen",
             "Anti Afk", "Auto Eat", "Auto Replenish", "Auto Tool", "Chest Swap", "No Interact", "Portals",
             "Better Tab", "Block Selection", "Breadcrumbs", "Entity Owner", "Free Look", "Hand View",
             "Item Physics", "Light Overlay", "No Render", "Trail", "Minimap",

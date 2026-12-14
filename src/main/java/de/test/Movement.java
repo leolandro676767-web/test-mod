@@ -629,7 +629,7 @@ public final class Movement {
         return new ModuleScreen(parent, "No Fall", f -> {
             f.description("Verhindert Fallschaden.\nWirkt nicht beim Elytra-Fliegen.");
             f.section("Allgemein");
-            f.slider("Ab Fallh\u00f6he (Bl\u00f6cke)", 2, 20, () -> noFallHeight, v -> noFallHeight = v, 3);
+            f.slider("Ab Fallh\u00f6he (Bl\u00f6cke)", 2, 255, () -> noFallHeight, v -> noFallHeight = v, 3);
             f.footer(() -> noFall, v -> noFall = v);
         });
     }

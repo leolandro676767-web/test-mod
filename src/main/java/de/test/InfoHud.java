@@ -416,7 +416,7 @@ final class FpsSpoof {
             return 0;
         }
         if (avg < 0) avg = real;
-        double limit = avg * (1.0 - Math.max(5, Math.min(90, drop)) / 100.0);
+        double limit = avg * (1.0 - Math.max(5, Math.min(100, drop)) / 100.0);
         boolean bigDrop = real < limit; // starker, ploetzlicher Einbruch
         avg += (real - avg) * 0.1;      // gleitender Schnitt der echten FPS
         if (bigDrop) return real;

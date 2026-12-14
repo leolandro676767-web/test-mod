@@ -558,12 +558,18 @@ public final class PlayerMods {
             afkJumpPressed = false;
         }
         afkTicks = 0;
+        afkTurnTo = Float.NaN;
     }
 
     private static void runAntiAfk(Minecraft mc, LocalPlayer p) {
         if (afkJumpPressed) {
             mc.options.keyJump.setDown(false);
             afkJumpPressed = false;
+        }
+        // weiche Bewegungen: die Drehung laeuft ueber ein paar Ticks
+        if (!Float.isNaN(afkTurnTo) && (!Look.smooth || Look.turn(p, afkTurnTo, p.getXRot(), 20f, 0f, 0.3f))) {
+            if (!Look.smooth) p.setYRot(afkTurnTo);
+            afkTurnTo = Float.NaN;
         }
         if (++afkTicks < antiAfkInterval * 20) return;
         afkTicks = 0;
@@ -576,17 +582,28 @@ public final class PlayerMods {
             if (!afkTurned) {
                 afkBaseYaw = p.getYRot();
                 afkSetYaw = afkBaseYaw + (RNG.nextFloat() * 60f - 30f);
-                p.setYRot(afkSetYaw);
+                afkFace(p, afkSetYaw);
                 afkTurned = true;
             } else {
                 // wieder zurueck in die alte Richtung (ausser man hat inzwischen selbst gedreht)
-                if (Math.abs(p.getYRot() - afkSetYaw) < 0.5f) p.setYRot(afkBaseYaw);
+                if (Math.abs(p.getYRot() - afkSetYaw) < 0.5f) afkFace(p, afkBaseYaw);
                 afkTurned = false;
             }
         }
     }
 
     private static boolean afkTurned;
+    private static float afkTurnTo = Float.NaN;      // weiche Bewegungen: dahin wird gerade gedreht
+
+    /** Anti Afk dreht: sofort oder (weiche Bewegungen) ueber die naechsten Ticks. */
+    private static void afkFace(LocalPlayer p, float yaw) {
+        if (Look.smooth) {
+            afkTurnTo = yaw;
+        } else {
+            p.setYRot(yaw);
+        }
+    }
+
     private static float afkBaseYaw;
     private static float afkSetYaw;
 
@@ -810,6 +827,18 @@ public final class PlayerMods {
     private static int resumeTicks;
     private static int resumeCmdIndex;
     private static java.util.List<String> resumeCmds = java.util.List.of();
+    private static boolean fishFaceSpot;          // vor dem naechsten Wurf zum Angelplatz schauen
+
+    /** In Richtung Angelplatz schauen: sofort, oder (weiche Bewegungen) Stueck fuer Stueck. true = ausgerichtet. */
+    private static boolean faceSpot(LocalPlayer p) {
+        if (!Look.smooth) {
+            p.setYRot(spotYaw);
+            p.setXRot(spotPitch);
+            return true;
+        }
+        return Look.turn(p, spotYaw, spotPitch, 30f, 25f, 1.0f);
+    }
+
     private static boolean resumeWalking;
     private static boolean resumeNoGrief;
 
@@ -960,8 +989,8 @@ public final class PlayerMods {
                     return false;
                 }
                 if (spotPos != null) {
-                    p.setYRot(spotYaw);
-                    p.setXRot(spotPitch);
+                    fishFaceSpot = true; // beim Auswerfen in Richtung Angelplatz schauen (weich: erst fertig drehen)
+                    faceSpot(p);
                 }
                 if (!takeRod(p)) {
                     fishSay(p, "Auto Fish: Keine Angel mehr da.");
@@ -1082,11 +1111,13 @@ public final class PlayerMods {
                     }
                     return;
                 }
-                // Anti AFK dreht zwischendurch: dann in die Richtung vom Angelplatz werfen
-                if (antiAfk && antiAfkTurn && nearSpot(mc, p, 2.0)) {
-                    p.setYRot(spotYaw);
-                    p.setXRot(spotPitch);
+                // Anti AFK dreht zwischendurch (oder er kam gerade zurueck): in die Richtung vom Angelplatz werfen
+                if (spotPos != null && (fishFaceSpot || antiAfk && antiAfkTurn) && nearSpot(mc, p, 2.0)
+                        && !faceSpot(p)) {
+                    fishCooldown = 1; // weiche Bewegungen: noch drehen, im naechsten Tick nochmal
+                    return;
                 }
+                fishFaceSpot = false;
                 castYaw = p.getYRot();
                 castPitch = p.getXRot();
                 mc.gameMode.useItem(p, hand); // auswerfen
@@ -1428,6 +1459,13 @@ public final class PlayerMods {
     }
 
     private static void runRotation(LocalPlayer p) {
+        if (Look.smooth) {
+            // weiche Bewegungen: zum Winkel hingleiten statt springen
+            float yaw = rotYawMode == 1 ? rotYaw : rotYawMode == 2 ? Math.round(p.getYRot() / 45f) * 45f : p.getYRot();
+            float pitch = rotPitchMode == 1 ? rotPitch : p.getXRot();
+            Look.turn(p, yaw, pitch, 30f, 25f, 0f);
+            return;
+        }
         if (rotYawMode == 1) {
             p.setYRot(rotYaw);
         } else if (rotYawMode == 2) {

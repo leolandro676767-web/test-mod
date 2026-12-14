@@ -2269,3 +2269,169 @@
 2267	~ end
 2268	Signal-Wort
 2269	Diese Taste im Spiel drücken schickt sofort das Signal-Wort per privater Nachricht an das Ziel. Das Wort sieht aus wie eine ganz normale Nachricht (z.B. „komm“) – nur dein Freund mit dem Modul erkennt es und blendet es aus.
+2270	Alle Worker auf einmal
+2271	Alle springen lassen
+2272	Dauerspringen ausschalten
+2273	Dauerspringen einschalten
+2274	Server-Adresse (leer = mein Server)
+2275	Alle auf den Server schicken
+2276	Ihre TPA automatisch annehmen
+2277	Alle schicken mir eine TPA
+2278	Springen geht bei allen Workern gleichzeitig. „Alle auf den Server schicken“ funktioniert auch, wenn ein Worker gerade im Menü oder auf einem anderen Server ist. Die TPA kommen nacheinander im Abstand von 2 Sekunden, weil viele Server nur eine offene Anfrage gleichzeitig kennen; angenommen wird nur kurz danach und nur von deinen Workern. Die drei Aktionen gibt es auch als Tasten: „Tasten zuweisen“ im Hauptmenü, dann auf einen der „Bots:“-Einträge klicken.
+2279	~HOST 
+2280	JUMPLOOP on
+2281	Bot ist da:
+2282	Bot ist weg:
+2283	LEAVE
+2284	QUIT
+2285	JUMP
+2286	~JUMPLOOP 
+2287	Erst eine Server-Adresse eintragen
+2288	[A-Za-z0-9._:\-\[\]]{1,255}
+2289	Server-Adresse ungültig
+2290	~JOIN 
+2291	Eigener Name unbekannt
+2292	Keine Worker verbunden
+2293	~TPA 
+2294	/[A-Za-z0-9_:\-]{1,32}
+2295	1912: Swarm - Serverwechsel
+2296	Vom Hauptaccount ausgeloggt
+2297	~ on
+2298	Hauptaccount
+2299	Bot
+2300	~§c1912: Bots - 
+2301	Steuert deine Zweitaccounts (Bots) vom Hauptaccount aus. Alles läuft nur über diesen PC (oder dein LAN), nicht über den Minecraft-Server.
+2302	Dieses Spiel
+2303	Dieses Spiel ist
+2304	Leistungsmodus
+2305	Leistungsmodus: Sichtweite 2, 10 FPS, keine Wolken, wenig Partikel, kein Ton. Deine echten Einstellungen werden gemerkt und beim Ausschalten zurückgestellt.
+2306	Aus: unten einschalten.
+2307	Wartet auf den Hauptaccount
+2308	Verbunden mit
+2309	das ist nicht der Hauptaccount, Befehle werden ignoriert.
+2310	Verbunden mit dem Hauptaccount
+2311	Der Bot gehorcht nur dem eingetragenen Hauptaccount. Auf dem Hauptaccount muss „Bots“ an sein, mit „Dieses Spiel ist: Hauptaccount“.
+2312	Melden, wenn Bots kommen oder gehen
+2313	Verbundene Bots:
+2314	Alle Bots
+2315	Alle ausloggen
+2316	Alle Bot-Spiele beenden
+2317	Ausloggen: Die Bots verlassen den Server, bleiben aber verbunden – mit „Alle auf den Server schicken“ kommen sie wieder. Beenden: Die Bot-Spiele werden ganz geschlossen.
+2318	Die Aktionen gibt es auch als Tasten: im Hauptmenü „Tasten zuweisen“, dann auf einen der „Bots:“-Einträge klicken. TPA- und Annehmen-Befehl stellst du im Swarm-Menü ein.
+2319	Bots: Alle ausloggen
+2320	Bots: Alle springen
+2321	Bots: Alle auf den Server
+2322	Bots: Alle TPA
+2323	(?=.*[A-Za-z0-9])[A-Za-z0-9._:\-\[\]]{1,255}
+2324	Erst „Bots“ einschalten
+2325	Keine Bots verbunden
+2326	STATE 0
+2327	~STATE 1 
+2328	Noch keine Meldung
+2329	antwortet nicht
+2330	Im Menü, auf keinem Server
+2331	Einzelspieler
+2332	Tot
+2333	Hunger
+2334	Bots: Alle Spiele beenden
+2335	Alle Bot-Spiele beenden?
+2336	Zum Bestätigen nochmal drücken
+2337	~Bot-Spiele werden beendet: 
+2338	Ich bin ein Bot
+2339	Online bleiben
+2340	Online bleiben: Nach dem Tod gleich wiederbeleben, nach einem Rauswurf selbst neu verbinden (mit immer längeren Pausen, höchstens 8 Versuche) und alle 45 Sekunden kurz den Arm schwingen, damit der Server den Bot nicht wegen AFK rauswirft.
+2341	Der Bot gehorcht nur dem eingetragenen Hauptaccount und meldet ihm alle 2 Sekunden Server, Leben, Hunger und Position. Auf dem Hauptaccount muss „Bots“ an sein und „Ich bin ein Bot“ aus.
+2342	Deine Bots
+2343	Noch keine Bots verbunden. Auf jedem Zweitaccount „Bots“ öffnen und „Ich bin ein Bot“ einschalten.
+2344	Beenden
+2345	Auf den Server
+2346	Taste zum Beenden
+2347	Taste drücken (Entf = keine Taste)
+2348	Taste
+2349	Zur Sicherheit zweimal drücken
+2350	Drückst du die Taste im Spiel (ohne offenes Menü), gehen alle Bot-Spiele zu. Ist „Zur Sicherheit zweimal drücken“ an, erst beim zweiten Druck innerhalb von 3 Sekunden. Standard ist die Ende-Taste.
+2351	Laufen und Springen
+2352	Alle zu mir laufen
+2353	Bots folgen mir
+2354	Alle anhalten
+2355	Die Bots laufen selbst zu dir, aber nur, wenn sie auf demselben Server und in derselben Welt sind.
+2356	Server und TPA
+2357	Neue Bots automatisch auf den Server schicken
+2358	Ein Bot, der sich neu verbindet und noch im Menü ist, kommt gleich auf den Server. Wer danach ausgeloggt wird, bleibt draußen.
+2359	Befehl an alle
+2360	Befehl oder Nachricht
+2361	Alle senden das
+2362	Alle Tasten, die du im Hauptmenü mit „Tasten zuweisen“ vergeben hast. Halten = Modul ist nur an, solange die Taste gedrückt ist. Eine Taste kann mehrere Module haben: Ist eins aus, gehen alle an, sind alle an, gehen alle aus.
+2363	Tasten mit mehreren Modulen
+2364	~CTRL 
+2365	CTRL off
+2366	Swarm: Fernsteuerung
+2367	Bot-Steuerung
+2368	Fernsteuerung aus
+2369	Folgen aus
+2370	Die Bots folgen dir
+2371	Zum Beenden nochmal klicken
+2372	Wird beendet
+2373	Noch keine Bots verbunden.
+2374	Bots verbunden
+2375	auf einem Server
+2376	Oben wählen, wen du steuerst, dann einen Knopf drücken. Mit der Fernsteuerung machen die Bots deine Bewegungen nach.
+2377	Dieses Spiel ist ein Bot. Steuern geht nur vom Hauptaccount aus.
+2378	Erst im Bots-Menü „Bots“ einschalten, mit „Ich bin ein Bot“ aus.
+2379	Bots-Menü öffnen
+2380	Steuert
+2381	Bewegen
+2382	Zu mir laufen
+2383	Die Bots laufen zu dir
+2384	Angehalten
+2385	Fernsteuerung
+2386	Gesprungen
+2387	Fernsteuerung an
+2388	wieder aus
+2389	Auch Klicks mitmachen (Schlagen, Benutzen)
+2390	Fernsteuerung: Die Bots laufen, springen, schleichen und schauen wie du. Im Spiel schaltet die Taste für dieses Menü sie wieder aus.
+2391	TPA zu mir
+2392	Ausloggen
+2393	Unterwegs auf den Server
+2394	TPA kommt gleich
+2395	Ausgeloggt
+2396	Spiel beenden
+2397	Gesendet
+2398	Alle Einstellungen (Bots-Menü)
+2399	alle Bots
+2400	Bot-Steuerung öffnen
+2401	~Gleiche Taste bei mehreren Modulen: sie schalten zusammen
+2402	schaltet jetzt zusammen:
+2403	Alle Bots farmen lassen
+2404	Befehle der Bots
+2405	Bots: Farmen starten
+2406	Bots: Farmen stoppen
+2407	Die Aktionen gibt es auch als Tasten: im Hauptmenü „Tasten zuweisen“, dann auf einen der „Bots:“-Einträge klicken.
+2408	Die Bots farmen
+2409	Farm
+2410	Farmen
+2411	Farmen gestoppt
+2412	Farmen starten
+2413	Farmen stoppen
+2414	Platzhalter: {main} = dein Hauptaccount, {bot} = Name des Bots. Ohne {main} hängt der TPA-Befehl deinen Namen hinten an. Mehrere Befehle zum Lager oder zurück mit ; trennen. Die Schnellbefehle sind Knöpfe in der Bot-Steuerung.
+2415	Rohstoff-Farm: Die Bots bauen die Blöcke ab, die du in deiner Rohstoff-Farm unter „Blöcke suchen“ gewählt hast, und lagern mit den Befehlen unten ein. Jeder Bot braucht dafür sein eigenes Home „lager“ (z.B. per Schnellbefehl „/sethome lager“ an den Kisten). Die anderen Farmen laufen mit den Einstellungen des Bots.
+2416	Schnellbefehl 1
+2417	Schnellbefehl 2
+2418	Schnellbefehl 3
+2419	Zurück zur Farm
+2420	farmt
+2421	Bewegungen
+2422	Die Bots drehen sich beim Farmen und Laufen sanft, statt ruckartig zu springen: weich anlaufen, weich abbremsen. Kleiner = weicher, größer = schneller. Gilt sofort für alle Bots.
+2423	Drehtempo (°/Tick)
+2424	Weiche Bewegungen
+2425	Die Bots stellst du im Bots-Menü unter „Bewegungen“ ein.
+2426	Gilt für Rohstoff-Farm, Tunnel Miner, Debris Miner, Bereich abbauen, Holz entrinden, Laufen und Folgen, Auto Fish, Rotation, Anti Afk und Auto Wasp.
+2427	Kleiner = weicher, größer = schneller.
+2428	Module, die deinen Blick drehen, drehen ihn weich: sanft anlaufen und vor dem Ziel weich abbremsen, statt in großen Sprüngen.
+2429	Nicht für Kill Aura und Scaffold, und nie, wenn es eilt: raus aus der Lava, Auftauchen, weg vom Creeper, Pearl Pull.
+2430	Deine Bots und dein Hauptaccount lösen bei sich gegenseitig kein Auto-Logout aus, halten keine Miner an und werden nicht als Spieler in Sichtweite gemeldet. Erkannt wird das über die Verbindung auf deinem PC, ohne Chat-Nachricht, deshalb kann sich kein Fremder als Bot ausgeben.
+2431	Eigene Accounts
+2432	Erkannt:
+2433	Freunde (Menü → Freunde) und deine eigenen Accounts (Bots-Menü) zählen nicht. Mit 0 reicht jeder Spieler, den dein Spiel sieht (meist bis etwa 100 Blöcke). Danach verbindet Auto Reconnect nicht von selbst neu.
+2434	Liste leeren
+2435	Noch keine eigenen Accounts bekannt.

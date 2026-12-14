@@ -111,6 +111,9 @@ public class TestScreen extends Screen {
     // Tasten zuweisen
     private static final String BIND_TEXT = "Tasten zuweisen";
     private boolean bindMode;
+    private String bindInfo;      // "Num 5 schaltet jetzt zusammen: Fly + Speed" (kurz nach dem Zuweisen)
+    private long bindInfoAt;
+    private boolean firstFrameFix;  // nach dem Oeffnen einmal neu aufbauen, damit die Klickflaechen zur neuen GUI-Skalierung passen
     private String waiting; // Name des Moduls, das gerade auf eine Taste wartet
     private java.util.Set<Integer> waitHeld = new java.util.HashSet<>();
     private Button bindBtn;
@@ -286,6 +289,8 @@ public class TestScreen extends Screen {
                 () -> PlayerMods.reach = !PlayerMods.reach, () -> PlayerMods.screen("Reach", this)));
         player.entries.add(module("Rotation", () -> PlayerMods.rotation,
                 () -> PlayerMods.rotation = !PlayerMods.rotation, () -> PlayerMods.screen("Rotation", this)));
+        player.entries.add(module("Weiche Bewegungen", () -> Bots.smoothSelf,
+                () -> Bots.smoothSelf = !Bots.smoothSelf, () -> Bots.smoothScreen(this)));
         player.entries.add(module("Speed Mine", () -> PlayerMods.speedMine,
                 () -> PlayerMods.speedMine = !PlayerMods.speedMine, () -> PlayerMods.screen("Speed Mine", this)));
 
@@ -448,8 +453,9 @@ public class TestScreen extends Screen {
                                 () -> TestClient.logoutPlayers, v -> TestClient.logoutPlayers = v, false);
                         slider("Abstand (Blöcke, 0 = egal wie weit)", 0, 256, () -> TestClient.logoutPlayerRange,
                                 v -> TestClient.logoutPlayerRange = v, 64);
-                        note("Freunde (Menü → Freunde) zählen nicht. Mit 0 reicht jeder Spieler, den dein Spiel sieht "
-                                + "(meist bis etwa 100 Blöcke). Danach verbindet Auto Reconnect nicht von selbst neu.");
+                        note("Freunde (Menü → Freunde) und deine eigenen Accounts (Bots-Menü) zählen nicht. Mit 0 reicht "
+                                + "jeder Spieler, den dein Spiel sieht (meist bis etwa 100 Blöcke). Danach verbindet Auto "
+                                + "Reconnect nicht von selbst neu.");
                         note("Tunnel Miner und Debris Miner haben zusätzlich eigene Auto-Log-Einstellungen: Spieler "
                                 + "in der Nähe, nach einem Totem und eigene Herzen.");
                         footer(() -> TestClient.autoLogout, v -> TestClient.autoLogout = v);
@@ -514,6 +520,18 @@ public class TestScreen extends Screen {
                 () -> MiscMods.serverGuard = !MiscMods.serverGuard, () -> MiscMods.screen("Server-Schutz", this)));
         misc2.entries.add(module("Swarm", () -> MiscMods.swarm,
                 () -> MiscMods.swarm = !MiscMods.swarm, () -> MiscMods.screen("Swarm", this)));
+        misc2.entries.add(module("Bots", () -> MiscMods.swarm,
+                () -> MiscMods.swarm = !MiscMods.swarm, () -> Bots.screen(this)));
+        // einzelne Aktionen fuer den Hauptaccount (lassen sich mit "Tasten zuweisen" auf Tasten legen)
+        misc2.entries.add(new Entry("Bots: Alle ausloggen", null, () -> botHint(Swarm.leaveAll())));
+        misc2.entries.add(new Entry(Bots.QUIT_NAME, null, () -> Bots.quitAction(Minecraft.getInstance())));
+        misc2.entries.add(new Entry(Bots.PANEL_NAME, null, () -> Bots.panelAction(Minecraft.getInstance())));
+        misc2.entries.add(new Entry("Bots: Farmen starten", null, () -> botHint(Swarm.farmStart(null))));
+        misc2.entries.add(new Entry("Bots: Farmen stoppen", null, () -> botHint(Swarm.farmStop(null))));
+        misc2.entries.add(new Entry("Bots: Alle springen", null, () -> botHint(Swarm.jumpAll())));
+        misc2.entries.add(new Entry("Bots: Alle auf den Server", null,
+                () -> botHint(Swarm.joinAll(Minecraft.getInstance()))));
+        misc2.entries.add(new Entry("Bots: Alle TPA", null, () -> botHint(Swarm.tpaAll(Minecraft.getInstance()))));
 
         Column misc = new Column("Men\u00fc");
         misc.entries.add(open("Modus", () -> new LevelScreen(this)));
@@ -575,7 +593,7 @@ public class TestScreen extends Screen {
             "Surround", "Trigger Bot"},
         {"Spieler", "Anti Afk", "Anti Hunger", "Auto Eat", "Auto Fish", "Auto Respawn", "Fast Use", "Haltbarkeit",
             "Middle Click Extra", "Multitask", "Name Protect", "No Interact", "No Status Effects", "Portals",
-            "Todespunkt"},
+            "Todespunkt", "Weiche Bewegungen"},
         {"Welt", "Air Place", "Auto Farm", "Auto Light", "Auto Sign", "Auto Tool", "Auto-Logout", "Baum-F\u00e4ller",
             "Bonemeal Aura", "Debris Miner", "Ghost Hand", "Holz entrinden", "No Mining Trace", "Nuker", "Rohstoff-Farm", "Speed Mine", "Spieler folgen", "Tier-Automatik", "Tunnel Miner", "Villager Roller"},
         {"Anzeige", "Better Tab", "Better Tooltips", "Block Selection", "Blur", "Breadcrumbs", "Camera Tweaks",
@@ -587,7 +605,9 @@ public class TestScreen extends Screen {
         {"Inventar", "AutoDrop", "Auto Replenish", "Auto Smelt", "Chest Stealer", "Chest Swap", "Inventory Tweaks"},
         {"Misc", "Anti Packet Kick", "Auto Reconnect", "Better Beacons", "Better Chat", "Book Bot",
             "Discord Presence", "Freunde", "Join-Schutz", "Message Aura", "Notebot", "Notifier", "Packet Canceller", "Server Spoof",
-            "Server-Schutz", "Sound Blocker", "Spam", "Swarm"}
+            "Server-Schutz", "Sound Blocker", "Spam", "Swarm", "Bots", "Bot-Steuerung", "Bots: Alle ausloggen", "Bots: Alle Spiele beenden",
+            "Bots: Alle springen", "Bots: Alle auf den Server", "Bots: Alle TPA", "Bots: Farmen starten",
+            "Bots: Farmen stoppen"}
     };
 
     /**
@@ -692,6 +712,12 @@ public class TestScreen extends Screen {
         this.height = this.minecraft.getWindow().getGuiScaledHeight();
 
         layout();
+    }
+
+    /** Fehlermeldung einer Bots-Aktion im Chat (null = alles gut). */
+    private static void botHint(String error) {
+        var p = Minecraft.getInstance().player;
+        if (error != null && p != null) p.sendSystemMessage(Lang.literal("\u00a7c1912: Bots - " + Lang.t(error)));
     }
 
     private String q() {
@@ -1310,6 +1336,10 @@ public class TestScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         if (waiting != null) pollBind();
+        if (!firstFrameFix) { // die GUI-Skalierung wurde beim Oeffnen umgestellt: Klickflaechen einmal nachziehen
+            firstFrameFix = true;
+            pendingRebuild = true;
+        }
         if (pendingRebuild) {
             pendingRebuild = false;
             rebuildKeepFocus();
@@ -1392,7 +1422,16 @@ public class TestScreen extends Screen {
                     ? new String[] {"Dr\u00fccke jetzt eine Taste f\u00fcr " + Lang.t(waiting) + sep
                             + "R\u00fccktaste oder Entf: Taste entfernen", "Dr\u00fccke jetzt eine Taste", "Taste dr\u00fccken"}
                     : new String[] {"Klick auf ein Modul, dann die gew\u00fcnschte Taste dr\u00fccken" + sep
+                            + "Gleiche Taste bei mehreren Modulen: sie schalten zusammen" + sep + "Die Tasten wirken im Spiel",
+                            "Klick auf ein Modul, dann die gew\u00fcnschte Taste dr\u00fccken" + sep
                             + "Die Tasten wirken im Spiel", "Klick auf ein Modul, dann Taste dr\u00fccken", "Modul anklicken"};
+            // gerade eine Taste vergeben, die schon andere Module hat: zeigen, was jetzt zusammen schaltet
+            if (waiting == null && bindInfo != null && System.currentTimeMillis() - bindInfoAt < 6000L) {
+                String[] more = new String[hints.length + 1];
+                more[0] = bindInfo;
+                System.arraycopy(hints, 0, more, 1, hints.length);
+                hints = more;
+            }
         }
         String build = "Build " + BUILD;
         int bw = this.font.width(build);
@@ -1567,6 +1606,10 @@ public class TestScreen extends Screen {
                 Keybinds.clear(waiting);
             } else if (code != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
                 Keybinds.set(waiting, code);
+                java.util.List<String> same = Keybinds.namesFor(code);
+                bindInfo = same.size() < 2 ? null
+                        : Keybinds.keyName(code) + " " + Lang.t("schaltet jetzt zusammen:") + " " + Keybinds.joinNames(same);
+                bindInfoAt = System.currentTimeMillis();
             } else {
                 continue;
             }

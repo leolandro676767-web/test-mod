@@ -1136,7 +1136,7 @@ public final class KiesFarm {
     private static void collectScan(LocalPlayer p, Level level) {
         scanList.clear();
         BlockPos c = p.blockPosition();
-        int r = Math.max(4, Math.min(32, chestRange));
+        int r = Math.max(4, Math.min(64, chestRange));
         Set<Long> seen = new HashSet<>();
         List<BlockPos> all = new ArrayList<>();
         for (int dx = -r; dx <= r; dx++) {
@@ -1551,7 +1551,7 @@ public final class KiesFarm {
     /** Naechste Kiste (oder Fass) im Umkreis, die noch nicht als voll oder fremd markiert ist. */
     private static BlockPos findChest(Level level, LocalPlayer p) {
         BlockPos c = p.blockPosition();
-        int r = Math.max(4, Math.min(32, chestRange));
+        int r = Math.max(4, Math.min(64, chestRange));
         // die zuletzt benutzte Kiste hatte noch Platz: erst die vollmachen
         if (lastChest != null && !isBad(lastChest) && lastChest.distManhattan(c) <= 3 * r
                 && isStorage(level.getBlockState(lastChest).getBlock()) && openable(level, lastChest)) {
@@ -1597,7 +1597,7 @@ public final class KiesFarm {
 
     private static void click(LocalPlayer p, AbstractContainerMenu menu, int slot, int button, String type) {
         PlayerMods.clickIn(p, menu.containerId, slot, button, type);
-        clickWait = Math.max(0, Math.min(10, clickPause));
+        clickWait = Math.max(0, Math.min(200, clickPause));
     }
 
     /** Platz fuer diese Sorte in der Kiste: erst ein angefangener Stapel davon, sonst ein leerer Platz. */
@@ -2409,7 +2409,7 @@ final class StorageTrip {
     /** Naechste Kiste (oder Fass) im Umkreis, die nicht als voll oder fremd markiert ist. */
     private BlockPos findChest(Level level, LocalPlayer p) {
         BlockPos c = p.blockPosition();
-        int r = Math.max(4, Math.min(32, range));
+        int r = Math.max(4, Math.min(64, range));
         if (lastChest != null && !isBad(lastChest) && lastChest.distManhattan(c) <= 3 * r
                 && isStorage(level.getBlockState(lastChest).getBlock()) && openable(level, lastChest)) {
             return lastChest;

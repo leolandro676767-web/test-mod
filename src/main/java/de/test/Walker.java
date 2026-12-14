@@ -388,7 +388,7 @@ public final class Walker {
         double dx = tx - p.getX();
         double dz = tz - p.getZ();
         float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
-        Look.turn(p, yaw, 0.0f, 60.0f, 30.0f, 0.0f);
+        Look.turnNow(p, yaw, 0.0f, 60.0f, 30.0f, 0.0f); // eilig: raus aus der Lava
         kFwd = Math.abs(Mth.wrapDegrees(yaw - p.getYRot())) < 90.0f;
     }
 
@@ -556,7 +556,7 @@ public final class Walker {
         if (TestClient.farmMode && o.allowBreak) o.breakPenalty = 8.0;
         o.placeAvailable = TestClient.findBuildSlot(mc) >= 0;
         o.allowParkour = allowParkour;
-        o.maxFall = Math.max(1, Math.min(10, maxFall));
+        o.maxFall = Math.max(1, Math.min(64, maxFall));
         o.maxNodes = 40_000;
         o.blockedEdges = blocked;
         return o;

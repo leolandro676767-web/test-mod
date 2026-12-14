@@ -120,7 +120,8 @@ class BindsScreen extends Form {
     @Override
     protected void build() {
         description("Alle Tasten, die du im Hauptmenü mit „Tasten zuweisen“ vergeben hast. "
-                + "Halten = Modul ist nur an, solange die Taste gedrückt ist.");
+                + "Halten = Modul ist nur an, solange die Taste gedrückt ist. Eine Taste kann mehrere Module haben: "
+                + "Ist eins aus, gehen alle an, sind alle an, gehen alle aus.");
         List<String> names = new ArrayList<>(Keybinds.BINDS.keySet());
         names.removeIf(n -> !Levels.visible(n)); // im gewaehlten Modus nicht dabei
         names.sort(String.CASE_INSENSITIVE_ORDER);
@@ -129,6 +130,16 @@ class BindsScreen extends Form {
             note("Noch keine Tasten vergeben. Im Hauptmenü auf „Tasten zuweisen“ klicken, "
                     + "dann ein Modul anklicken und eine Taste drücken.");
         } else {
+            var shared = Keybinds.shared();
+            if (!shared.isEmpty()) {
+                section("Tasten mit mehreren Modulen");
+                for (var e : shared.entrySet()) {
+                    java.util.List<String> on = new ArrayList<>(e.getValue());
+                    on.removeIf(n -> !Levels.visible(n));
+                    if (on.size() < 2) continue;
+                    note(Keybinds.keyName(e.getKey()) + ": " + Keybinds.joinNames(on));
+                }
+            }
             section("Halten statt Umschalten");
             for (String n : names) {
                 Integer code = Keybinds.get(n);

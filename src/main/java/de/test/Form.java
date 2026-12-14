@@ -92,6 +92,61 @@ abstract class Form extends Screen {
     private boolean foot;
     private boolean syncing;
 
+    /** Breite der −/+ Knoepfe neben einem Regler. */
+    private static final int STEP_W = 16;
+    /** Hoechster Wert fuer −/+ (so viel passt auch ins Zahlenfeld). */
+    private static final int STEP_LIMIT = 9_999_999;
+
+    /** Zahlenfeld oder Regler, der auf das Mausrad hoert, solange er angeklickt ist. */
+    private record Wheel(AbstractWidget box, AbstractWidget slide, IntConsumer step) {
+    }
+
+    private final List<Wheel> wheels = new ArrayList<>();
+
+    /** Schrittweite fuer −/+ und das Mausrad: 1, mit Shift 10, mit Strg 100. */
+    static int stepAmount() {
+        long win = org.lwjgl.glfw.GLFW.glfwGetCurrentContext();
+        if (win == 0L) return 1;
+        if (keyDown(win, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL) || keyDown(win, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_CONTROL)) {
+            return 100;
+        }
+        if (keyDown(win, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT) || keyDown(win, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT)) {
+            return 10;
+        }
+        return 1;
+    }
+
+    /** Dasselbe fuer Tasten (Pfeiltasten im Feld oder auf dem Regler). */
+    static int stepAmount(net.minecraft.client.input.KeyEvent e) {
+        return e.hasControlDown() ? 100 : e.hasShiftDown() ? 10 : 1;
+    }
+
+    private static boolean keyDown(long win, int key) {
+        return org.lwjgl.glfw.GLFW.glfwGetKey(win, key) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+    }
+
+    /** Neuer Wert nach d Schritten: nie unter min, nach oben auch ueber das Reglerende (bis STEP_LIMIT). */
+    static int stepped(int current, int d, int min) {
+        long nv = (long) Math.max(min, current) + d;
+        return (int) Math.max(min, Math.min(STEP_LIMIT, nv));
+    }
+
+    /** Beim Ziehen grosser Regler auf runde Werte einrasten (Shift: genau). */
+    static int snapStep(int range) {
+        if (range <= 200) return 1;
+        if (range <= 1000) return 5;
+        if (range <= 5000) return 10;
+        if (range <= 20000) return 50;
+        return 100;
+    }
+
+    static int snap(int v, int min, int max) {
+        int st = snapStep(max - min);
+        if (st <= 1) return v;
+        long r = Math.round(v / (double) st) * st;
+        return (int) Math.max(min, Math.min(max, r));
+    }
+
     // Messen
     private boolean measuring;
     private int needLabel, needCtrl, needLine, needChoice, rowsSeen;
@@ -164,6 +219,7 @@ abstract class Form extends Screen {
 
         // 2. Durchgang: wirklich aufbauen
         placed.clear();
+        wheels.clear();
         boxes.clear();
         hints.clear();
         items.clear();
@@ -607,26 +663,59 @@ abstract class Form extends Screen {
         return sb.toString();
     }
 
+    /**
+     * Regler: links das Zahlenfeld (eintippen, auch ueber das Reglerende hinaus; Pfeil hoch/runter oder Mausrad
+     * nach dem Anklicken), daneben −/+ (Shift 10er, Strg 100er Schritte) und der Regler selbst (Pfeiltasten
+     * links/rechts nach dem Anklicken; grosse Regler rasten beim Ziehen auf runde Werte ein, mit Shift genau).
+     */
     private void slider(String rawName, int min, int max, IntSupplier get, IntConsumer set, int def,
             boolean decimal) {
         String name = Lang.t(rawName);
-        if (measureRow(name, 40 + 6 + 104)) return;
+        if (measureRow(name, 40 + 4 + STEP_W + 2 + 70 + 2 + STEP_W)) return;
         int y = beginRow(name);
         int bw = 40;
-        int sx = ctrlX + bw + 6;
-        int sw = Math.max(40, ctrlX + ctrlW - sx);
-        int start = Math.max(min, Math.min(max, get.getAsInt()));
-        java.util.function.IntFunction<String> show = decimal ? Form::tenths : Integer::toString;
+        boolean steppers = ctrlW >= 40 + 4 + STEP_W + 2 + 50 + 2 + STEP_W; // sehr schmal: ohne −/+
+        int minusX = ctrlX + bw + 4;
+        int plusX = ctrlX + ctrlW - STEP_W;
+        int sx = steppers ? minusX + STEP_W + 2 : ctrlX + bw + 6;
+        int sw = Math.max(30, (steppers ? plusX - 2 : ctrlX + ctrlW) - sx);
+        // eingetippte Werte ueber dem Reglerende bleiben erhalten; der Griff steht dann am Ende
+        int cur = Math.max(min, get.getAsInt());
+        int start = Math.min(max, cur);
+        IntFunction<String> show = decimal ? Form::tenths : Integer::toString;
+        EditBox[] boxRef = new EditBox[1];
+        Slide[] slideRef = new Slide[1];
+        // −/+, Pfeiltasten, Mausrad: Wert setzen, Feld und Griff nachziehen
+        IntConsumer step = d -> {
+            int v = stepped(get.getAsInt(), d, min);
+            set.accept(v);
+            syncing = true;
+            boxRef[0].setValue(show.apply(v));
+            syncing = false;
+            slideRef[0].setFraction((Math.min(max, v) - min) / (double) Math.max(1, max - min));
+            TestConfig.save();
+        };
 
-        EditBox box = new EditBox(this.font, 0, 0, bw, 20, Component.literal(name));
-        box.setMaxLength(6);
-        box.setValue(show.apply(start));
+        EditBox box = new EditBox(this.font, 0, 0, bw, 20, Component.literal(name)) {
+            @Override
+            public boolean keyPressed(net.minecraft.client.input.KeyEvent e) {
+                if (e.isUp() || e.isDown()) {
+                    step.accept((e.isUp() ? 1 : -1) * stepAmount(e));
+                    return true;
+                }
+                return super.keyPressed(e);
+            }
+        };
+        boxRef[0] = box;
+        box.setMaxLength(7);
+        box.setValue(show.apply(cur));
         Slide slide = new Slide(sw, min, max, start, v -> {
             set.accept(v);
             syncing = true;
             box.setValue(show.apply(v));
             syncing = false;
-        });
+        }, step);
+        slideRef[0] = slide;
         box.setResponder(s -> {
             if (syncing) return;
             String f = decimal ? cleanDecimal(s, min < 0) : clean(s, min < 0);
@@ -639,15 +728,20 @@ abstract class Form extends Screen {
                 int parsed = decimal
                         ? (int) Math.round(Double.parseDouble(f.replace(',', '.')) * 10.0)
                         : Integer.parseInt(f);
-                int v = Math.max(min, Math.min(max, parsed));
+                int v = Math.max(min, parsed); // hoeher als der Regler geht auch: dann gilt die eingetippte Zahl
                 set.accept(v);
-                slide.setFraction((v - min) / (double) (max - min));
+                slide.setFraction((Math.min(max, v) - min) / (double) Math.max(1, max - min));
             } catch (NumberFormatException e) {
                 // leer oder nur "-": nichts uebernehmen
             }
         });
         placeBox(box, ctrlX, y);
+        Button minus = steppers ? place(Button.builder(Component.empty(), b -> step.accept(-stepAmount()))
+                .bounds(0, 0, STEP_W, 20).build(), minusX, y) : null;
         place(slide, sx, y);
+        Button plus = steppers ? place(Button.builder(Component.empty(), b -> step.accept(stepAmount()))
+                .bounds(0, 0, STEP_W, 20).build(), plusX, y) : null;
+        if (!skip && !measuring) wheels.add(new Wheel(box, slide, step));
         addDraw((g, ox, oy, mx, my) -> {
             label(g, ox, oy, y, name);
             int x1 = slide.getX() + 5;
@@ -656,16 +750,18 @@ abstract class Form extends Screen {
             int hx = x1 + Math.round((float) slide.shownFraction() * (x2 - x1));
             boolean over = slide.visible && mx >= slide.getX() && mx < slide.getX() + slide.getWidth()
                     && my >= slide.getY() && my < slide.getY() + 20;
-            float hv = Ui.ease(slide, 0, over ? 1f : 0f, 0.3f);
+            float hv = Ui.ease(slide, 0, over || slide.isFocused() ? 1f : 0f, 0.3f);
             // Spur: links gefuellt (weicher Verlauf), rechts ruhig
             Ui.roundRect(g, x1 - 1, ty, x2 - x1 + 2, 3, 1, Ui.LINE);
             if (hx > x1) {
                 Ui.gradientH(g, x1 - 1, ty, hx, ty + 3, Ui.lerp(Theme.accent(), 0xFF000000, 0.25f), Theme.accent());
             }
-            // Griff: wird unter der Maus etwas groesser
+            // Griff: wird unter der Maus (oder angeklickt) etwas groesser
             int grow = Math.round(hv);
             Ui.roundRect(g, hx - 4 - grow, ty - 3 - grow, 8 + 2 * grow, 9 + 2 * grow, 4 + grow,
                     Ui.lerp(Theme.accent(), 0xFFFFFFFF, 0.25f + 0.35f * hv));
+            if (minus != null) Ui.stepper(g, minus, minus.getX(), minus.getY(), STEP_W, false, mx, my);
+            if (plus != null) Ui.stepper(g, plus, plus.getX(), plus.getY(), STEP_W, true, mx, my);
         });
         resetButton(y, () -> set.accept(def), () -> get.getAsInt() != def);
     }
@@ -674,7 +770,28 @@ abstract class Form extends Screen {
         String name = Lang.t(rawName);
         if (measureRow(name, 90)) return;
         int y = beginRow(name);
-        EditBox box = new EditBox(this.font, 0, 0, 90, 20, Component.literal(name));
+        EditBox[] boxRef = new EditBox[1];
+        IntConsumer step = d -> {
+            long nv = (long) get.getAsInt() + d;
+            int v = (int) Math.max(-STEP_LIMIT, Math.min(STEP_LIMIT, nv));
+            set.accept(v);
+            syncing = true;
+            boxRef[0].setValue(Integer.toString(v));
+            syncing = false;
+            TestConfig.save();
+        };
+        EditBox box = new EditBox(this.font, 0, 0, 90, 20, Component.literal(name)) {
+            @Override
+            public boolean keyPressed(net.minecraft.client.input.KeyEvent e) {
+                if (e.isUp() || e.isDown()) {
+                    step.accept((e.isUp() ? 1 : -1) * stepAmount(e));
+                    return true;
+                }
+                return super.keyPressed(e);
+            }
+        };
+        boxRef[0] = box;
+        if (!skip && !measuring) wheels.add(new Wheel(box, null, step));
         box.setMaxLength(8);
         box.setValue(Integer.toString(get.getAsInt()));
         box.setResponder(s -> {
@@ -897,6 +1014,41 @@ abstract class Form extends Screen {
         });
     }
 
+    /**
+     * Mehrere gleich breite Knoepfe nebeneinander ueber die ganze Breite (gehoeren zum aktuellen Abschnitt).
+     * on (darf null sein, auch einzelne Eintraege): leuchtet der Knopf, ist das gerade "an".
+     */
+    protected void buttonRow(String[] rawTexts, Runnable[] actions, BooleanSupplier[] on) {
+        String[] texts = Lang.all(rawTexts);
+        int n = texts.length;
+        if (n == 0) return;
+        if (measuring) {
+            rowsSeen++;
+            int need = 0;
+            for (String t : texts) need += Ui.buttonWidth(this.font, t) + 4;
+            needLine = Math.max(needLine, need - 4);
+            return;
+        }
+        int y = beginRow(String.join(" ", texts));
+        int total = pw - 2 * PAD;
+        int bw = (total - (n - 1) * 4) / n;
+        Button[] bs = new Button[n];
+        for (int i = 0; i < n; i++) {
+            Runnable a = actions[i];
+            int w = i == n - 1 ? total - (n - 1) * (bw + 4) : bw;
+            bs[i] = place(Button.builder(Component.literal(texts[i]), x -> {
+                a.run();
+                TestConfig.save();
+            }).bounds(0, 0, w, 20).build(), PAD + i * (bw + 4), y);
+        }
+        addDraw((g, ox, oy, mx, my) -> {
+            for (int i = 0; i < n; i++) {
+                boolean lit = on != null && i < on.length && on[i] != null && on[i].getAsBoolean();
+                Ui.button(g, this.font, bs[i], mx, my, lit ? Ui.STYLE_ON : Ui.STYLE_NORMAL);
+            }
+        });
+    }
+
     /** Breiter Knopf ueber die ganze Panelbreite (beendet den aktuellen Abschnitt). */
     protected Button wideButton(String text, boolean primary, Runnable action) {
         return wideButton(text, primary, action, false);
@@ -989,8 +1141,21 @@ abstract class Form extends Screen {
         return -sh;
     }
 
-    /** Mausrad: scrollt den Inhalt, wenn er hoeher ist als der Bildschirm. */
+    /**
+     * Mausrad: ueber einem angeklickten Zahlenfeld oder Regler aendert es den Wert (Shift 10er, Strg 100er
+     * Schritte), sonst scrollt es den Inhalt, wenn er hoeher ist als der Bildschirm.
+     */
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (scrollY != 0) {
+            for (Wheel w : wheels) {
+                boolean onBox = w.box() != null && w.box().isFocused() && w.box().isMouseOver(mouseX, mouseY);
+                boolean onSlide = w.slide() != null && w.slide().isFocused() && w.slide().isMouseOver(mouseX, mouseY);
+                if (onBox || onSlide) {
+                    w.step().accept((scrollY > 0 ? 1 : -1) * stepAmount());
+                    return true;
+                }
+            }
+        }
         if (maxScroll <= 0) return false;
         scrollTarget = Math.max(0f, Math.min(maxScroll, scrollTarget - (float) scrollY * 30f));
         return true;
@@ -1170,13 +1335,15 @@ abstract class Form extends Screen {
         private final int min;
         private final int max;
         private final IntConsumer onChange;
+        private final IntConsumer onStep;
         private double shown = -1;
 
-        Slide(int width, int min, int max, int current, IntConsumer onChange) {
+        Slide(int width, int min, int max, int current, IntConsumer onChange, IntConsumer onStep) {
             super(0, 0, width, 20, Component.empty(), (current - min) / (double) Math.max(1, max - min));
             this.min = min;
             this.max = max;
             this.onChange = onChange;
+            this.onStep = onStep;
         }
 
         @Override
@@ -1185,7 +1352,26 @@ abstract class Form extends Screen {
 
         @Override
         protected void applyValue() {
-            onChange.accept(min + (int) Math.round(this.value * (max - min)));
+            int v = min + (int) Math.round(this.value * (max - min));
+            // grosse Regler: auf runde Werte einrasten, damit man z.B. 100 oder 250 trifft (Shift: genau)
+            if (stepAmount() != 10) {
+                int snapped = snap(v, min, max);
+                if (snapped != v) {
+                    v = snapped;
+                    this.value = (v - min) / (double) Math.max(1, max - min);
+                }
+            }
+            onChange.accept(v);
+        }
+
+        /** Pfeil links/rechts: genau einen Schritt (Shift 10, Strg 100) statt eines Pixels. */
+        @Override
+        public boolean keyPressed(net.minecraft.client.input.KeyEvent e) {
+            if (onStep != null && (e.isLeft() || e.isRight())) {
+                onStep.accept((e.isRight() ? 1 : -1) * stepAmount(e));
+                return true;
+            }
+            return super.keyPressed(e);
         }
 
         void setFraction(double f) {

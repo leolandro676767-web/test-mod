@@ -1062,7 +1062,7 @@ final class BaseCompare {
     private static int autoTicks;
 
     private static int range() {
-        return Math.max(2, Math.min(12, BaseFinder.cmpRange));
+        return Math.max(2, Math.min(64, BaseFinder.cmpRange));
     }
 
     private static int minBlocks() {

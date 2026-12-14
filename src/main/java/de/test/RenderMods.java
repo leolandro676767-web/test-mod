@@ -855,7 +855,7 @@ public final class RenderMods {
 
         // Blur: einfacher Abdunkel-Overlay bei offenem Menue (kein echter Weichzeichner)
         if (blur && mc.gui.screen() != null) {
-            int a = Math.max(0, Math.min(200, blurStrength));
+            int a = Math.max(0, Math.min(1000, blurStrength));
             Ui.fill(g, 0, 0, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), a << 24);
         }
 
@@ -1057,7 +1057,7 @@ public final class RenderMods {
         double[] p = Render3D.project(bb.getCenter().x, bb.maxY, bb.getCenter().z);
         if (p[2] <= 0.05) return; // hinter der Kamera
         int color = (Friends.nametagColor(e, 0xFFFFFFFF) & 0x00FFFFFF) | 0xFF000000;
-        float s = Math.max(50, Math.min(200, nametagsSize)) / 100f;
+        float s = Math.max(50, Math.min(1000, nametagsSize)) / 100f;
         var pose = g.pose();
         pose.pushMatrix();
         pose.translate((float) p[0], (float) p[1]);

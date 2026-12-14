@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -446,6 +447,8 @@ final class SwarmNet {
     static final Queue<String> INBOX = new ConcurrentLinkedQueue<>();
 
     private static volatile String status = "Aus";
+    /** Eigener Spielername (setzt Swarm.tick im Spiel-Thread); Worker melden ihn beim Verbinden. */
+    static volatile String myName = "";
     private static volatile boolean newWorker;
     private static volatile boolean isHost;
     private static Session session;
@@ -456,6 +459,58 @@ final class SwarmNet {
 
     static boolean hosting() {
         return isHost;
+    }
+
+    /** Host: Namen der verbundenen Worker (in Verbindungs-Reihenfolge). */
+    static List<String> workerNames() {
+        Session s = session;
+        if (s == null || !isHost) return List.of();
+        List<String> out = new java.util.ArrayList<>();
+        for (Socket p : s.peers) {
+            String n = s.names.get(p);
+            if (n != null && !n.isEmpty()) out.add(n);
+        }
+        return out;
+    }
+
+    /** Was ein Worker zuletzt ueber sich gemeldet hat ("STATE ...") und wann. */
+    record Report(String text, long time) {
+    }
+
+    /** Host: letzte Meldung jedes Workers mit Namen (Name -> Meldung). */
+    static Map<String, Report> workerReports() {
+        Session s = session;
+        if (s == null || !isHost) return Map.of();
+        Map<String, Report> out = new java.util.LinkedHashMap<>();
+        for (Socket p : s.peers) {
+            String n = s.names.get(p);
+            Report r = s.reports.get(p);
+            if (n != null && !n.isEmpty() && r != null) out.put(n, r);
+        }
+        return out;
+    }
+
+    /** Worker: eine Zeile an den Host schicken (z.B. den eigenen Zustand). Ohne Verbindung wird sie verworfen. */
+    static void report(String line) {
+        Session s = session;
+        if (s == null || isHost || s.mode == HOST) return;
+        String clean = line.replace('\n', ' ').replace('\r', ' ');
+        if (clean.length() > MAX_LINE) clean = clean.substring(0, MAX_LINE);
+        if (!s.upbox.offer(clean)) {
+            s.upbox.poll(); // voll (Host gerade weg): die aelteste Meldung weg, die neue zaehlt
+            s.upbox.offer(clean);
+        }
+    }
+
+    /** Host: Zahl der verbundenen Worker (auch die, die keinen Namen gemeldet haben). */
+    static int workerCount() {
+        Session s = session;
+        return s == null || !isHost ? 0 : s.peers.size();
+    }
+
+    /** Ein Spielername, wie Minecraft ihn erlaubt (schuetzt die Befehle vor kaputten Namen). */
+    static boolean validName(String n) {
+        return n != null && n.matches("[A-Za-z0-9_]{1,16}");
     }
 
     /** true (einmalig), wenn sich seit dem letzten Aufruf ein Worker neu verbunden hat. */
@@ -526,7 +581,10 @@ final class SwarmNet {
         volatile ServerSocket server;
         volatile Socket socket;
         final List<Socket> peers = new CopyOnWriteArrayList<>();
+        final java.util.Map<Socket, String> names = new java.util.concurrent.ConcurrentHashMap<>();
+        final java.util.Map<Socket, Report> reports = new java.util.concurrent.ConcurrentHashMap<>();
         final LinkedBlockingQueue<String> outbox = new LinkedBlockingQueue<>(2000);
+        final LinkedBlockingQueue<String> upbox = new LinkedBlockingQueue<>(20); // Worker -> Host
 
         Session(int mode, String address, int port, boolean lan) {
             this.mode = mode;
@@ -593,15 +651,21 @@ final class SwarmNet {
         void updateHostStatus() {
             if (!running) return;
             int n = peers.size();
-            status = "Host auf Port " + port + ": " + n + (n == 1 ? " Worker" : " Worker") + " verbunden";
+            status = "Host auf Port " + port + ": " + n + " Worker verbunden";
         }
 
-        /** Liest (und verwirft) alles, was ein Worker schickt; endet, wenn er weg ist. */
+        /** Liest, was ein Worker schickt ("HELLO name" merkt sich den Namen); endet, wenn er weg ist. */
         void drain(Socket s) {
             try {
                 InputStream in = s.getInputStream();
-                while (running && readLine(in) != null) {
-                    // Worker schicken nur Lebenszeichen
+                String line;
+                while (running && (line = readLine(in)) != null) {
+                    if (line.startsWith("HELLO ")) {
+                        String n = line.substring(6).trim();
+                        if (validName(n)) names.put(s, n);
+                    } else if (line.startsWith("STATE ") && line.length() <= 400) {
+                        reports.put(s, new Report(line.substring(6), System.currentTimeMillis()));
+                    }
                 }
             } catch (IOException e) {
                 // Worker weg
@@ -610,6 +674,8 @@ final class SwarmNet {
         }
 
         void drop(Socket s) {
+            names.remove(s);
+            reports.remove(s);
             if (peers.remove(s)) updateHostStatus();
             closeQuietly(s);
         }
@@ -635,6 +701,19 @@ final class SwarmNet {
 
         // ----- Worker -----
 
+        /** Schickt Meldungen an den Host, solange diese Verbindung steht (nur dieser Thread schreibt). */
+        void upLoop(Socket s) {
+            try {
+                OutputStream out = s.getOutputStream();
+                while (running && !s.isClosed()) {
+                    String line = upbox.poll(1, TimeUnit.SECONDS);
+                    if (line != null) writeLine(out, line);
+                }
+            } catch (IOException | InterruptedException e) {
+                // Verbindung weg: der Lese-Teil merkt das auch und verbindet neu
+            }
+        }
+
         void worker() {
             isHost = false;
             while (running) {
@@ -645,8 +724,13 @@ final class SwarmNet {
                     s.connect(new InetSocketAddress(address, port), 3000);
                     s.setTcpNoDelay(true);
                     s.setSoTimeout(20_000); // der Host meldet sich alle 5 Sekunden
-                    writeLine(s.getOutputStream(), "HELLO");
+                    String me = myName;
+                    writeLine(s.getOutputStream(), validName(me) ? "HELLO " + me : "HELLO");
                     status = "Worker: verbunden mit " + address + ":" + port;
+                    upbox.clear(); // alte Meldungen aus der Zeit ohne Verbindung zaehlen nicht
+                    Thread up = new Thread(() -> upLoop(s), "1912-swarm-up");
+                    up.setDaemon(true);
+                    up.start();
                     InputStream in = s.getInputStream();
                     String line;
                     while (running && (line = readLine(in)) != null) {

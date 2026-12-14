@@ -617,7 +617,7 @@ public final class CombatMods {
     public static float pickExtra(Entity e) {
         if (!hitboxes || !(e instanceof LivingEntity le) || !e.level().isClientSide()) return 0f;
         if (!valid(le, hbPlayers, hbHostile, hbPassive)) return 0f;
-        return Math.max(0, Math.min(10, hitboxSize)) / 10f;
+        return Math.max(0, Math.min(100, hitboxSize)) / 10f;
     }
 
     /** In der Luft erst beim Fallen schlagen; wo kein kritischer Treffer moeglich ist, sofort. */

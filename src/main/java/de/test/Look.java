@@ -51,8 +51,75 @@ final class Look {
         steady = 2;
     }
 
+    // ---------- Weiche Bewegungen (Bots) ----------
+
+    /**
+     * Weiche Bewegungen: sanft anlaufen und vor dem Ziel weich abbremsen statt in grossen Spruengen zu drehen.
+     * Setzt Bots.tick (auf Bots die Einstellung aus dem Bots-Menue, sonst das Modul "Weiche Bewegungen").
+     * Eilige Drehungen laufen ueber turnNow/aimNow und bleiben immer schnell.
+     */
+    static boolean smooth = false;
+    /** Hoechstens so viele Grad pro Tick (Drehtempo). */
+    static int smoothSpeed = 12;
+    private static float velYaw;
+    private static float velPitch;
+    private static int lastTurnTick = Integer.MIN_VALUE;
+
+    private static boolean smoothTurn(LocalPlayer p, float yaw, float pitch, float maxYaw, float maxPitch, float tol) {
+        // eine neue Drehung beginnt aus der Ruhe (nicht mit dem Schwung von frueher)
+        if (p.tickCount != lastTurnTick && p.tickCount != lastTurnTick + 1) {
+            velYaw = 0f;
+            velPitch = 0f;
+        }
+        lastTurnTick = p.tickCount;
+        float dy = Mth.wrapDegrees(yaw - p.getYRot());
+        float dp = pitch - p.getXRot();
+        float capY = Math.min(maxYaw, Math.max(1f, smoothSpeed));
+        float capP = Math.min(maxPitch, Math.max(1f, smoothSpeed * 0.7f));
+        velYaw = approach(velYaw, dy, capY, Math.max(0.8f, capY * 0.25f));
+        velPitch = approach(velPitch, dp, capP, Math.max(0.6f, capP * 0.25f));
+        p.setYRot(p.getYRot() + velYaw);
+        p.setXRot(Mth.clamp(p.getXRot() + velPitch, -90.0f, 90.0f));
+        return Math.abs(dy - velYaw) < tol && Math.abs(dp - velPitch) < tol;
+    }
+
+    /**
+     * Naechster Drehschritt: Richtung Ziel hoechstens um acc schneller oder langsamer als vorher (weich anlaufen),
+     * nie schneller als cap und nur so schnell, dass gleichmaessiges Bremsen genau am Ziel endet (weich auslaufen,
+     * nicht darueber hinaus).
+     */
+    static float approach(float vel, float remaining, float cap, float acc) {
+        if (Math.abs(remaining) < 0.05f) return remaining;
+        // groesstes Tempo, mit dem er in ganzen Ticks (v, v-acc, v-2acc, ...) noch vor dem Ziel zum Stehen kommt
+        float brake = (float) (Math.sqrt(2.0 * acc * Math.abs(remaining) + acc * acc / 4.0) - acc / 2.0);
+        float want = Math.signum(remaining) * Math.min(cap, brake);
+        float v = vel + Mth.clamp(want - vel, -acc, acc);
+        if (Math.signum(v) == Math.signum(remaining) && Math.abs(v) > Math.abs(remaining)) v = remaining;
+        return v;
+    }
+
     /** Blick weich drehen (schnell, aber ohne Ruck). true = innerhalb der Toleranz. */
     static boolean turn(LocalPlayer p, float yaw, float pitch, float maxYaw, float maxPitch, float tol) {
+        if (smooth && !human) return smoothTurn(p, yaw, pitch, maxYaw, maxPitch, tol);
+        return turnNow(p, yaw, pitch, maxYaw, maxPitch, tol);
+    }
+
+    /** Eilig zielen (z.B. Pearl Pull): auch mit weichen Bewegungen sofort. */
+    static boolean aimNow(LocalPlayer p, double x, double y, double z, float tol) {
+        double dx = x - p.getX();
+        double dy = y - p.getEyeY();
+        double dz = z - p.getZ();
+        double h = Math.sqrt(dx * dx + dz * dz);
+        float yaw = h < 0.25 ? p.getYRot() : yawOf(dx, dz);
+        float pitch = (float) -Math.toDegrees(Math.atan2(dy, h));
+        return turnNow(p, yaw, pitch, 30.0f, 25.0f, tol);
+    }
+
+    /**
+     * Eilig drehen (raus aus der Lava, Ertrinken, Creeper, Pearl Pull): nie durch weiche Bewegungen verlangsamt.
+     * true = innerhalb der Toleranz.
+     */
+    static boolean turnNow(LocalPlayer p, float yaw, float pitch, float maxYaw, float maxPitch, float tol) {
         float cy = p.getYRot();
         float cp = p.getXRot();
         float k = 0.6f;

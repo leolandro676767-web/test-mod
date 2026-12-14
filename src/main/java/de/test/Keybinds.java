@@ -17,6 +17,8 @@ import org.lwjgl.glfw.GLFW;
 /**
  * Eigene Tasten fuer jedes Modul, direkt im Menue zugewiesen. Gedrueckt wird nur, wenn kein
  * Menue/Chat offen ist; danach zeigt eine kleine Einblendung oben, was passiert ist.
+ * Eine Taste darf mehrere Module haben: dann schalten sie zusammen (ist eins aus, gehen alle an;
+ * sind alle an, gehen alle aus), Aktionen ohne An/Aus laufen einfach mit.
  */
 public final class Keybinds {
     private Keybinds() {
@@ -92,6 +94,10 @@ public final class Keybinds {
             putDefault(STOP_NAME, GLFW.GLFW_KEY_G);
             putDefault(SELECT_NAME, GLFW.GLFW_KEY_K);
         }
+        // Spaeter dazugekommen (auch einmalig): Ende = alle Bot-Spiele beenden, falls Ende noch frei ist
+        if (p.getProperty("bindBotQuit") == null) putDefault(Bots.QUIT_NAME, GLFW.GLFW_KEY_END);
+        // ebenso: Num 5 = Bot-Steuerung (Menue; bei laufender Fernsteuerung: aus)
+        if (p.getProperty("bindBotPanel") == null) putDefault(Bots.PANEL_NAME, GLFW.GLFW_KEY_KP_5);
     }
 
     private static void putDefault(String name, int code) {
@@ -102,6 +108,8 @@ public final class Keybinds {
         p.setProperty("panicSaved", String.join("|", PANIC));
         p.setProperty("bindHold", String.join("|", HOLD));
         p.setProperty("bindDefaults", "1");
+        p.setProperty("bindBotQuit", "1");
+        p.setProperty("bindBotPanel", "1");
         for (var e : BINDS.entrySet()) p.setProperty("bind." + e.getKey(), Integer.toString(e.getValue()));
     }
 
@@ -112,10 +120,38 @@ public final class Keybinds {
     }
 
     static void set(String name, int code) {
-        // eine Taste gehoert immer nur einem Modul
-        BINDS.values().removeIf(c -> c == code);
+        // eine Taste darf mehrere Module haben (die anderen behalten sie)
         BINDS.put(name, code);
         TestConfig.save();
+    }
+
+    /** Alle Module und Aktionen auf dieser Taste. */
+    static java.util.List<String> namesFor(int code) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (var e : BINDS.entrySet()) {
+            if (e.getValue() == code) out.add(e.getKey());
+        }
+        return out;
+    }
+
+    /** Tasten mit mehr als einem Modul (Taste -> Module), sortiert nach Taste. */
+    static Map<Integer, java.util.List<String>> shared() {
+        Map<Integer, java.util.List<String>> out = new java.util.TreeMap<>();
+        for (var e : BINDS.entrySet()) out.computeIfAbsent(e.getValue(), k -> new java.util.ArrayList<>()).add(e.getKey());
+        out.values().removeIf(l -> l.size() < 2);
+        return out;
+    }
+
+    /** "Fly + Speed + No Fall" (uebersetzt); ab vier Namen gekuerzt: "Fly + Speed (+3)". */
+    static String joinNames(java.util.List<String> names) {
+        int shown = names.size() > 3 ? 2 : names.size();
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < shown; i++) {
+            if (i > 0) sb.append(" + ");
+            sb.append(Lang.t(names.get(i)));
+        }
+        if (names.size() > shown) sb.append(" (+").append(names.size() - shown).append(')');
+        return sb.toString();
     }
 
     static void clear(String name) {
@@ -140,38 +176,88 @@ public final class Keybinds {
         long win = GLFW.glfwGetCurrentContext();
         if (win == 0L || mc.player == null) return;
         boolean inGame = mc.gui.screen() == null;
-        for (var e : BINDS.entrySet()) {
-            int code = e.getValue();
-            boolean down = GLFW.glfwGetKey(win, code) == GLFW.GLFW_PRESS;
-            if (!down) {
+        // Taste -> Module (eine Taste kann mehrere haben)
+        Map<Integer, java.util.List<String>> byKey = new LinkedHashMap<>();
+        for (var e : BINDS.entrySet()) byKey.computeIfAbsent(e.getValue(), k -> new java.util.ArrayList<>()).add(e.getKey());
+        for (var e : byKey.entrySet()) {
+            int code = e.getKey();
+            if (GLFW.glfwGetKey(win, code) != GLFW.GLFW_PRESS) {
                 held.remove(code);
-                // Halten-Taste losgelassen: Modul wieder aus, wenn die Taste es eingeschaltet hat
-                if (heldOn.remove(e.getKey())) {
-                    Action a = ACTIONS.get(e.getKey());
-                    if (a != null && a.state() != null && a.state().getAsBoolean()) a.run().run();
-                }
+                for (String name : e.getValue()) releaseHold(name);
                 continue;
             }
             if (!held.add(code)) continue; // nur beim Herunterdruecken
+            press(mc, e.getValue(), inGame);
+        }
+    }
+
+    /** Halten-Taste losgelassen: Modul wieder aus, wenn die Taste es eingeschaltet hat. */
+    private static void releaseHold(String name) {
+        if (!heldOn.remove(name)) return;
+        Action a = ACTIONS.get(name);
+        if (a != null && a.state() != null && a.state().getAsBoolean()) a.run().run();
+    }
+
+    /**
+     * Eine Taste wurde gedrueckt: alle ihre Module zusammen schalten. Ist eins davon aus, gehen alle an;
+     * sind alle an, gehen alle aus. Halten-Module sind nur an, solange die Taste gedrueckt ist.
+     */
+    static void press(Minecraft mc, java.util.List<String> names, boolean inGame) {
+        if (ACTIONS.isEmpty()) TestScreen.registerActions();
+        java.util.List<String> toggles = new java.util.ArrayList<>();
+        java.util.List<String> shots = new java.util.ArrayList<>();
+        for (String n : names) {
             // nur im Spiel - ausser „Inventar sortieren“: das geht nur im geoeffneten Inventar
-            boolean sortHere = e.getKey().equals(SORT_NAME) && InvLayout.inInventory(mc);
+            boolean sortHere = n.equals(SORT_NAME) && InvLayout.inInventory(mc);
             if (!inGame && !sortHere) continue;
-            if (ACTIONS.isEmpty()) TestScreen.registerActions();
-            Action a = ACTIONS.get(e.getKey());
-            if (a == null) continue;
-            if (!Levels.visible(e.getKey())) continue; // im gewaehlten Modus nicht dabei (Menue: Modus)
-            if (HOLD.contains(e.getKey()) && a.state() != null) {
+            Action a = ACTIONS.get(n);
+            if (a == null || !Levels.visible(n)) continue; // im gewaehlten Modus nicht dabei (Menue: Modus)
+            if (a.state() == null) {
+                shots.add(n);
+            } else {
+                toggles.add(n);
+            }
+        }
+        if (toggles.isEmpty() && shots.isEmpty()) return;
+        long before = toastAt;
+        boolean turnOn = groupTurnsOn(toggles);
+        boolean switched = false;
+        for (String n : toggles) {
+            Action a = ACTIONS.get(n);
+            if (HOLD.contains(n)) {
                 // halten: nur einschalten (und merken), ausschalten beim Loslassen
                 if (!a.state().getAsBoolean()) {
                     a.run().run();
-                    heldOn.add(e.getKey());
+                    heldOn.add(n);
                 }
                 continue;
             }
-            long before = toastAt;
-            a.run().run();
-            if (toastAt == before) toast(e.getKey(), a.state()); // eigene Meldung (z.B. "Alle aus") nicht ueberdecken
+            switched = true;
+            if (a.state().getAsBoolean() != turnOn) a.run().run();
         }
+        for (String n : shots) ACTIONS.get(n).run().run();
+        if (toastAt != before) return; // eigene Meldung (z.B. "Alle aus") nicht ueberdecken
+        java.util.List<String> all = new java.util.ArrayList<>(toggles);
+        all.addAll(shots);
+        if (all.size() == 1) {
+            String n = all.get(0);
+            if (!HOLD.contains(n) || ACTIONS.get(n).state() == null) toast(n, ACTIONS.get(n).state());
+            return;
+        }
+        toastSub = "";
+        toastText = joinNames(all);
+        toastHasState = switched;
+        toastOn = turnOn;
+        toastAt = System.currentTimeMillis();
+    }
+
+    /** Gemeinsames Umschalten: an, sobald eins der (nicht gehaltenen) Module aus ist; sonst aus. */
+    static boolean groupTurnsOn(java.util.List<String> toggles) {
+        for (String n : toggles) {
+            Action a = ACTIONS.get(n);
+            if (a != null && a.state() != null && !HOLD.contains(n) && !a.state().getAsBoolean()) return true;
+        }
+        return false;
     }
 
     /**
@@ -333,6 +419,7 @@ public final class Keybinds {
         drawActiveList(g, Minecraft.getInstance());
         Safe.run("Debris Miner", () -> DebrisMiner.renderHud(g, Minecraft.getInstance()));
         Safe.run("Tunnel Miner", () -> TunnelMiner.renderHud(g, Minecraft.getInstance()));
+        Safe.run("Bots", () -> Bots.renderHud(g, Minecraft.getInstance()));
         if (toastText == null) return;
         long age = System.currentTimeMillis() - toastAt;
         if (age > 1600) {

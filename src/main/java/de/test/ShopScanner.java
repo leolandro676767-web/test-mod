@@ -247,7 +247,7 @@ public final class ShopScanner {
         String key = worldKey(mc, level);
         if (!key.equals(world)) enter(key);
 
-        int budget = Math.max(1, Math.min(64, speed));
+        int budget = Math.max(1, Math.min(512, speed));
         int done = 0;
         // 1. neu angekommene oder geaenderte Chunks zuerst
         long now = System.currentTimeMillis();
@@ -1048,7 +1048,7 @@ public final class ShopScanner {
     }
 
     private static void drawWorld(GuiGraphicsExtractor g, Minecraft mc, View v) {
-        int n = Math.max(1, Math.min(10, marks));
+        int n = Math.max(1, Math.min(100, marks));
         // von hinten nach vorn: der beste Shop wird zuletzt (oben drauf) gezeichnet
         for (int i = Math.min(n, v.sell.size()) - 1; i >= 0; i--) mark(g, mc, v.sell.get(i), false, i);
         for (int i = Math.min(n, v.buy.size()) - 1; i >= 0; i--) mark(g, mc, v.buy.get(i), true, i);

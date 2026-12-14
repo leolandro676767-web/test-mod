@@ -2073,3 +2073,168 @@
 2267	 end
 2268	Signal word
 2269	Pressing this key in game immediately sends the signal word as a private message to the target. The word looks like a completely normal message (e.g. “komm”) – only your friend with the module recognizes it and hides it.
+2270	All workers at once
+2271	Make all jump
+2272	Turn off constant jumping
+2273	Turn on constant jumping
+2274	Server address (empty = my server)
+2275	Send all to the server
+2276	Accept their TPA automatically
+2277	All send me a TPA
+2278	Jumping happens for all workers at the same time. “Send all to the server” also works when a worker is in the menu or on another server. The TPAs arrive one after another, 2 seconds apart, because many servers only allow one open request at a time; they are accepted only shortly afterwards and only from your workers. The three actions are also available as keys: “Assign keys” in the main menu, then click one of the “Bots:” entries.
+2279	HOST 
+2280	JUMPLOOP on
+2281	Bot is here:
+2282	Bot is gone:
+2283	LEAVE
+2284	QUIT
+2285	JUMP
+2286	JUMPLOOP 
+2287	Enter a server address first
+2288	[A-Za-z0-9._:\-\[\]]{1,255}
+2289	Invalid server address
+2290	JOIN 
+2291	Own name unknown
+2292	No workers connected
+2293	TPA 
+2294	/[A-Za-z0-9_:\-]{1,32}
+2295	1912: Swarm - Serverwechsel
+2296	Logged out by the main account
+2297	 on
+2298	Main account
+2299	Bot
+2300	§c1912: Bots - 
+2301	Controls your alt accounts (bots) from your main account. Everything runs only over this PC (or your LAN), not over the Minecraft server.
+2302	This game
+2303	This game is
+2304	Performance mode
+2305	Performance mode: render distance 2, 10 FPS, no clouds, few particles, no sound. Your real settings are remembered and restored when you turn it off.
+2306	Off: turn on below.
+2307	Waiting for the main account
+2308	Connected to
+2309	that is not the main account, commands are ignored.
+2310	Connected to the main account
+2311	The bot only obeys the main account entered here. On the main account, “Bots” must be on, with “This game is: Main account”.
+2312	Report when bots come or go
+2313	Connected bots:
+2314	All bots
+2315	Log all out
+2316	Close all bot games
+2317	Log out: the bots leave the server but stay connected – with “Send all to the server” they come back. Close: the bot games are shut down completely.
+2318	The actions are also available as keys: “Assign keys” in the main menu, then click one of the “Bots:” entries. Set the TPA and accept commands in the Swarm menu.
+2319	Bots: Log all out
+2320	Bots: All jump
+2321	Bots: All to the server
+2322	Bots: All TPA
+2323	(?=.*[A-Za-z0-9])[A-Za-z0-9._:\-\[\]]{1,255}
+2324	Turn on “Bots” first
+2325	No bots connected
+2326	STATE 0
+2327	STATE 1 
+2328	No report yet
+2329	not responding
+2330	In the menu, not on a server
+2331	Singleplayer
+2332	Dead
+2333	Food
+2334	Bots: Close all games
+2335	Close all bot games?
+2336	Press again to confirm
+2337	Closing bot games: 
+2338	I am a bot
+2339	Stay online
+2340	Stay online: respawn right after dying, reconnect by itself after a kick (with longer and longer pauses, at most 8 tries) and briefly swing the arm every 45 seconds so the server does not kick the bot for being AFK.
+2341	The bot only obeys the main account entered here and reports its server, health, food and position to it every 2 seconds. On the main account, “Bots” must be on and “I am a bot” off.
+2342	Your bots
+2343	No bots connected yet. On each alt account, open “Bots” and turn on “I am a bot”.
+2344	Close
+2345	To the server
+2346	Key to close
+2347	Press a key (Del = no key)
+2348	Key
+2349	Press twice to be safe
+2350	Press the key in game (with no menu open) and all bot games close. If “Press twice to be safe” is on, only on the second press within 3 seconds. The default is the End key.
+2351	Walking and jumping
+2352	All walk to me
+2353	Bots follow me
+2354	Stop all
+2355	The bots walk to you by themselves, but only if they are on the same server and in the same world.
+2356	Server and TPA
+2357	Automatically send new bots to the server
+2358	A bot that newly connects while still in the menu goes straight to the server. Anyone logged out after that stays out.
+2359	Command for all
+2360	Command or message
+2361	All send it
+2362	All keys you assigned in the main menu with “Assign keys”. Hold = the module is only on while the key is held down. One key can have several modules: if one is off, all turn on; if all are on, all turn off.
+2363	Keys with several modules
+2364	CTRL 
+2365	CTRL off
+2366	Swarm: remote control
+2367	Bot control
+2368	Remote control off
+2369	Follow off
+2370	The bots follow you
+2371	Click again to close
+2372	Closing
+2373	No bots connected yet.
+2374	bots connected
+2375	on a server
+2376	Choose at the top whom you control, then press a button. With remote control, the bots copy your movements.
+2377	This game is a bot. Control only works from the main account.
+2378	First turn on “Bots” in the Bots menu, with “I am a bot” off.
+2379	Open Bots menu
+2380	Controls
+2381	Movement
+2382	Walk to me
+2383	The bots are walking to you
+2384	Stopped
+2385	Remote control
+2386	Jumped
+2387	Remote control on
+2388	turn off
+2389	Copy clicks too (hit, use)
+2390	Remote control: the bots walk, jump, sneak and look like you. In game, the key for this menu turns it off again.
+2391	TPA to me
+2392	Log out
+2393	On the way to the server
+2394	TPA coming
+2395	Logged out
+2396	Close game
+2397	Sent
+2398	All settings (Bots menu)
+2399	all bots
+2400	Open bot control
+2401	Same key on several modules: they switch together
+2402	now switches together:
+2403	Let all bots farm
+2404	Bot commands
+2405	Bots: Start farming
+2406	Bots: Stop farming
+2407	The actions are also available as keys: in the main menu use “Assign keys”, then click one of the “Bots:” entries.
+2408	The bots are farming
+2410	Farming
+2411	Farming stopped
+2412	Start farming
+2413	Stop farming
+2414	Placeholders: {main} = your main account, {bot} = the bot's name. Without {main}, the TPA command adds your name at the end. Separate several commands to storage or back with ;. The quick commands are buttons in the bot control.
+2415	Resource Farm: the bots mine the blocks you chose in your Resource Farm under “Search blocks” and store them using the commands below. Each bot needs its own home “lager” for this (e.g. with the quick command “/sethome lager” at the chests). The other farms run with the bot's own settings.
+2416	Quick command 1
+2417	Quick command 2
+2418	Quick command 3
+2419	Back to the farm
+2420	farming
+2421	Movement
+2422	While farming and walking, the bots turn smoothly instead of jerking: they speed up and slow down gently. Lower = smoother, higher = faster. Applies to all bots right away.
+2423	Turn speed (°/tick)
+2424	Smooth movement
+2425	You set up the bots in the Bots menu under “Movement”.
+2426	Applies to Resource Farm, Tunnel Miner, Debris Miner, Mine Area, Strip Wood, walking and following, Auto Fish, Rotation, Anti Afk and Auto Wasp.
+2427	Lower = smoother, higher = faster.
+2428	Modules that turn your view turn it smoothly: they start gently and slow down gently before the target instead of jumping in big steps.
+2429	Not for Kill Aura and Scaffold, and never when it is urgent: out of lava, surfacing, away from a creeper, Pearl Pull.
+2430	Your bots and your main account never trigger Auto-Logout for each other, don't pause miners and aren't reported as players in sight. They are recognized through the connection on your PC, without any chat message, so no stranger can pretend to be a bot.
+2431	Own accounts
+2432	Recognized:
+2433	Friends (Menu → Friends) and your own accounts (Bots menu) don't count. With 0, any player your game can see is enough (usually up to about 100 blocks). Auto Reconnect won't rejoin by itself afterwards.
+2434	Clear list
+2435	No own accounts known yet.

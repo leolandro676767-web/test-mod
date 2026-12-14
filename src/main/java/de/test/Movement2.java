@@ -285,8 +285,13 @@ public final class Movement2 {
         }
         double speed = Math.min(waspSpeed / 20.0, dist);
         p.setDeltaMovement(to.scale(speed / dist));
-        // In Flugrichtung schauen
-        p.setYRot((float) (Math.toDegrees(Math.atan2(to.z, to.x)) - 90.0));
+        // In Flugrichtung schauen (weiche Bewegungen: hingleiten)
+        float flightYaw = (float) (Math.toDegrees(Math.atan2(to.z, to.x)) - 90.0);
+        if (Look.smooth) {
+            Look.turn(p, flightYaw, p.getXRot(), 30f, 0f, 0f);
+        } else {
+            p.setYRot(flightYaw);
+        }
     }
 
     private static void runFlight(LocalPlayer p, double[] dir, boolean jump, boolean sneak) {

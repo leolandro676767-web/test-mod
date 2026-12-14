@@ -520,6 +520,7 @@ public final class TunnelMiner {
             if (o == self || o.getId() < 0 || PlayerMods.isFake(o) || !o.isAlive()) continue;
             if (friends.contains(o.getName().getString().toLowerCase(Locale.ROOT))) continue;
             if (useFriends && Friends.is(o)) continue;
+            if (Bots.isCrew(o.getName().getString())) continue; // eigene Accounts (Bots, Hauptaccount)
             if (playerChunks > 0 && o.distanceTo(self) > playerChunks * 16) continue;
             return o;
         }

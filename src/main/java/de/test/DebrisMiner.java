@@ -774,6 +774,7 @@ public final class DebrisMiner {
             if (o == self || o.getId() < 0 || PlayerMods.isFake(o) || !o.isAlive()) continue;
             if (friends.contains(o.getName().getString().toLowerCase(Locale.ROOT))) continue;
             if (useFriends && Friends.is(o)) continue;
+            if (Bots.isCrew(o.getName().getString())) continue; // eigene Accounts (Bots, Hauptaccount)
             if (playerChunks > 0 && o.distanceTo(self) > playerChunks * 16) continue;
             return o;
         }
@@ -1533,7 +1534,7 @@ public final class DebrisMiner {
     }
 
     private static void scanAround(Level level, BlockPos c) {
-        int r = Math.max(1, Math.min(3, scanRadius));
+        int r = Math.max(1, Math.min(8, scanRadius));
         for (int dx = -r; dx <= r; dx++) {
             for (int dy = -r; dy <= r; dy++) {
                 for (int dz = -r; dz <= r; dz++) {

@@ -118,6 +118,10 @@ public final class MiscMods {
     public static boolean swarmMirror = true;       // Module des Hosts auf die Worker uebertragen
     public static boolean swarmFollow = false;      // Worker laufen dem Host nach
     public static String swarmMessage = "";
+    public static String swarmJoin = "";              // Server fuer "Alle auf den Server" (leer = mein Server)
+    public static String swarmTpaCmd = "/tpa";
+    public static String swarmAcceptCmd = "/tpaccept";
+    public static boolean swarmAutoAccept = true;   // TPA der Worker als Host gleich selbst annehmen
 
     // ---------- Zustand ----------
 
@@ -194,10 +198,13 @@ public final class MiscMods {
     }
 
     public static void register() {
-        ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) ->
-                !(!overlay && (Squad.onChat(message.getString()) || PearlPull.onChat(message.getString())))
-                        && (overlay || allowRepeat(message)));
+        ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
+            if (!overlay) Swarm.onChat(message.getString());
+            return !(!overlay && (Squad.onChat(message.getString()) || PearlPull.onChat(message.getString())))
+                    && (overlay || allowRepeat(message));
+        });
         ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, params, time) -> {
+            Swarm.onChat(message.getString());
             if (Squad.onChat(message.getString()) || PearlPull.onChat(message.getString())) return false;
             if (!allowRepeat(message)) return false;
             if (betterChat && betterChatFriends && sender != null && Friends.listed(sender.name())) {
@@ -472,6 +479,7 @@ public final class MiscMods {
 
     /** Ohne Welt (z.B. nach einem Rauswurf): nur Auto Reconnect. */
     public static void tickOffline(Minecraft mc) {
+        Swarm.tick(mc); // Worker koennen auch aus dem Menue heraus einen Server betreten
         if (holdReconnect && holdSince == 0) holdSince = System.currentTimeMillis();
         boolean waited = holdReconnect && autoReconnectAfterLogout > 0
                 && System.currentTimeMillis() - holdSince >= autoReconnectAfterLogout * 60_000L;
@@ -539,7 +547,10 @@ public final class MiscMods {
         if (notifyPlayers) {
             java.util.Map<Integer, String> now = new java.util.HashMap<>();
             for (var o : mc.level.players()) {
-                if (o == p || !PlayerMods.isRealPlayer(mc, o) || Friends.listed(o.getGameProfile().name())) continue;
+                if (o == p || !PlayerMods.isRealPlayer(mc, o) || Friends.listed(o.getGameProfile().name())
+                        || Bots.isCrew(o.getGameProfile().name())) {
+                    continue;
+                }
                 now.put(o.getId(), o.getGameProfile().name());
                 // erst nach einem Welt- oder Dimensionswechsel nicht gleich alle melden
                 if (seenLevel == mc.level && !seenPlayers.containsKey(o.getId())) {
@@ -770,6 +781,28 @@ public final class MiscMods {
                 f.wideButton("Nachricht von allen Workern senden", false, () -> swarmHint(Swarm.sayAll()));
                 f.wideButton("Alle Worker zu mir holen", false, () -> swarmHint(Swarm.callAll(Minecraft.getInstance())));
                 f.wideButton("Alle Worker stoppen", false, () -> swarmHint(Swarm.stopAll()));
+                f.section("Alle Worker auf einmal");
+                f.note(() -> {
+                    List<String> w = SwarmNet.workerNames();
+                    return Lang.t("Verbunden:") + " " + (w.isEmpty() ? Lang.t("keine") : String.join(", ", w));
+                });
+                f.wideButton("Alle springen lassen", true, () -> swarmHint(Swarm.jumpAll()));
+                f.wideButton(Swarm.jumpLoop() ? "Dauerspringen ausschalten" : "Dauerspringen einschalten", false, () -> {
+                    swarmHint(Swarm.jumpLoopToggle());
+                    f.refresh();
+                });
+                f.text("Server-Adresse (leer = mein Server)", () -> swarmJoin, v -> swarmJoin = v, "", 255, () -> "");
+                f.wideButton("Alle auf den Server schicken", false, () -> swarmHint(Swarm.joinAll(Minecraft.getInstance())));
+                f.text("TPA-Befehl", () -> swarmTpaCmd, v -> swarmTpaCmd = v, "/tpa", 200, () -> "/tpa {main}");
+                f.toggle("Ihre TPA automatisch annehmen", () -> swarmAutoAccept, v -> swarmAutoAccept = v, true);
+                f.text("Annehmen-Befehl", () -> swarmAcceptCmd, v -> swarmAcceptCmd = v, "/tpaccept", 200,
+                        () -> "/tpaccept {bot}");
+                f.wideButton("Alle schicken mir eine TPA", false, () -> swarmHint(Swarm.tpaAll(Minecraft.getInstance())));
+                f.note("Springen geht bei allen Workern gleichzeitig. „Alle auf den Server schicken“ funktioniert auch, "
+                        + "wenn ein Worker gerade im Menü oder auf einem anderen Server ist. Die TPA kommen nacheinander "
+                        + "im Abstand von 2 Sekunden, weil viele Server nur eine offene Anfrage gleichzeitig kennen; "
+                        + "angenommen wird nur kurz danach und nur von deinen Workern. Die drei Aktionen gibt es auch als "
+                        + "Tasten: „Tasten zuweisen“ im Hauptmenü, dann auf einen der „Bots:“-Einträge klicken.");
                 f.footer(() -> swarm, v -> swarm = v);
             });
             default -> null;
@@ -1344,7 +1377,7 @@ final class PearlPull {
             return;
         }
         net.minecraft.core.Direction face = faceToward(p, c);
-        Look.aim(p, c.x, c.y, c.z, 30.0f);
+        Look.aimNow(p, c.x, c.y, c.z, 30.0f); // eilig: die Perle wartet nicht
         net.minecraft.world.phys.Vec3 hitAt = c.add(face.getStepX() * 0.5, face.getStepY() * 0.5,
                 face.getStepZ() * 0.5);
         mc.gameMode.useItemOn(p, net.minecraft.world.InteractionHand.MAIN_HAND,

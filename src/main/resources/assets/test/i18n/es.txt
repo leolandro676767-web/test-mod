@@ -2093,3 +2093,169 @@
 2267	 end
 2268	Palabra de señal
 2269	Pulsar esta tecla en el juego envía de inmediato la palabra de señal como mensaje privado al objetivo. La palabra parece un mensaje totalmente normal (p. ej. «komm»): solo tu amigo con el módulo la reconoce y la oculta.
+2270	Todos los workers a la vez
+2271	Hacer saltar a todos
+2272	Desactivar salto continuo
+2273	Activar salto continuo
+2274	Dirección del servidor (vacío = mi servidor)
+2275	Enviar a todos al servidor
+2276	Aceptar sus TPA automáticamente
+2277	Que todos me envíen un TPA
+2278	El salto ocurre en todos los workers a la vez. «Enviar a todos al servidor» también funciona si un worker está en el menú o en otro servidor. Los TPA llegan uno tras otro con 2 segundos de diferencia, porque muchos servidores solo permiten una solicitud abierta a la vez; se aceptan solo poco después y solo de tus workers. Las tres acciones también existen como teclas: «Asignar teclas» en el menú principal y luego haz clic en una de las entradas «Bots:».
+2279	HOST 
+2280	JUMPLOOP on
+2281	Bot conectado:
+2282	Bot desconectado:
+2283	LEAVE
+2284	QUIT
+2285	JUMP
+2286	JUMPLOOP 
+2287	Primero introduce una dirección de servidor
+2288	[A-Za-z0-9._:\-\[\]]{1,255}
+2289	Dirección de servidor no válida
+2290	JOIN 
+2291	Nombre propio desconocido
+2292	No hay workers conectados
+2293	TPA 
+2294	/[A-Za-z0-9_:\-]{1,32}
+2295	1912: Swarm - Serverwechsel
+2296	Desconectado por la cuenta principal
+2297	 on
+2298	Cuenta principal
+2299	Bot
+2300	§c1912: Bots - 
+2301	Controla tus cuentas secundarias (bots) desde tu cuenta principal. Todo funciona solo a través de este PC (o tu LAN), no a través del servidor de Minecraft.
+2302	Este juego
+2303	Este juego es
+2304	Modo rendimiento
+2305	Modo rendimiento: distancia de renderizado 2, 10 FPS, sin nubes, pocas partículas, sin sonido. Tus ajustes reales se guardan y se restauran al desactivarlo.
+2306	Desactivado: actívalo abajo.
+2307	Esperando a la cuenta principal
+2308	Conectado con
+2309	esa no es la cuenta principal, los comandos se ignoran.
+2310	Conectado con la cuenta principal
+2311	El bot solo obedece a la cuenta principal indicada. En la cuenta principal, «Bots» debe estar activado, con «Este juego es: Cuenta principal».
+2312	Avisar cuando los bots lleguen o se vayan
+2313	Bots conectados:
+2314	Todos los bots
+2315	Desconectar a todos
+2316	Cerrar todos los juegos de bots
+2317	Desconectar: los bots salen del servidor pero siguen conectados; con «Enviar a todos al servidor» vuelven. Cerrar: los juegos de los bots se cierran por completo.
+2318	Las acciones también existen como teclas: «Asignar teclas» en el menú principal y luego haz clic en una de las entradas «Bots:». Los comandos de TPA y de aceptar se ajustan en el menú Swarm.
+2319	Bots: Desconectar a todos
+2320	Bots: Todos saltan
+2321	Bots: Todos al servidor
+2322	Bots: Todos TPA
+2323	(?=.*[A-Za-z0-9])[A-Za-z0-9._:\-\[\]]{1,255}
+2324	Primero activa «Bots»
+2325	No hay bots conectados
+2326	STATE 0
+2327	STATE 1 
+2328	Aún sin informe
+2329	no responde
+2330	En el menú, en ningún servidor
+2331	Un jugador
+2332	Muerto
+2333	Hambre
+2334	Bots: Cerrar todos los juegos
+2335	¿Cerrar todos los juegos de bots?
+2336	Pulsa otra vez para confirmar
+2337	Cerrando juegos de bots: 
+2338	Soy un bot
+2339	Seguir conectado
+2340	Seguir conectado: reaparecer justo después de morir, volver a conectarse solo tras una expulsión (con pausas cada vez más largas, como máximo 8 intentos) y mover el brazo brevemente cada 45 segundos para que el servidor no expulse al bot por AFK.
+2341	El bot solo obedece a la cuenta principal indicada y le informa cada 2 segundos del servidor, la vida, el hambre y la posición. En la cuenta principal, «Bots» debe estar activado y «Soy un bot» desactivado.
+2342	Tus bots
+2343	Aún no hay bots conectados. En cada cuenta secundaria, abre «Bots» y activa «Soy un bot».
+2344	Cerrar
+2345	Al servidor
+2346	Tecla para cerrar
+2347	Pulsa una tecla (Supr = ninguna)
+2348	Tecla
+2349	Pulsar dos veces por seguridad
+2350	Pulsa la tecla en el juego (sin ningún menú abierto) y se cierran todos los juegos de bots. Si «Pulsar dos veces por seguridad» está activado, solo con la segunda pulsación en menos de 3 segundos. Por defecto es la tecla Fin.
+2351	Caminar y saltar
+2352	Todos caminan hacia mí
+2353	Los bots me siguen
+2354	Detener a todos
+2355	Los bots caminan solos hacia ti, pero solo si están en el mismo servidor y en el mismo mundo.
+2356	Servidor y TPA
+2357	Enviar automáticamente los bots nuevos al servidor
+2358	Un bot que se conecta de nuevo y todavía está en el menú va directamente al servidor. Quien se desconecte después se queda fuera.
+2359	Comando para todos
+2360	Comando o mensaje
+2361	Todos lo envían
+2362	Todas las teclas que asignaste en el menú principal con «Asignar teclas». Mantener = el módulo solo está activo mientras mantienes pulsada la tecla. Una tecla puede tener varios módulos: si uno está desactivado, se activan todos; si todos están activados, se desactivan todos.
+2363	Teclas con varios módulos
+2364	CTRL 
+2365	CTRL off
+2366	Swarm: control remoto
+2367	Control de bots
+2368	Control remoto desactivado
+2369	Seguir desactivado
+2370	Los bots te siguen
+2371	Haz clic otra vez para cerrar
+2372	Cerrando
+2373	Aún no hay bots conectados.
+2374	bots conectados
+2375	en un servidor
+2376	Elige arriba a quién controlas y luego pulsa un botón. Con el control remoto, los bots imitan tus movimientos.
+2377	Este juego es un bot. El control solo funciona desde la cuenta principal.
+2378	Primero activa «Bots» en el menú Bots, con «Soy un bot» desactivado.
+2379	Abrir menú Bots
+2380	Controla
+2381	Movimiento
+2382	Venir a mí
+2383	Los bots caminan hacia ti
+2384	Detenidos
+2385	Control remoto
+2386	Saltaron
+2387	Control remoto activado
+2388	desactivar
+2389	Copiar también los clics (golpear, usar)
+2390	Control remoto: los bots caminan, saltan, se agachan y miran como tú. En el juego, la tecla de este menú lo desactiva.
+2391	TPA hacia mí
+2392	Desconectar
+2393	De camino al servidor
+2394	La TPA llega enseguida
+2395	Desconectados
+2396	Cerrar juego
+2397	Enviado
+2398	Todos los ajustes (menú Bots)
+2399	todos los bots
+2400	Abrir control de bots
+2401	Misma tecla en varios módulos: se activan juntos
+2402	ahora activa juntos:
+2403	Poner a farmear a todos los bots
+2404	Comandos de los bots
+2405	Bots: Empezar a farmear
+2406	Bots: Dejar de farmear
+2407	Las acciones también están disponibles como teclas: en el menú principal usa «Asignar teclas» y haz clic en una de las entradas «Bots:».
+2408	Los bots están farmeando
+2409	Granja
+2410	Farmeo
+2411	Farmeo detenido
+2412	Empezar a farmear
+2413	Dejar de farmear
+2414	Marcadores: {main} = tu cuenta principal, {bot} = nombre del bot. Sin {main}, el comando TPA añade tu nombre al final. Separa varios comandos al almacén o de vuelta con ;. Los comandos rápidos son botones en el control de bots.
+2415	Granja de recursos: los bots pican los bloques que elegiste en tu Granja de recursos en «Buscar bloques» y los guardan con los comandos de abajo. Cada bot necesita su propio home «lager» (p. ej. con el comando rápido «/sethome lager» junto a los cofres). Las demás granjas usan los ajustes del bot.
+2416	Comando rápido 1
+2417	Comando rápido 2
+2418	Comando rápido 3
+2419	Volver a la granja
+2420	farmeando
+2421	Movimientos
+2422	Al farmear y caminar, los bots giran con suavidad en lugar de a tirones: aceleran y frenan suavemente. Menor = más suave, mayor = más rápido. Se aplica al instante a todos los bots.
+2423	Velocidad de giro (°/tick)
+2424	Movimientos suaves
+2425	Los bots se ajustan en el menú Bots, en «Movimientos».
+2426	Se aplica a Granja de recursos, Tunnel Miner, Debris Miner, Minar área, Descortezar madera, caminar y seguir, Auto Fish, Rotación, Anti Afk y Auto Wasp.
+2427	Menor = más suave, mayor = más rápido.
+2428	Los módulos que giran tu vista lo hacen con suavidad: arrancan suave y frenan suave antes del objetivo en lugar de saltar a grandes pasos.
+2429	No para Kill Aura ni Scaffold, y nunca cuando hay prisa: salir de la lava, salir a la superficie, alejarse de un creeper, Pearl Pull.
+2430	Tus bots y tu cuenta principal no activan el Auto-Logout entre sí, no detienen a los mineros y no se avisan como jugadores a la vista. Se reconocen por la conexión de tu PC, sin mensajes de chat, así que ningún extraño puede hacerse pasar por un bot.
+2431	Cuentas propias
+2432	Reconocidas:
+2433	Los amigos (Menú → Amigos) y tus propias cuentas (menú Bots) no cuentan. Con 0 basta cualquier jugador que tu juego vea (normalmente hasta unos 100 bloques). Después, Auto Reconnect no vuelve a conectar solo.
+2434	Vaciar lista
+2435	Aún no se conoce ninguna cuenta propia.

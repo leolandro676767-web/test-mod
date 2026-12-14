@@ -201,7 +201,7 @@ public class TestClient implements ClientModInitializer {
         double bestD = Double.MAX_VALUE;
         for (Player o : mc.level.players()) {
             if (o == self || !PlayerMods.isRealPlayer(mc, o) || !o.isAlive()) continue;
-            if (Friends.listed(o.getGameProfile().name())) continue;
+            if (Friends.listed(o.getGameProfile().name()) || Bots.isCrew(o.getGameProfile().name())) continue;
             double d = o.distanceTo(self);
             if (range > 0 && d > range) continue;
             if (d < bestD) {
@@ -716,7 +716,7 @@ public class TestClient implements ClientModInitializer {
         }
 
         float health = mc.player.getHealth();
-        float logoutHealth = Math.max(1, Math.min(10, logoutHearts)) * 2.0f;
+        float logoutHealth = Math.max(1, Math.min(1000, logoutHearts)) * 2.0f;
         if (health > logoutHealth) {
             logoutArmed = true;
         }
@@ -739,7 +739,7 @@ public class TestClient implements ClientModInitializer {
                 MiscMods.holdReconnect = true; // nicht gleich wieder verbinden
                 String reason = stranger != null
                         ? Lang.t("Auto-Logout – Spieler in der Nähe: ") + stranger.getName().getString()
-                        : Lang.t("Auto-Logout bei ") + Math.max(1, Math.min(10, logoutHearts)) + Lang.t(" Herzen");
+                        : Lang.t("Auto-Logout bei ") + Math.max(1, Math.min(1000, logoutHearts)) + Lang.t(" Herzen");
                 connection.getConnection().disconnect(Lang.literal("1912: " + reason));
             }
             return;
@@ -1499,7 +1499,7 @@ public class TestClient implements ClientModInitializer {
         mc.options.keyJump.setDown(true);
         if (drowning) {
             mc.options.keyUp.setDown(false);
-            Look.turn(p, p.getYRot(), -60.0f, 30.0f, 30.0f, 0.0f);
+            Look.turnNow(p, p.getYRot(), -60.0f, 60.0f, 30.0f, 0.0f); // eilig: auftauchen
             if (escapeTicks == 1) say(mc, "Kaum noch Luft – taucht auf");
             return true;
         }
@@ -1511,7 +1511,7 @@ public class TestClient implements ClientModInitializer {
         }
         if (goal != null) {
             float yaw = Look.yawOf(goal.getX() + 0.5 - p.getX(), goal.getZ() + 0.5 - p.getZ());
-            Look.turn(p, yaw, 0.0f, 60.0f, 30.0f, 0.0f);
+            Look.turnNow(p, yaw, 0.0f, 60.0f, 30.0f, 0.0f); // eilig: raus aus der Lava
             mc.options.keyUp.setDown(true);
             mc.options.keySprint.setDown(false);
         }
@@ -1767,7 +1767,7 @@ public class TestClient implements ClientModInitializer {
         float away = Look.yawOf(dx, dz);
         if (lavaAhead(level, p, away)) return false;
         mc.options.keyAttack.setDown(false);
-        Look.turn(p, away, 10.0f, 60.0f, 30.0f, 0.0f);
+        Look.turnNow(p, away, 10.0f, 60.0f, 30.0f, 0.0f); // eilig: weg vom Creeper
         mc.options.keyUp.setDown(true);
         mc.options.keySprint.setDown(true);
         mc.options.keyJump.setDown(false);
@@ -2481,6 +2481,9 @@ public class TestClient implements ClientModInitializer {
 
     private static boolean rotateTo(Entity p, float targetYaw, float targetPitch, float tolerance,
                                     float maxYawStep, float maxPitchStep, float factor) {
+        if (Look.smooth && p instanceof LocalPlayer lp) {
+            return Look.turn(lp, targetYaw, targetPitch, maxYawStep, maxPitchStep, tolerance); // weiche Bewegungen
+        }
         float yaw = p.getYRot();
         float pitch = p.getXRot();
         float dy = Mth.wrapDegrees(targetYaw - yaw);

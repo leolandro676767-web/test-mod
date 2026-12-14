@@ -1559,7 +1559,7 @@ public final class WorldMods {
     private static List<BlockPos> chests(Level level) {
         List<BlockPos> out = new ArrayList<>();
         if (sHome == null) return out;
-        int r = Math.max(4, Math.min(32, stripRange));
+        int r = Math.max(4, Math.min(64, stripRange));
         Set<Long> seen = new HashSet<>();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int dx = -r; dx <= r; dx++) {

@@ -399,6 +399,15 @@ final class Ui {
         if (plus) fill(g, x + 9, y + 6, x + 11, y + 14, c);
     }
 
+    /** Kleiner −/+ Knopf neben einem Regler: neutral, unter der Maus hell. */
+    static void stepper(GuiGraphicsExtractor g, Object key, int x, int y, int w, boolean plus, int mx, int my) {
+        float hv = box20(g, key, x, y, w, mx, my, true);
+        int c = lerp(MUTED, 0xFFFFFFFF, hv);
+        int cx = x + w / 2;
+        fill(g, cx - 3, y + 9, cx + 3, y + 11, c);
+        if (plus) fill(g, cx - 1, y + 7, cx + 1, y + 13, c);
+    }
+
     /** So breit muss ein Knopf sein, damit sein Text ganz hineinpasst. */
     static int buttonWidth(Font font, String text) {
         return font.width(Lang.t(text)) + 16;
