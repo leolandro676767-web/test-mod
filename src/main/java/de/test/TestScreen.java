@@ -536,6 +536,7 @@ public class TestScreen extends Screen {
         Column misc = new Column("Men\u00fc");
         misc.entries.add(open("Modus", () -> new LevelScreen(this)));
         misc.entries.add(open("Design anpassen", () -> new DesignScreen(this)));
+        misc.entries.add(open("Anzeigen verschieben", () -> new HudEditScreen(this)));
         misc.entries.add(open("Sprache / Language", () -> new LanguageScreen(this)));
         misc.entries.add(open("Men\u00fc-Taste \u00e4ndern",
                 () -> new KeyBindsScreen(this, this.minecraft.options)));

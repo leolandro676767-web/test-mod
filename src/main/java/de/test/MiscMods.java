@@ -96,6 +96,7 @@ public final class MiscMods {
 
     public static boolean spam = false;
     public static int spamDelay = 5;                // Sekunden
+    public static int spamJitter = 0;               // Prozent: jeder Abstand zufaellig so viel kuerzer oder laenger
     public static String spamText = "1912 Utilities";
 
     public static boolean serverGuard = false;
@@ -114,7 +115,7 @@ public final class MiscMods {
     public static int swarmPort = 19120;
     public static boolean swarmLan = false;         // Host auch fuer andere PCs im Netzwerk
     public static boolean swarmMirror = true;       // Module des Hosts auf die Worker uebertragen
-    public static boolean swarmFollow = false;      // Worker laufen dem Host nach
+    static boolean swarmFollow = false;             // Worker laufen dem Host nach (nicht gespeichert)
     public static String swarmMessage = "";
     public static String swarmJoin = "";              // Server fuer "Alle auf den Server" (leer = mein Server)
     public static String swarmTpaCmd = "/tpa";
@@ -132,6 +133,9 @@ public final class MiscMods {
     static boolean holdReconnect = false;
     private static ServerData lastServer = null;
     private static int spamTicks = 0;
+    private static int spamWait = -1;              // Ticks bis zur naechsten Nachricht (mit Zufall), -1 = neu wuerfeln
+    private static int spamWaitDelay;               // fuer welche Einstellung spamWait gewuerfelt wurde
+    private static int spamWaitJitter;
     private static int beaconSentFor = -1;
     private static String guardLastServer = null;   // Fenster-ID, fuer das schon bezahlt wurde
 
@@ -234,6 +238,31 @@ public final class MiscMods {
     }
 
     /** Server Spoof: die Client-Marke beim Verbinden austauschen (vom ConnectionMixin). */
+    /** Fuer Mixins: darf Minecraft options.txt schreiben? (Bots nicht, siehe Bots.mayWriteOptions) */
+    public static boolean mayWriteOptions() {
+        return Bots.mayWriteOptions();
+    }
+
+    /** Fuer Mixins: zeichnet dieser Bot gerade nichts (Fenster hinten)? */
+    public static boolean botViewHidden() {
+        return Bots.viewHidden(Minecraft.getInstance());
+    }
+
+    /** Fuer Mixins: statt Welt und Anzeigen den Hinweis des Bots zeichnen. */
+    public static void drawBotHidden(net.minecraft.client.gui.GuiGraphicsExtractor g) {
+        Bots.drawHidden(g);
+    }
+
+    /** Fuer Mixins: Ressourcenpaket des Servers ueberspringen? (Bots, siehe Bots.skipPack) */
+    public static boolean skipPack() {
+        return Bots.skipPack();
+    }
+
+    /** Fuer Mixins (Netzwerk-Thread): ein Paket wurde uebersprungen. */
+    public static void packSkipped() {
+        Bots.packSkipped();
+    }
+
     public static Packet<?> transform(Packet<?> packet) {
         if (serverSpoof && packet instanceof net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket cp
                 && cp.payload() instanceof net.minecraft.network.protocol.common.custom.BrandPayload) {
@@ -304,10 +333,14 @@ public final class MiscMods {
         if (mc.player == null) return;
 
         if (spam && mc.gui.screen() == null) {
-            if (++spamTicks >= spamDelay * 20) {
+            if (spamWait < 0 || spamWaitDelay != spamDelay || spamWaitJitter != spamJitter) nextSpamWait();
+            if (++spamTicks >= spamWait) {
                 spamTicks = 0;
+                nextSpamWait();
                 sendChat(mc, spamText);
             }
+        } else if (!spam) {
+            spamWait = -1;
         }
         if (notifier) runNotifier(mc);
         if (bookBot) {
@@ -460,13 +493,38 @@ public final class MiscMods {
                 + (beaconSecondary == 0 ? "" : " + " + BEACON_SECOND[beaconSecondary])));
     }
 
-    /** Kleiner Hinweis oben links: "Beta-Tester" und der Name des Spielers, der die Mod gerade benutzt. */
-    static void betaHud(net.minecraft.client.gui.GuiGraphicsExtractor g, net.minecraft.client.DeltaTracker delta) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.gui.hud.isHidden()) return;
-        var font = mc.font;
-        g.text(font, Lang.t("Beta-Tester"), 4, 4, Ui.mul(0xFF000000 | Theme.accent()), true);
-        g.text(font, mc.player.getGameProfile().name(), 4, 14, Ui.mul(0xFFFFFFFF), true);
+    /** Naechsten Abstand fuer Spam auswuerfeln. */
+    private static void nextSpamWait() {
+        spamWaitDelay = spamDelay;
+        spamWaitJitter = spamJitter;
+        spamWait = spamTicksFor(spamDelay, spamJitter, java.util.concurrent.ThreadLocalRandom.current().nextDouble());
+    }
+
+    /**
+     * Ticks bis zur naechsten Spam-Nachricht: der Abstand (Sekunden), zufaellig um bis zu jitter Prozent kuerzer oder
+     * laenger (r = Zufallszahl von 0 bis 1). Nie unter einer Sekunde.
+     */
+    static int spamTicksFor(int delaySec, int jitterPct, double r) {
+        double base = Math.max(1, delaySec) * 20.0;
+        double j = Math.max(0, Math.min(100, jitterPct)) / 100.0;
+        double f = 1.0 + j * (2.0 * Math.max(0.0, Math.min(1.0, r)) - 1.0);
+        return Math.max(20, (int) Math.round(base * f));
+    }
+
+    /** Hinweis unter den Reglern: in welchem Bereich die Abstaende liegen. */
+    static String spamRangeNote() {
+        if (spamJitter <= 0) return Lang.t("Immer genau der gleiche Abstand.");
+        double lo = spamTicksFor(spamDelay, spamJitter, 0.0) / 20.0;
+        double hi = spamTicksFor(spamDelay, spamJitter, 1.0) / 20.0;
+        return Lang.t("Jede Nachricht kommt zufällig nach # bis # Sekunden.").replaceFirst("#", secs(lo))
+                .replaceFirst("#", secs(hi));
+    }
+
+    /** "4,5" (auf Englisch "4.5"), ganze Zahlen ohne Komma. */
+    private static String secs(double v) {
+        String t = Math.abs(v - Math.round(v)) < 0.05 ? Long.toString(Math.round(v))
+                : String.format(java.util.Locale.ROOT, "%.1f", v);
+        return Lang.code().equals("en") ? t : t.replace('.', ',');
     }
 
     static void sendChat(Minecraft mc, String text) {
@@ -744,6 +802,8 @@ public final class MiscMods {
                 f.section("Allgemein");
                 f.text("Text", () -> spamText, v -> spamText = v, "1912 Utilities");
                 f.slider("Abstand (s)", 1, 60, () -> spamDelay, v -> spamDelay = v, 5);
+                f.slider("Zufällige Abweichung (%)", 0, 100, () -> spamJitter, v -> spamJitter = v, 0);
+                f.note(MiscMods::spamRangeNote);
                 f.footer(() -> spam, v -> spam = v);
             });
             case "Join-Schutz" -> new ModuleScreen(parent, module, f -> {
@@ -778,19 +838,25 @@ public final class MiscMods {
                 f.note("Auto: das erste Spiel auf diesem PC wird Host, alle weiteren werden Worker.");
                 f.section("Host steuert die Worker");
                 f.toggle("Module spiegeln", () -> swarmMirror, v -> swarmMirror = v, true);
-                f.toggle("Worker folgen mir", () -> swarmFollow, v -> swarmFollow = v, false);
+                f.toggle("Worker folgen mir", () -> swarmFollow, v -> {
+                    if (v) Bots.followAllOn();
+                    else Bots.followOff();
+                }, false);
                 f.text("Nachricht", () -> swarmMessage, v -> swarmMessage = v, "");
                 f.wideButton("Nachricht von allen Workern senden", false, () -> swarmHint(Swarm.sayAll()));
                 f.wideButton("Alle Worker zu mir holen", false, () -> swarmHint(Swarm.callAll(Minecraft.getInstance())));
-                f.wideButton("Alle Worker stoppen", false, () -> swarmHint(Swarm.stopAll()));
+                f.wideButton("Alle Worker stoppen", false, () -> {
+                    Bots.followOff();
+                    swarmHint(Swarm.stopAll());
+                });
                 f.section("Alle Worker auf einmal");
                 f.note(() -> {
                     List<String> w = SwarmNet.workerNames();
                     return Lang.t("Verbunden:") + " " + (w.isEmpty() ? Lang.t("keine") : String.join(", ", w));
                 });
                 f.wideButton("Alle springen lassen", true, () -> swarmHint(Swarm.jumpAll()));
-                f.wideButton(Swarm.jumpLoop() ? "Dauerspringen ausschalten" : "Dauerspringen einschalten", false, () -> {
-                    swarmHint(Swarm.jumpLoopToggle());
+                f.wideButton(Bots.jumpShown() ? "Dauerspringen ausschalten" : "Dauerspringen einschalten", false, () -> {
+                    swarmHint(Bots.jumpClick());
                     f.refresh();
                 });
                 f.text("Server-Adresse (leer = mein Server)", () -> swarmJoin, v -> swarmJoin = v, "", 255, () -> "");
@@ -800,6 +866,7 @@ public final class MiscMods {
                 f.text("Annehmen-Befehl", () -> swarmAcceptCmd, v -> swarmAcceptCmd = v, "/tpaccept", 200,
                         () -> "/tpaccept {bot}");
                 f.wideButton("Alle schicken mir eine TPA", false, () -> swarmHint(Swarm.tpaAll(Minecraft.getInstance())));
+                f.note(Bots.TPA_NOTE);
                 f.note("Springen geht bei allen Workern gleichzeitig. „Alle auf den Server schicken“ funktioniert auch, "
                         + "wenn ein Worker gerade im Menü oder auf einem anderen Server ist. Die TPA kommen nacheinander "
                         + "im Abstand von 2 Sekunden, weil viele Server nur eine offene Anfrage gleichzeitig kennen; "

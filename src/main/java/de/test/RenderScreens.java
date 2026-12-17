@@ -432,7 +432,7 @@ final class PlayerScreens {
                         + "wirft danach von selbst wieder aus. Wann er isst, stellst du bei Auto Eat ein.");
                 f.section("Anzeige");
                 f.toggle("Zähler anzeigen", () -> autoFishHud, v -> autoFishHud = v, true);
-                f.choice("Ecke", InfoHud.CORNERS, () -> autoFishHudCorner, v -> autoFishHudCorner = v, 3);
+                f.wideButton("Zähler auf dem Bildschirm verschieben", false, () -> HudPos.edit(f), true);
                 f.wideButton("Zähler zurücksetzen", false, PlayerMods::resetFishStats);
                 f.note("Gefangen zählt jeden Fang, der wirklich im Inventar landet (auch Müll und Schätze), davon "
                         + "Fische nur Kabeljau, Lachs, Tropenfisch und Kugelfisch. Würfe zählt jedes Auswerfen. Ist "

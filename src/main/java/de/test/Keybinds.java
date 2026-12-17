@@ -331,9 +331,10 @@ public final class Keybinds {
             for (var e : ACTIONS.entrySet()) {
                 Action a = e.getValue();
                 if (a.state() == null || !a.state().getAsBoolean()) continue;
-                // der Schutz selbst und die Freundesliste bleiben an
+                // der Schutz selbst und die Freundesliste bleiben an, ein Bot bleibt mit dem Hauptaccount verbunden
                 if (e.getKey().equals("Server-Schutz") || e.getKey().equals("Join-Schutz")
-                        || e.getKey().equals("Freunde")) {
+                        || e.getKey().equals("Freunde")
+                        || Bots.bot && (e.getKey().equals("Swarm") || e.getKey().equals("Bots"))) {
                     continue;
                 }
                 a.run().run();
@@ -429,7 +430,7 @@ public final class Keybinds {
 
     // ---------- Einblendung ----------
 
-    /** Liste der aktiven Module oben links (Einstellung unter "Design anpassen"). */
+    /** Liste der aktiven Module: in einer Ecke oder frei verschoben (Einstellung unter "Design anpassen"). */
     private static void drawActiveList(GuiGraphicsExtractor g, Minecraft mc) {
         if (!Theme.hudList || mc.player == null || mc.gui.screen() instanceof TestScreen) return;
         if (ACTIONS.isEmpty()) TestScreen.registerActions();
@@ -448,12 +449,22 @@ public final class Keybinds {
         int sh = mc.getWindow().getGuiScaledHeight();
         int maxRows = Math.max(1, (int) ((sh - 6) / (11 * scale)));
         int rows = Math.min(on.size(), maxRows);
+        int widest = 0;
+        for (int i = 0; i < rows; i++) widest = Math.max(widest, mc.font.width(on.get(i)) + 9 + 10);
+        float listW = widest * scale;
+        float listH = rows * 11 * scale;
+        float[] at = HudPos.at(HudPos.LIST, right ? sw - 3f - listW : 3f, bottom ? sh - 3f - listH : 3f, listW, listH);
+        if (HudPos.moved(HudPos.LIST)) {
+            // frei verschoben: rechts im Bild rechtsbuendig, unten mit den kuerzesten Namen nach unten
+            right = at[0] + listW / 2f > sw / 2f;
+            bottom = at[1] + listH / 2f > sh / 2f;
+        }
         float old = Ui.alpha;
         Ui.alpha = 1f;
         var pose = g.pose();
         pose.pushMatrix();
-        // in die gewaehlte Ecke; unten wird von unten nach oben gestapelt
-        pose.translate(right ? sw - 3f : 3f, bottom ? sh - 3f - rows * 11 * scale : 3f);
+        // rechtsbuendig von der rechten Kante aus, sonst von links
+        pose.translate(right ? at[0] + listW : at[0], at[1]);
         pose.scale(scale, scale);
         int accent = Theme.accent();
         int bar0 = Theme.headAt(0f);

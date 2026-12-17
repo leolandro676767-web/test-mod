@@ -3,8 +3,13 @@ package de.test;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.Properties;
 import java.util.StringJoiner;
 
@@ -16,10 +21,19 @@ import net.minecraft.world.item.Items;
 
 /** Speichert und laedt alle Einstellungen in config/test.properties. */
 public final class TestConfig {
-    private static final Path FILE =
-            FabricLoader.getInstance().getConfigDir().resolve("test.properties");
+    /** Pfade erst bei Bedarf (so laesst sich die Klasse auch ohne laufendes Fabric testen). */
+    private static final class Where {
+        static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("test.properties");
+        static final Path PROFILES = FabricLoader.getInstance().getConfigDir().resolve("1912-profiles");
+    }
 
     private TestConfig() {}
+
+    /**
+     * Stand dieses Spiels beim letzten Laden oder Speichern. Oft teilen sich mehrere Spiele die Datei (alle Accounts
+     * in einem Launcher-Profil): Beim Speichern kommt nur in die Datei, was dieses Spiel selbst geaendert hat.
+     */
+    private static Properties lastSeen;
 
     public static void load() {
         if (defaults == null) {
@@ -28,15 +42,31 @@ public final class TestConfig {
             RenderMods.xrayDefaults();
             defaults = snapshot();
         }
-        if (!Files.exists(FILE)) return;
+        if (!Files.exists(Where.FILE)) {
+            Bots.resolveRole(userName());
+            return;
+        }
         Properties p = new Properties();
-        try (InputStream in = Files.newInputStream(FILE)) {
+        try (InputStream in = Files.newInputStream(Where.FILE)) {
             p.load(in);
         } catch (IOException e) {
             System.err.println("[1912] Konnte Einstellungen nicht laden: " + e);
             return;
         }
         apply(p);
+        Bots.legacyBot = bool(p, "bo.bot", false); // vor den Rollen je Account galt das fuer alle Spiele
+        Bots.resolveRole(userName());
+        lastSeen = snapshot();
+    }
+
+    /** Eigener Spielername (null, solange Minecraft ihn noch nicht kennt). */
+    private static String userName() {
+        try {
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+            return mc == null || mc.getUser() == null ? null : mc.getUser().getName();
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /** Uebernimmt alle Einstellungen aus p (fehlende Eintraege behalten ihren jetzigen Wert). */
@@ -209,6 +239,7 @@ public final class TestConfig {
         loadStatics(p, BaseFinder.class, "bf.");
         loadStatics(p, ShopScanner.class, "sh.");
         loadStatics(p, KiesFarm.class, "kf.");
+        loadStatics(p, HudPos.class, "hp.");
         readIds(p.getProperty("wo.nukerBlocks"), BuiltInRegistries.BLOCK, WorldMods.nukerBlocks);
         readIds(p.getProperty("kf.blocks"), BuiltInRegistries.BLOCK, KiesFarm.farmBlocks);
         readIds(p.getProperty("bo.farmBlocks"), BuiltInRegistries.BLOCK, Bots.farmBlocks);
@@ -272,15 +303,82 @@ public final class TestConfig {
     }
 
     public static void save() {
-        Properties p = snapshot();
+        Properties now = snapshot();
         try {
-            Files.createDirectories(FILE.getParent());
-            try (OutputStream out = Files.newOutputStream(FILE)) {
-                p.store(out, "1912 Utilities Einstellungen");
+            Files.createDirectories(Where.FILE.getParent());
+            Path lockFile = Where.FILE.resolveSibling(Where.FILE.getFileName() + ".lock");
+            try (FileChannel ch = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+                    FileLock lock = lockOrNull(ch)) {
+                Properties disk = readFile();
+                if (disk != null) now.setProperty("bo.roles", Bots.rolesForSave(disk.getProperty("bo.roles"), userName()));
+                Bots.keepShared(now, lastSeen);
+                write(merged(disk, lastSeen, now));
             }
+            lastSeen = now;
         } catch (IOException e) {
             System.err.println("[1912] Konnte Einstellungen nicht speichern: " + e);
         }
+    }
+
+    /** Andere Spiele warten lassen, solange dieses liest und schreibt (null = geht nicht, dann ohne). */
+    private static FileLock lockOrNull(FileChannel ch) {
+        try {
+            return ch.lock();
+        } catch (IOException | OverlappingFileLockException e) {
+            return null;
+        }
+    }
+
+    /** Die Datei, wie sie gerade ist (null = fehlt oder kaputt). */
+    private static Properties readFile() {
+        if (!Files.exists(Where.FILE)) return null;
+        Properties p = new Properties();
+        try (InputStream in = Files.newInputStream(Where.FILE)) {
+            p.load(in);
+            return p;
+        } catch (IOException | IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /** Erst daneben schreiben, dann austauschen: so liest ein anderes Spiel nie eine halbe Datei. */
+    private static void write(Properties p) throws IOException {
+        Path tmp = Where.FILE.resolveSibling(Where.FILE.getFileName() + "." + ProcessHandle.current().pid() + ".tmp");
+        try (OutputStream out = Files.newOutputStream(tmp)) {
+            p.store(out, "1912 Utilities Einstellungen");
+        }
+        try {
+            Files.move(tmp, Where.FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException e) {
+            Files.move(tmp, Where.FILE, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    /** Nicht mehr benutzte Eintraege (fliegen beim Speichern raus). */
+    private static final java.util.Set<String> OBSOLETE = java.util.Set.of("bo.origRender", "bo.origSim", "bo.origFps",
+            "bo.origClouds", "bo.origParticles", "bo.origShadows", "bo.origSound", "bo.origInactive", "bo.origEntityDist",
+            "bo.origPerf", "bo.origPause", "mm.swarmFollow");
+
+    /**
+     * Was geschrieben wird: die Datei, wie sie ist, plus alles, was dieses Spiel seit dem letzten Laden oder Speichern
+     * geaendert hat. Ohne Datei (oder nie geladen) alles.
+     */
+    static Properties merged(Properties disk, Properties seen, Properties now) {
+        Properties out = new Properties();
+        if (disk == null || disk.isEmpty() || seen == null) {
+            out.putAll(now);
+        } else {
+            out.putAll(disk);
+            for (String k : now.stringPropertyNames()) {
+                String v = now.getProperty(k);
+                if (!v.equals(seen.getProperty(k))) out.setProperty(k, v);
+            }
+            for (String k : seen.stringPropertyNames()) {
+                if (!now.containsKey(k)) out.remove(k);
+            }
+        }
+        for (String k : OBSOLETE) out.remove(k);
+        return out;
     }
 
     /** Gespeicherte Taste (altes Format) in den 26.3-Code umrechnen; unbekannt: Standard behalten. */
@@ -447,6 +545,7 @@ public final class TestConfig {
         saveStatics(p, BaseFinder.class, "bf.");
         saveStatics(p, ShopScanner.class, "sh.");
         saveStatics(p, KiesFarm.class, "kf.");
+        saveStatics(p, HudPos.class, "hp.");
         p.setProperty("wo.nukerBlocks", writeIds(WorldMods.nukerBlocks, BuiltInRegistries.BLOCK));
         p.setProperty("kf.blocks", writeIds(KiesFarm.farmBlocks, BuiltInRegistries.BLOCK));
         p.setProperty("bo.farmBlocks", writeIds(Bots.farmBlocks, BuiltInRegistries.BLOCK));
@@ -511,6 +610,7 @@ public final class TestConfig {
         Properties now = snapshot();
         Properties out = new Properties();
         for (String k : now.stringPropertyNames()) {
+            if (k.equals("bo.roles")) continue; // gehoert zu den eigenen Accounts, nicht zum Teilen
             String v = now.getProperty(k);
             if (defaults == null || !v.equals(defaults.getProperty(k))) out.setProperty(k, v);
         }
@@ -595,7 +695,6 @@ public final class TestConfig {
 
     // ---------- Profile ----------
 
-    private static final Path PROFILES = FabricLoader.getInstance().getConfigDir().resolve("1912-profiles");
 
     /** Erlaubte Zeichen fuer Profilnamen (wird auch der Dateiname). */
     static String cleanProfileName(String name) {
@@ -605,8 +704,8 @@ public final class TestConfig {
 
     static java.util.List<String> profiles() {
         java.util.List<String> out = new java.util.ArrayList<>();
-        if (!Files.isDirectory(PROFILES)) return out;
-        try (var stream = Files.list(PROFILES)) {
+        if (!Files.isDirectory(Where.PROFILES)) return out;
+        try (var stream = Files.list(Where.PROFILES)) {
             stream.map(f -> f.getFileName().toString())
                     .filter(n -> n.endsWith(".properties"))
                     .map(n -> n.substring(0, n.length() - ".properties".length()))
@@ -624,8 +723,11 @@ public final class TestConfig {
         if (n.isEmpty()) return "Bitte erst einen Namen eintragen";
         save();
         try {
-            Files.createDirectories(PROFILES);
-            Files.copy(FILE, PROFILES.resolve(n + ".properties"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            Files.createDirectories(Where.PROFILES);
+            // die Einstellungen dieses Spiels (die Datei kann auch Aenderungen anderer Spiele enthalten)
+            try (OutputStream out = Files.newOutputStream(Where.PROFILES.resolve(n + ".properties"))) {
+                snapshot().store(out, "1912 Utilities Profil");
+            }
             return null;
         } catch (IOException e) {
             return "Speichern fehlgeschlagen";
@@ -634,11 +736,20 @@ public final class TestConfig {
 
     /** Laedt ein Profil: ersetzt alle Einstellungen. */
     static String loadProfile(String name) {
-        Path f = PROFILES.resolve(cleanProfileName(name) + ".properties");
+        Path f = Where.PROFILES.resolve(cleanProfileName(name) + ".properties");
         if (!Files.exists(f)) return "Profil nicht gefunden";
         try {
-            Files.copy(f, FILE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
+            Properties p = new Properties();
+            try (InputStream in = Files.newInputStream(f)) {
+                p.load(in);
+            }
+            // die Rollen gehoeren zu den Accounts, nicht zum Profil
+            Properties disk = readFile();
+            String roles = disk != null ? disk.getProperty("bo.roles", Bots.roles) : Bots.roles;
+            if (roles != null && !roles.isEmpty()) p.setProperty("bo.roles", roles);
+            Files.createDirectories(Where.FILE.getParent());
+            write(p);
+        } catch (IOException | IllegalArgumentException e) {
             return "Laden fehlgeschlagen";
         }
         load();
@@ -647,7 +758,7 @@ public final class TestConfig {
 
     static void deleteProfile(String name) {
         try {
-            Files.deleteIfExists(PROFILES.resolve(cleanProfileName(name) + ".properties"));
+            Files.deleteIfExists(Where.PROFILES.resolve(cleanProfileName(name) + ".properties"));
         } catch (IOException e) {
             // egal
         }

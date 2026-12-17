@@ -137,6 +137,8 @@ final class Levels {
         int n = 0;
         for (var e : Keybinds.ACTIONS.entrySet()) {
             if (visible(e.getKey())) continue;
+            // ein Bot bleibt mit dem Hauptaccount verbunden
+            if (Bots.bot && (e.getKey().equals("Swarm") || e.getKey().equals("Bots"))) continue;
             Keybinds.Action a = e.getValue();
             if (a.state() == null || !a.state().getAsBoolean()) continue;
             try {

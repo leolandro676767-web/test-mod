@@ -116,6 +116,15 @@ public class TestClient implements ClientModInitializer {
     private static final Set<Block> noToolSaid = new HashSet<>();
     /** Koordinaten: wie das letzte Gehen ausging (Walker.ARRIVED oder ein Fehler), fuer die Rohstoff-Farm. */
     static String gotoResult;
+    /** Swarm "Folgen": beim Ankommen nichts in den Chat schreiben (sonst jede Sekunde "Ziel erreicht"). */
+    static boolean quietGoto;
+    private static String lastLine = "";            // was die Statuszeile zuletzt gezeigt hat
+    private static long lastLineAt;
+
+    /** Was die Statuszeile gerade zeigt ("" = nichts in den letzten 3 Sekunden), fuer die Anzeige beim Hauptaccount. */
+    static String recentLine(long now) {
+        return now - lastLineAt <= 3000L ? lastLine : "";
+    }
     private static final long MAX_AREA_VOLUME = 50000L;
     private static int minX, minY, minZ, maxX, maxY, maxZ;
     private static BlockPos areaTarget = null;
@@ -484,6 +493,7 @@ public class TestClient implements ClientModInitializer {
         blockMode = false;
         gotoMode = true;
         gotoResult = null;
+        quietGoto = false;
         skipped.clear();
         hopeless.clear();
         badObstacles.clear();
@@ -920,7 +930,7 @@ public class TestClient implements ClientModInitializer {
         }
         if (done != null) {
             gotoResult = done;
-            stopArea(mc, KiesFarm.enabled ? null : done); // die Rohstoff-Farm meldet selbst
+            stopArea(mc, KiesFarm.enabled || quietGoto ? null : done); // Farm meldet selbst, Folgen bleibt leise
         }
     }
 
@@ -2054,6 +2064,8 @@ public class TestClient implements ClientModInitializer {
 
     /** Text ueber der Hotbar (auch fuer die Rohstoff-Farm). */
     static void showLine(Minecraft mc, String text) {
+        lastLine = text == null ? "" : text;
+        lastLineAt = System.currentTimeMillis();
         if (!minerStatus) return;
         try {
             mc.gui.hud.setOverlayMessage(Lang.literal(text), false);

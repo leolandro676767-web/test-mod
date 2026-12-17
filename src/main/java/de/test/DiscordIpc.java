@@ -453,6 +453,7 @@ final class SwarmNet {
     static volatile String myName = "";
     private static volatile boolean newWorker;
     private static volatile boolean isHost;
+    private static volatile boolean linked;          // Worker: gerade mit dem Host verbunden
     private static Session session;
 
     static String status() {
@@ -461,6 +462,11 @@ final class SwarmNet {
 
     static boolean hosting() {
         return isHost;
+    }
+
+    /** Worker: gerade mit dem Host verbunden? */
+    static boolean linked() {
+        return linked;
     }
 
     /** Host: Namen der verbundenen Worker (in Verbindungs-Reihenfolge). */
@@ -534,6 +540,7 @@ final class SwarmNet {
         if (session != null) session.close();
         session = null;
         isHost = false;
+        linked = false;
         newWorker = false;
         INBOX.clear();
         status = "Aus";
@@ -732,6 +739,7 @@ final class SwarmNet {
                     String me = myName;
                     writeLine(s.getOutputStream(), validName(me) ? "HELLO " + me : "HELLO");
                     status = "Worker: verbunden mit " + address + ":" + port;
+                    linked = true;
                     upbox.clear(); // alte Meldungen aus der Zeit ohne Verbindung zaehlen nicht
                     Thread up = new Thread(() -> upLoop(s), "1912-swarm-up");
                     up.setDaemon(true);
@@ -745,6 +753,7 @@ final class SwarmNet {
                     // Host nicht da oder Verbindung weg: gleich nochmal versuchen
                 }
                 closeQuietly(s);
+                linked = false;
                 if (!running) break;
                 status = "Worker: Host " + address + ":" + port + " nicht erreichbar, neuer Versuch";
                 try {

@@ -1624,7 +1624,7 @@ public final class TunnelMiner {
 
     /** Kleine Anzeige ueber der Hotbar: was er gerade macht, Laenge, Erze, Laufzeit. */
     static void renderHud(GuiGraphicsExtractor g, Minecraft mc) {
-        if (!running || !showStatus || mc.player == null || mc.gui.screen() != null) return;
+        if (!running || !showStatus || mc.player == null || HudPos.covered(mc)) return;
         var font = mc.font;
         long sec = Math.max(0L, (System.currentTimeMillis() - startedAt) / 1000L);
         String time = sec >= 3600 ? String.format(Locale.ROOT, "%d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60)
@@ -1638,6 +1638,9 @@ public final class TunnelMiner {
         int sh = mc.getWindow().getGuiScaledHeight();
         int x = (sw - w) / 2;
         int y = sh - 96;
+        float[] at = HudPos.at(HudPos.TUNNEL, x, y, w, h); // frei verschoben?
+        x = Math.round(at[0]);
+        y = Math.round(at[1]);
         float old = Ui.alpha;
         Ui.alpha = 1f;
         Ui.roundRect(g, x, y, w, h, 4, 0xB0100C18);

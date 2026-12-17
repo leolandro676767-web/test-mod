@@ -2511,3 +2511,70 @@
 2509	Im Bots-Menü unten „Aktiv“ einschalten.
 2510	Klick auf einen Namen: nur dieser Bot fängt an oder hört auf.
 2511	Steuern geht nur vom Hauptaccount aus.
+2512	Abstand beim Betreten (Sek.)
+2513	Alle Bots sind schon dort
+2514	Auf Bots überspringen
+2515	Bot-Werte aus deinen Minecraft-Einstellungen entfernt: Sichtweite 12, 120 FPS, Ton an.
+2516	Bots speichern keine Minecraft-Einstellungen. So behält dein Hauptaccount seine eigenen.
+2517	Das Ressourcenpaket des Servers lädt dieser Bot wie gewohnt.
+2518	Das Ressourcenpaket des Servers lädt ein Bot nicht. Das spart das lange Neuladen.
+2519	Die Bots betreten den Server nacheinander. Sonst wirft er sie wegen zu vieler Verbindungen raus.
+2520	Die Bots kommen nacheinander auf den Server
+2521	Dieses Spiel merkt sich, dass es ein Bot ist, und startet beim nächsten Mal gleich so.
+2522	Immer überspringen
+2523	Jeder Account merkt sich, ob er ein Bot ist. Nach dem Start musst du nichts mehr auswählen.
+2524	Kommt gleich auf den Server (Platz #)
+2525	Ohne das Paket lädt ein Bot nach dem Betreten nichts neu und fragt auch nicht nach.
+2526	Ressourcenpaket des Servers
+2527	Schneller Start
+2528	Server-Ressourcenpaket übersprungen
+2529	warten auf den Server
+2530	Ressourcenpaket
+2531	kein Bot
+2532	wartet auf den Server
+2533	Aktive Module
+2534	Alle zurücksetzen
+2535	Anzeigen mit der Maus ziehen. Rechtsklick: zurück an den alten Platz.
+2536	Anzeigen verschieben
+2537	Auf dem Bildschirm verschieben
+2538	Bot-Fernsteuerung
+2539	Feld auf dem Bildschirm verschieben
+2540	Fenster auf dem Bildschirm verschieben
+2541	Fertig
+2542	Kill Aura: Ziel
+2543	Kleine Karte im Bild. Norden ist oben, der Pfeil zeigt deine Blickrichtung.
+2544	Zeigt alle Module, die gerade an sind. Alle Anzeigen kannst du frei verschieben.
+2545	Zähler auf dem Bildschirm verschieben
+2546	Zufällige Abweichung (%)
+2547	Immer genau der gleiche Abstand.
+2548	Jede Nachricht kommt zufällig nach # bis # Sekunden.
+2549	Bot läuft, Bild aus
+2550	Spart Arbeitsspeicher und Grafikkarte. Zum Anzeigen ins Fenster klicken.
+2551	Der Launcher reserviert jedem Spiel fest # GB. Diesen Teil gibt Java nie ab: im Launcher den Mindest-RAM senken.
+2552	Jedes Spiel darf bis # GB nutzen (Einstellung im Launcher).
+2553	Leistung der Bots
+2554	Bild aus, wenn ihr Fenster hinten ist
+2555	Bild aus, wenn das Fenster hinten ist
+2556	Bild aus: Welt und Anzeigen werden nicht gezeichnet. Klickst du in das Fenster, ist alles sofort wieder da.
+2557	RAM sparen: Jeder Bot räumt regelmäßig auf und gibt freien Speicher an Windows zurück.
+2558	Bild aus: Ist das Fenster hinten, zeichnet der Bot nichts. Klickst du hinein, ist das Bild sofort da.
+2559	RAM sparen: räumt regelmäßig auf und gibt freien Speicher an Windows zurück.
+2560	folgt dir
+2561	TPA: Die Bots bleiben stehen, bis der Teleport da ist.
+2562	Andere Welt als der Hauptaccount
+2563	Anderer Server als der Hauptaccount
+2564	Macht gerade:
+2565	TPA geschickt vor # s
+2566	folgen dir
+2567	folgt einem Spieler
+2568	folgt nicht
+2569	kein Teleport
+2570	läuft hinterher
+2571	schickt gleich die TPA
+2572	steht bei dir
+2573	warten auf TPA
+2574	wartet auf TPA
+2575	steht
+2576	springt
+2577	angekommen
+2578	ferngesteuert

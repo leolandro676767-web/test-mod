@@ -124,8 +124,8 @@ class DesignScreen extends Form {
         section("Anzeige im Spiel");
         toggle("Aktive Module anzeigen", () -> Theme.hudList, v -> Theme.hudList = v, true);
         choice("Gr\u00f6\u00dfe der Liste", Theme.HUD_SIZE_NAMES, () -> Theme.hudListSize, v -> Theme.hudListSize = v, 1);
-        choice("Position", Theme.HUD_CORNER_NAMES, () -> Theme.hudCorner, v -> Theme.hudCorner = v, 0);
-        note("Zeigt alle Module, die gerade an sind, in der gew\u00e4hlten Ecke.");
+        wideButton("Auf dem Bildschirm verschieben", false, () -> HudPos.edit(this), true);
+        note("Zeigt alle Module, die gerade an sind. Alle Anzeigen kannst du frei verschieben.");
 
         section("Farben");
         swatches("Farbschema", Theme.SCHEME_NAMES,

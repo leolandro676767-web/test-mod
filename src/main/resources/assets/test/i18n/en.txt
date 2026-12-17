@@ -2314,3 +2314,70 @@
 2509	Turn on “Active” at the bottom of the Bots menu.
 2510	Click a name: only that bot starts or stops.
 2511	Control only works from the main account.
+2512	Join delay (sec.)
+2513	All bots are already there
+2514	Skip on bots
+2515	Removed bot values from your Minecraft settings: render distance 12, 120 FPS, sound on.
+2516	Bots don't save Minecraft settings, so your main account keeps its own.
+2517	This bot loads the server resource pack as usual.
+2518	Bots don't load the server resource pack. That saves the long reload.
+2519	Bots join the server one after another. Otherwise it kicks them for too many connections.
+2520	The bots are joining the server one by one
+2521	This game remembers that it is a bot and starts as one next time.
+2522	Always skip
+2523	Each account remembers whether it is a bot. After starting, you don't have to pick anything.
+2524	Joining the server soon (position #)
+2525	Without the pack, a bot doesn't reload anything after joining and doesn't ask either.
+2526	Server resource pack
+2527	Quick start
+2528	Server resource pack skipped
+2529	waiting for the server
+2530	Resource pack
+2531	not a bot
+2532	waiting for the server
+2533	Active modules
+2534	Reset all
+2535	Drag the displays with the mouse. Right-click: back to the old spot.
+2536	Move displays
+2537	Move on screen
+2538	Bot remote control
+2539	Move box on screen
+2540	Move window on screen
+2541	Done
+2542	Kill Aura: target
+2543	Small map on screen. North is up, the arrow shows where you are looking.
+2544	Shows all modules that are on right now. You can move every display freely.
+2545	Move counter on screen
+2546	Random variation (%)
+2547	Always exactly the same delay.
+2548	Each message comes randomly after # to # seconds.
+2549	Bot running, display off
+2550	Saves memory and graphics card. Click into the window to show it.
+2551	The launcher reserves a fixed # GB for every game. Java never gives this part back: lower the minimum RAM in the launcher.
+2552	Each game may use up to # GB (setting in the launcher).
+2553	Bot performance
+2554	Display off while their window is in the background
+2555	Display off while the window is in the background
+2556	Display off: the world and displays aren't drawn. Click into the window and everything is back right away.
+2557	Save RAM: every bot cleans up regularly and gives free memory back to Windows.
+2558	Display off: while the window is in the background, the bot draws nothing. Click into it and the picture is back right away.
+2559	Save RAM: cleans up regularly and gives free memory back to Windows.
+2560	follows you
+2561	TPA: the bots stand still until the teleport happens.
+2562	Different world than the main account
+2563	Different server than the main account
+2564	Doing right now:
+2565	TPA sent # s ago
+2566	follow you
+2567	follows a player
+2568	not following
+2569	no teleport
+2570	walking after you
+2571	sending the TPA in a moment
+2572	standing next to you
+2573	waiting for TPA
+2574	waiting for TPA
+2575	standing
+2576	jumping
+2577	arrived
+2578	remote-controlled

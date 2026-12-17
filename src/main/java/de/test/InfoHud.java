@@ -1,8 +1,12 @@
 package de.test;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntSupplier;
 
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
@@ -27,7 +31,7 @@ public final class InfoHud {
     // ---------- Einstellungen (gespeichert ueber TestConfig, Praefix "ih.") ----------
 
     public static boolean enabled = false;
-    public static int corner = 1;                  // 0 oben links, 1 oben rechts, 2 unten links, 3 unten rechts
+    public static int corner = 1;                  // Ecke, solange nicht frei verschoben (0 oben links ... 3 unten rechts)
     public static int size = 1;                    // Index in Theme.HUD_SCALES
     public static boolean coords = true;
     public static boolean otherDim = true;         // Nether-/Oberwelt-Koordinaten
@@ -40,7 +44,6 @@ public final class InfoHud {
     public static boolean armor = true;
     public static boolean totems = true;
 
-    static final String[] CORNERS = {"Oben links", "Oben rechts", "Unten links", "Unten rechts"};
 
     // ---------- Messwerte ----------
 
@@ -209,11 +212,16 @@ public final class InfoHud {
         int off = Extras.infoOffset(mc, corner); // Minimap / Tasten-Anzeige in derselben Ecke
         float x = right ? sw - 3 - w * scale : 3;
         float y = bottom ? sh - 3 - h * scale - off : 3 + off;
-        if (!right && !bottom && Theme.hudList && Theme.hudCorner == 0) y += 2; // neben der Modul-Liste
-        int cc = Math.max(0, Math.min(3, corner));
-        cornerUsed[cc] = true;
-        cornerTop[cc] = y;
-        cornerBottom[cc] = y + h * scale;
+        if (!right && !bottom && Theme.hudList && Theme.hudCorner == 0 && !HudPos.moved(HudPos.LIST)) y += 2;
+        float[] at = HudPos.at(HudPos.INFO, x, y, w * scale, h * scale); // frei verschoben oder wie bisher
+        x = at[0];
+        y = at[1];
+        if (!HudPos.moved(HudPos.INFO)) { // nur in der Ecke: weitere Boxen dort weichen aus
+            int cc = Math.max(0, Math.min(3, corner));
+            cornerUsed[cc] = true;
+            cornerTop[cc] = y;
+            cornerBottom[cc] = y + h * scale;
+        }
 
         float old = Ui.alpha;
         Ui.alpha = 1f;
@@ -252,7 +260,7 @@ public final class InfoHud {
             double perHour = PlayerMods.fishCatches * 72000.0 / PlayerMods.fishActiveTicks;
             lines.add(new String[] {Lang.t("Pro Stunde"), String.format(Locale.ROOT, "%.0f", perHour)});
         }
-        box(g, mc, "Auto Fish", lines, PlayerMods.autoFishHudCorner);
+        box(g, mc, "Auto Fish", lines, PlayerMods.autoFishHudCorner, HudPos.FISH);
     }
 
     /** Rohstoff-Farm: gefarmt, Laufzeit, insgesamt, im Inventar, im Lager - eigene kleine Box. */
@@ -260,14 +268,15 @@ public final class InfoHud {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         if (p == null || mc.level == null || mc.gui.screen() instanceof TestScreen || !KiesFarm.hudVisible()) return;
-        box(g, mc, KiesFarm.hudTitle(), KiesFarm.hudLines(p), KiesFarm.hudCorner);
+        box(g, mc, KiesFarm.hudTitle(), KiesFarm.hudLines(p), KiesFarm.hudCorner, HudPos.FARM);
     }
 
     /**
-     * Kleine Box mit Titel und Zeilen {Beschriftung, Wert} in einer Ecke. Steht dort schon eine Box (Info-Anzeige,
-     * Auto Fish), kommt sie darunter bzw. darueber.
+     * Kleine Box mit Titel und Zeilen {Beschriftung, Wert}: frei verschoben oder in einer Ecke. Steht dort schon eine
+     * Box (Info-Anzeige, Auto Fish), kommt sie darunter bzw. darueber.
      */
-    private static void box(GuiGraphicsExtractor g, Minecraft mc, String title, List<String[]> lines, int corner) {
+    private static void box(GuiGraphicsExtractor g, Minecraft mc, String title, List<String[]> lines, int corner,
+            HudPos.Spot spot) {
         var font = mc.font;
         int labelW = 0;
         int valueW = 0;
@@ -286,9 +295,15 @@ public final class InfoHud {
         int off = Extras.infoOffset(mc, c);
         float x = right ? sw - 3 - w * scale : 3;
         float y = bottom ? sh - 3 - h * scale - off : 3 + off;
-        if (!right && !bottom && Theme.hudList && Theme.hudCorner == 0) y += 2;
-        if (cornerUsed[c]) y = bottom ? cornerTop[c] - 3 - h * scale : cornerBottom[c] + 3; // dort steht schon eine Box
-        if (cornerUsed[c]) {
+        if (!right && !bottom && Theme.hudList && Theme.hudCorner == 0 && !HudPos.moved(HudPos.LIST)) y += 2;
+        boolean free = HudPos.moved(spot);
+        if (!free && cornerUsed[c]) y = bottom ? cornerTop[c] - 3 - h * scale : cornerBottom[c] + 3; // dort steht schon eine
+        float[] at = HudPos.at(spot, x, y, w * scale, h * scale);
+        x = at[0];
+        y = at[1];
+        if (free) {
+            // eigener Platz: keine Ecke belegen
+        } else if (cornerUsed[c]) {
             cornerTop[c] = Math.min(cornerTop[c], y);
             cornerBottom[c] = Math.max(cornerBottom[c], y + h * scale);
         } else {
@@ -373,7 +388,7 @@ public final class InfoHud {
             protected void build() {
                 description("Kleines Feld im Bild mit den wichtigsten Werten. Jede Zeile lässt sich einzeln abschalten.");
                 section("Platz");
-                choice("Ecke", CORNERS, () -> corner, v -> corner = v, 1);
+                wideButton("Auf dem Bildschirm verschieben", false, () -> HudPos.edit(this), true);
                 choice("Größe", Theme.HUD_SIZE_NAMES, () -> size, v -> size = v, 1);
                 section("Zeilen");
                 toggle("Koordinaten", () -> coords, v -> coords = v, true);
@@ -439,5 +454,409 @@ final class FpsSpoof {
                     + "„FPS“ an sein (ist standardmäßig an).");
             f.footer(() -> enabled, v -> enabled = v);
         });
+    }
+}
+
+/**
+ * Frei verschiebbare Anzeigen (Info-Anzeige, Minimap, Radar und so weiter). Jede hat einen Platz als Anteil des freien
+ * Platzes in Promille (0 = ganz links bzw. oben, 1000 = ganz rechts bzw. unten): so bleibt sie bei jeder Fenstergroesse
+ * im Bild. Wurde eine Anzeige nie verschoben, steht sie wie bisher. Verschoben wird im Editor mit der Maus.
+ */
+final class HudPos {
+    private HudPos() {
+    }
+
+    /** Gespeichert (Praefix "hp."), z.B. "info=1000,0;map=500,980". */
+    public static String places = "";
+
+    static final int MARGIN = 2;          // Abstand zum Bildrand
+    static final int SNAP = 5;            // so nah an Rand oder Mitte rastet die Anzeige ein
+    static final long LIVE_MS = 400L;     // so lange gilt eine Anzeige nach dem letzten Zeichnen als sichtbar
+    private static final Map<String, int[]> SAVED = new LinkedHashMap<>();
+    private static String parsedFrom;
+
+    /** Eine Anzeige: Name im Editor, ob ihr Modul an ist, Ersatzgroesse und Ersatzplatz (solange nie gezeichnet). */
+    static final class Spot {
+        final String id;
+        final String name;
+        final BooleanSupplier on;
+        final int defW;
+        final int defH;
+        final IntSupplier corner;         // bisherige Ecke (0 bis 3), null = fester Platz (defPx, defPy)
+        final int defPx;
+        final int defPy;
+        float x;                          // zuletzt gezeichnet: links oben und Groesse
+        float y;
+        float w;
+        float h;
+        long drawnAt;
+
+        Spot(String id, String name, BooleanSupplier on, int defW, int defH, IntSupplier corner, int defPx, int defPy) {
+            this.id = id;
+            this.name = name;
+            this.on = on;
+            this.defW = defW;
+            this.defH = defH;
+            this.corner = corner;
+            this.defPx = defPx;
+            this.defPy = defPy;
+        }
+    }
+
+    static final Spot INFO = new Spot("info", "Info-Anzeige", () -> InfoHud.enabled, 110, 90, () -> InfoHud.corner, 0, 0);
+    static final Spot LIST = new Spot("list", "Aktive Module", () -> Theme.hudList, 90, 60, () -> Theme.hudCorner, 0, 0);
+    static final Spot MAP = new Spot("map", "Minimap", () -> Extras.minimap, 70, 80, () -> Extras.mapCorner, 0, 0);
+    static final Spot KEYS = new Spot("keys", "Tasten-Anzeige", () -> Extras.keys, 66, 80, () -> Extras.keysCorner, 0, 0);
+    static final Spot RADAR = new Spot("radar", "Spieler-Radar", () -> HudMods.radar, 110, 40, () -> HudMods.radarCorner,
+            0, 0);
+    static final Spot BASE = new Spot("base", "Base Finder", () -> BaseFinder.enabled && BaseFinder.panel, 130, 60,
+            () -> BaseFinder.corner, 0, 0);
+    static final Spot SHOP = new Spot("shop", "Shop Scanner", () -> ShopScanner.enabled && ShopScanner.panel, 130, 60,
+            () -> ShopScanner.corner, 0, 0);
+    static final Spot FARM = new Spot("farm", "Rohstoff-Farm", () -> KiesFarm.enabled && KiesFarm.hud, 120, 75,
+            () -> KiesFarm.hudCorner, 0, 0);
+    static final Spot FISH = new Spot("fish", "Auto Fish", () -> PlayerMods.autoFish && PlayerMods.autoFishHud, 110, 65,
+            () -> PlayerMods.autoFishHudCorner, 0, 0);
+    static final Spot AURA = new Spot("aura", "Kill Aura: Ziel", () -> KillAura.enabled && KillAura.targetInfo, 90, 26,
+            null, 500, 620);
+    static final Spot DEBRIS = new Spot("debris", "Debris Miner", () -> DebrisMiner.isRunning() && DebrisMiner.showStatus,
+            180, 26, null, 500, 780);
+    static final Spot TUNNEL = new Spot("tunnel", "Tunnel Miner", () -> TunnelMiner.isRunning() && TunnelMiner.showStatus,
+            180, 26, null, 500, 780);
+    static final Spot REMOTE = new Spot("remote", "Bot-Fernsteuerung", () -> Bots.remote && MiscMods.swarm, 220, 14,
+            null, 500, 120);
+
+    static final List<Spot> ALL = List.of(INFO, LIST, MAP, KEYS, RADAR, BASE, SHOP, FARM, FISH, AURA, DEBRIS, TUNNEL,
+            REMOTE);
+
+    // ---------- gespeicherte Plaetze ----------
+
+    /** "info=1000,0;map=500,980" lesen: kaputte Teile fallen weg, Werte bleiben zwischen 0 und 1000. */
+    static Map<String, int[]> parse(String s) {
+        Map<String, int[]> out = new LinkedHashMap<>();
+        if (s == null) return out;
+        for (String part : s.split(";")) {
+            int eq = part.indexOf('=');
+            if (eq <= 0) continue;
+            String id = part.substring(0, eq).strip();
+            String[] v = part.substring(eq + 1).split(",");
+            if (!id.matches("[a-z]{1,16}") || v.length != 2) continue;
+            try {
+                out.put(id, new int[] {clamp(Integer.parseInt(v[0].strip())), clamp(Integer.parseInt(v[1].strip()))});
+            } catch (NumberFormatException ignored) {
+                // kaputter Eintrag: weglassen
+            }
+        }
+        return out;
+    }
+
+    static String format(Map<String, int[]> m) {
+        StringBuilder b = new StringBuilder();
+        for (var e : m.entrySet()) {
+            if (b.length() > 0) b.append(';');
+            b.append(e.getKey()).append('=').append(e.getValue()[0]).append(',').append(e.getValue()[1]);
+        }
+        return b.toString();
+    }
+
+    private static int clamp(int v) {
+        return Math.max(0, Math.min(1000, v));
+    }
+
+    private static void sync() {
+        String now = places == null ? "" : places;
+        if (now.equals(parsedFrom)) return;
+        SAVED.clear();
+        SAVED.putAll(parse(now));
+        parsedFrom = now;
+    }
+
+    /** Eigener Platz {x, y} in Promille, null = nie verschoben. */
+    static int[] get(Spot s) {
+        sync();
+        return SAVED.get(s.id);
+    }
+
+    static boolean moved(Spot s) {
+        return get(s) != null;
+    }
+
+    static void set(Spot s, int px, int py) {
+        sync();
+        SAVED.put(s.id, new int[] {clamp(px), clamp(py)});
+        places = format(SAVED);
+        parsedFrom = places;
+    }
+
+    /** Zurueck an den alten Platz (wie vor dem Verschieben). */
+    static void reset(Spot s) {
+        sync();
+        SAVED.remove(s.id);
+        places = format(SAVED);
+        parsedFrom = places;
+    }
+
+    static void resetAll() {
+        SAVED.clear();
+        places = "";
+        parsedFrom = places;
+    }
+
+    // ---------- Umrechnen ----------
+
+    /** Promille des freien Platzes -> Bildpunkt (links bzw. oben). */
+    static float toPx(int permille, float size, int screen) {
+        float free = screen - size - 2 * MARGIN;
+        if (free <= 0) return MARGIN;
+        return MARGIN + free * clamp(permille) / 1000f;
+    }
+
+    /** Bildpunkt (links bzw. oben) -> Promille des freien Platzes. */
+    static int toPermille(float px, float size, int screen) {
+        float free = screen - size - 2 * MARGIN;
+        if (free <= 0) return 0;
+        return Math.round(Math.max(0f, Math.min(1f, (px - MARGIN) / free)) * 1000f);
+    }
+
+    /** Beim Ziehen: im Bild halten, an Raendern und der Bildmitte einrasten. {x, y, Mitte waagrecht, Mitte senkrecht} */
+    static float[] snap(float x, float y, float w, float h, int sw, int sh) {
+        float maxX = Math.max(MARGIN, sw - w - MARGIN);
+        float maxY = Math.max(MARGIN, sh - h - MARGIN);
+        x = Math.max(MARGIN, Math.min(maxX, x));
+        y = Math.max(MARGIN, Math.min(maxY, y));
+        float cx = (sw - w) / 2f;
+        float cy = (sh - h) / 2f;
+        boolean midX = Math.abs(x - cx) <= SNAP;
+        boolean midY = Math.abs(y - cy) <= SNAP;
+        if (midX) {
+            x = cx;
+        } else if (x - MARGIN <= SNAP) {
+            x = MARGIN;
+        } else if (maxX - x <= SNAP) {
+            x = maxX;
+        }
+        if (midY) {
+            y = cy;
+        } else if (y - MARGIN <= SNAP) {
+            y = MARGIN;
+        } else if (maxY - y <= SNAP) {
+            y = maxY;
+        }
+        return new float[] {x, y, midX ? 1f : 0f, midY ? 1f : 0f};
+    }
+
+    // ---------- fuer die Anzeigen ----------
+
+    /**
+     * Wohin die Anzeige kommt (links oben): an ihren eigenen Platz, sonst dorthin, wo sie bisher stand (autoX, autoY).
+     * Merkt sich Platz und Groesse fuer den Editor.
+     */
+    static float[] at(Spot s, float autoX, float autoY, float w, float h) {
+        Minecraft mc = Minecraft.getInstance();
+        int[] p = get(s);
+        float x = autoX;
+        float y = autoY;
+        if (p != null) {
+            x = toPx(p[0], w, mc.getWindow().getGuiScaledWidth());
+            y = toPx(p[1], h, mc.getWindow().getGuiScaledHeight());
+        }
+        s.x = x;
+        s.y = y;
+        s.w = w;
+        s.h = h;
+        s.drawnAt = System.currentTimeMillis();
+        return new float[] {x, y};
+    }
+
+    /** Steht ein Fenster ueber dem Spiel, hinter dem die Anzeige verschwindet? Im Editor nicht. */
+    static boolean covered(Minecraft mc) {
+        return mc.gui.screen() != null && !(mc.gui.screen() instanceof HudEditScreen);
+    }
+
+    /** Den Editor oeffnen. */
+    static void edit(Screen parent) {
+        Minecraft.getInstance().gui.setScreen(new HudEditScreen(parent));
+    }
+
+    /** Wo der Editor die Anzeige zeigt {x, y, w, h}; null = ausgeschaltet und gerade nicht im Bild. */
+    static float[] rect(Spot s, int sw, int sh, long now) {
+        if (now - s.drawnAt < LIVE_MS) return new float[] {s.x, s.y, s.w, s.h};
+        if (!s.on.getAsBoolean()) return null;
+        boolean seen = s.w > 0 && s.h > 0; // schon einmal gezeichnet: Groesse von damals
+        float w = seen ? s.w : s.defW;
+        float h = seen ? s.h : s.defH;
+        int[] p = get(s);
+        if (p != null) return new float[] {toPx(p[0], w, sw), toPx(p[1], h, sh), w, h};
+        if (seen) return new float[] {s.x, s.y, w, h}; // zuletzt hier gezeichnet
+        int px = s.defPx;
+        int py = s.defPy;
+        if (s.corner != null) {
+            int c = s.corner.getAsInt();
+            px = c == 1 || c == 3 ? 1000 : 0;
+            py = c >= 2 ? 1000 : 0;
+        }
+        return new float[] {toPx(px, w, sw), toPx(py, h, sh), w, h};
+    }
+}
+
+/** Anzeigen frei verschieben: mit der Maus ziehen, Rechtsklick = zurueck an den alten Platz, Esc = fertig. */
+class HudEditScreen extends Screen {
+    private final Screen parent;
+    private HudPos.Spot drag;
+    private float dragW;
+    private float dragH;
+    private double offX;
+    private double offY;
+    private boolean midX;
+    private boolean midY;
+    private net.minecraft.client.gui.components.Button resetAll;
+    private net.minecraft.client.gui.components.Button done;
+
+    HudEditScreen(Screen parent) {
+        super(Component.literal(Lang.t("Anzeigen verschieben")));
+        this.parent = parent;
+    }
+
+    @Override
+    protected void init() {
+        String r = Lang.t("Alle zurücksetzen");
+        String d = Lang.t("Fertig");
+        int w1 = Math.max(96, this.font.width(r) + 16);
+        int w2 = Math.max(72, this.font.width(d) + 16);
+        int x = this.width / 2 - (w1 + 6 + w2) / 2;
+        int y = this.height / 2 + 34; // unter dem Fadenkreuz: dort steht selten eine Anzeige
+        resetAll = addWidget(net.minecraft.client.gui.components.Button.builder(Component.literal(r), b -> {
+            HudPos.resetAll();
+            TestConfig.save();
+        }).bounds(x, y, w1, 20).build());
+        done = addWidget(net.minecraft.client.gui.components.Button.builder(Component.literal(d), b -> onClose())
+                .bounds(x + w1 + 6, y, w2, 20).build());
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    /** Kein Abdunkeln: die Anzeigen sollen zu sehen sein (ohne Welt der normale Hintergrund). */
+    @Override
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        if (this.minecraft.level == null) super.extractBackground(g, mouseX, mouseY, delta);
+    }
+
+    /** Anzeige unter der Maus (null = keine). Liegen mehrere uebereinander, die kleinste: die grosse greift man daneben. */
+    private HudPos.Spot spotAt(double mx, double my, long now) {
+        HudPos.Spot best = null;
+        float bestArea = Float.MAX_VALUE;
+        for (HudPos.Spot s : HudPos.ALL) {
+            float[] r = HudPos.rect(s, this.width, this.height, now);
+            if (r == null) continue;
+            float pad = r[2] < 12 || r[3] < 12 ? 3 : 0; // kleine Anzeigen leichter treffen
+            boolean in = mx >= r[0] - pad && mx < r[0] + r[2] + pad && my >= r[1] - pad && my < r[1] + r[3] + pad;
+            if (in && r[2] * r[3] < bestArea) {
+                best = s;
+                bestArea = r[2] * r[3];
+            }
+        }
+        return best;
+    }
+
+    private static void frame(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
+        Ui.fill(g, x, y, x + w, y + 1, color);
+        Ui.fill(g, x, y + h - 1, x + w, y + h, color);
+        Ui.fill(g, x, y + 1, x + 1, y + h - 1, color);
+        Ui.fill(g, x + w - 1, y + 1, x + w, y + h - 1, color);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        float oldAlpha = Ui.alpha;
+        Ui.alpha = 1f;
+        try {
+            long now = System.currentTimeMillis();
+            int accent = 0xFF000000 | Theme.accent();
+            if (drag != null && midX) Ui.fill(g, this.width / 2, 0, this.width / 2 + 1, this.height, 0x90FFFFFF);
+            if (drag != null && midY) Ui.fill(g, 0, this.height / 2, this.width, this.height / 2 + 1, 0x90FFFFFF);
+            HudPos.Spot hot = drag != null ? drag : spotAt(mouseX, mouseY, now);
+            for (HudPos.Spot s : HudPos.ALL) {
+                float[] r = HudPos.rect(s, this.width, this.height, now);
+                if (r == null) continue;
+                int x = Math.round(r[0]);
+                int y = Math.round(r[1]);
+                int w = Math.max(4, Math.round(r[2]));
+                int h = Math.max(4, Math.round(r[3]));
+                boolean live = now - s.drawnAt < HudPos.LIVE_MS;
+                if (!live) Ui.fill(g, x, y, x + w, y + h, 0x70000000); // gerade leer: Platzhalter
+                if (s == hot) Ui.fill(g, x, y, x + w, y + h, 0x30FFFFFF);
+                frame(g, x - 1, y - 1, w + 2, h + 2, s == hot ? accent : 0xB0FFFFFF);
+                String name = Lang.t(s.name);
+                int nw = this.font.width(name);
+                if (!live && w >= nw + 6 && h >= 12) { // Platzhalter: Name in die Mitte
+                    Ui.text(g, this.font, name, x + (w - nw) / 2, y + (h - 8) / 2, 0xFFE0E0E8, true);
+                } else if (!live || s == hot) { // sonst nur, wenn die Maus darauf zeigt (die Anzeige sieht man ja)
+                    int tx = Math.max(2, Math.min(this.width - nw - 2, x));
+                    int ty = y >= 12 ? y - 11 : y + h + 3;
+                    Ui.text(g, this.font, name, tx, ty, 0xFFFFFFFF, true);
+                }
+            }
+            String hint = Lang.t("Anzeigen mit der Maus ziehen. Rechtsklick: zurück an den alten Platz.");
+            int hw = this.font.width(hint) + 16;
+            int hy = done.getY() - 20;
+            Ui.roundRect(g, this.width / 2 - hw / 2, hy, hw, 15, 5, 0xC8000000);
+            Ui.text(g, this.font, hint, this.width / 2 - this.font.width(hint) / 2, hy + 4, 0xFFFFFFFF, true);
+            Ui.button(g, this.font, resetAll, mouseX, mouseY, Ui.STYLE_NORMAL);
+            Ui.button(g, this.font, done, mouseX, mouseY, Ui.STYLE_PRIMARY);
+        } finally {
+            Ui.alpha = oldAlpha;
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        if (super.mouseClicked(event, doubleClick)) return true; // Knoepfe
+        long now = System.currentTimeMillis();
+        HudPos.Spot s = spotAt(event.x(), event.y(), now);
+        if (s == null) return false;
+        if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) {
+            HudPos.reset(s);
+            TestConfig.save();
+            return true;
+        }
+        if (event.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return false;
+        float[] r = HudPos.rect(s, this.width, this.height, now);
+        if (r == null) return false;
+        drag = s;
+        dragW = r[2];
+        dragH = r[3];
+        offX = event.x() - r[0];
+        offY = event.y() - r[1];
+        return true;
+    }
+
+    @Override
+    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
+        if (drag == null) return super.mouseDragged(event, dx, dy);
+        float[] p = HudPos.snap((float) (event.x() - offX), (float) (event.y() - offY), dragW, dragH, this.width,
+                this.height);
+        midX = p[2] > 0;
+        midY = p[3] > 0;
+        HudPos.set(drag, HudPos.toPermille(p[0], dragW, this.width), HudPos.toPermille(p[1], dragH, this.height));
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        if (drag == null) return super.mouseReleased(event);
+        drag = null;
+        midX = false;
+        midY = false;
+        TestConfig.save();
+        return true;
+    }
+
+    @Override
+    public void onClose() {
+        TestConfig.save();
+        this.minecraft.gui.setScreen(parent);
     }
 }

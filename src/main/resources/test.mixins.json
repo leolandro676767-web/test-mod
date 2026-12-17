@@ -24,6 +24,7 @@
     "MinecraftMixin",
     "MouseHandlerMixin",
     "MultiPlayerGameModeMixin",
+    "OptionsMixin",
     "ScreenEffectMixin",
     "SignEditAccessor"
   ],

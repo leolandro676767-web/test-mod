@@ -42,7 +42,6 @@ final class Theme {
     static final String[] HUD_SIZE_NAMES = {"Klein", "Normal", "Gro\u00df", "Sehr gro\u00df"};
     static final float[] HUD_SCALES = {0.75f, 1f, 1.5f, 2f};
     static int hudListSize = 1;
-    static final String[] HUD_CORNER_NAMES = {"Oben links", "Oben rechts", "Unten links", "Unten rechts"};
     static int hudCorner = 0;
 
     static boolean isCollapsed(int col) {

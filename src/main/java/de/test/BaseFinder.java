@@ -73,7 +73,7 @@ public final class BaseFinder {
     public static boolean kelp = true;
     public static boolean boxes = true;
     public static boolean panel = true;
-    public static int corner = 3;              // InfoHud.CORNERS
+    public static int corner = 3; // Ecke, solange nicht frei verschoben (HudPos)
     public static boolean notify = true;
     public static int threshold = 12;          // so viele Spuren = "hier waren wohl Spieler"
 
@@ -114,8 +114,6 @@ public final class BaseFinder {
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> Safe.run("Basen-Vergleich", BaseCompare::stopping));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("test", "netz_1912"),
                 Safe.hud("1912-Netz", Squad::render));
-        HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath("test", "beta_tester"),
-                Safe.hud("Beta-Tester", MiscMods::betaHud));
     }
 
     static void reset() {
@@ -232,7 +230,7 @@ public final class BaseFinder {
                 draw(g, amethystFound, C_AMETHYST);
                 draw(g, kelpFound, C_KELP);
             }
-            if (panel && mc.gui.screen() == null) drawPanel(g, mc);
+            if (panel && !HudPos.covered(mc)) drawPanel(g, mc);
         } finally {
             Ui.alpha = old;
         }
@@ -279,6 +277,9 @@ public final class BaseFinder {
         if (off == 0 && corner == 1) off = Extras.baseTop(mc, 1);
         int x = right ? sw - 4 - w : 4;
         int y = bottom ? sh - 4 - h - off : 4 + off;
+        float[] at = HudPos.at(HudPos.BASE, x, y, w, h); // frei verschoben?
+        x = Math.round(at[0]);
+        y = Math.round(at[1]);
         Ui.roundRect(g, x, y, w, h, 4, 0xB0101018);
         Ui.fill(g, x + 2, y, x + w - 2, y + 1, vColor);
         Ui.text(g, font, title, x + 6, y + 4, 0xFFFFFFFF, true);
@@ -306,7 +307,7 @@ public final class BaseFinder {
             f.section("Anzeige");
             f.toggle("Kästen um die Spuren", () -> boxes, v -> boxes = v, true);
             f.toggle("Feld mit den Zahlen", () -> panel, v -> panel = v, true);
-            f.choice("Ecke", InfoHud.CORNERS, () -> corner, v -> corner = v, 3);
+            f.wideButton("Feld auf dem Bildschirm verschieben", false, () -> HudPos.edit(f), true);
             f.toggle("Im Chat melden", () -> notify, v -> notify = v, true);
             f.slider("Ab so vielen Spuren melden", 3, 60, () -> threshold, v -> threshold = v, 12);
             f.note("Das sind Hinweise, keine Beweise: Zuckerrohr kann auch von selbst 3 hoch stehen, und frische "

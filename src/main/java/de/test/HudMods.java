@@ -31,7 +31,7 @@ public final class HudMods {
 
     // --- Spieler-Radar ---
     public static boolean radar = false;
-    public static int radarCorner = 1;         // InfoHud.CORNERS
+    public static int radarCorner = 1; // Ecke, solange nicht frei verschoben (HudPos)
     public static int radarMax = 8;
     public static int radarRange = 0;          // Bloecke, 0 = alle, die geladen sind
     public static boolean radarHealth = true;
@@ -95,6 +95,9 @@ public final class HudMods {
         if (off == 0 && radarCorner == 1) off = Extras.baseTop(mc, 1); // unter die Trank-Symbole
         int x = rightSide ? sw - 4 - w : 4;
         int y = bottom ? sh - 4 - h - off : 4 + off;
+        float[] at = HudPos.at(HudPos.RADAR, x, y, w, h); // frei verschoben?
+        x = Math.round(at[0]);
+        y = Math.round(at[1]);
         Ui.roundRect(g, x, y, w, h, 4, 0xB0101018);
         Ui.fill(g, x + 2, y, x + w - 2, y + 1, 0xFF000000 | Theme.accent());
         Ui.text(g, font, title, x + 6, y + 4, 0xFFFFFFFF, true);
@@ -156,7 +159,7 @@ public final class HudMods {
             case "Spieler-Radar" -> new ModuleScreen(parent, module, f -> {
                 f.description("Liste der Spieler in deiner Nähe - mit Entfernung, Leben und einem Pfeil in ihre "
                         + "Richtung.");
-                f.choice("Ecke", InfoHud.CORNERS, () -> radarCorner, v -> radarCorner = v, 1);
+                f.wideButton("Auf dem Bildschirm verschieben", false, () -> HudPos.edit(f), true);
                 f.slider("Höchstens (Spieler)", 1, 20, () -> radarMax, v -> radarMax = v, 8);
                 f.slider("Bis (Blöcke, 0 = alle)", 0, 500, () -> radarRange, v -> radarRange = v, 0);
                 f.toggle("Leben zeigen", () -> radarHealth, v -> radarHealth = v, true);

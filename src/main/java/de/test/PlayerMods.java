@@ -573,7 +573,7 @@ public final class PlayerMods {
         }
         if (++afkTicks < antiAfkInterval * 20) return;
         afkTicks = 0;
-        if (antiAfkJump && p.onGround()) {
+        if (antiAfkJump && p.onGround() && !Swarm.tpaHolding()) { // Springen bricht einen Teleport ab
             mc.options.keyJump.setDown(true);
             afkJumpPressed = true;
         }

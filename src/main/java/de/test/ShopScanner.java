@@ -87,7 +87,7 @@ public final class ShopScanner {
     public static boolean labels = true;
     public static boolean tracer = true;
     public static boolean panel = true;
-    public static int corner = 0;               // InfoHud.CORNERS
+    public static int corner = 0; // Ecke, solange nicht frei verschoben (HudPos)
     public static boolean profitOnly = false;   // Suchfenster: nur Items, mit denen man Gewinn machen kann
 
     static final int C_BUY = 0xFF55FF7F;        // hier kaufen
@@ -1022,7 +1022,7 @@ public final class ShopScanner {
         try {
             View v = view;
             if (v != null && Render3D.begin(mc, delta.getGameTimeDeltaPartialTick(true))) drawWorld(g, mc, v);
-            if (panel && mc.gui.screen() == null) drawPanel(g, mc, v);
+            if (panel && !HudPos.covered(mc)) drawPanel(g, mc, v);
         } finally {
             Ui.alpha = old;
         }
@@ -1142,6 +1142,9 @@ public final class ShopScanner {
         if (off == 0 && corner == 1) off = Extras.baseTop(mc, 1);
         int x = right ? sw - 4 - w : 4;
         int y = bottom ? sh - 4 - h - off : 4 + off;
+        float[] at = HudPos.at(HudPos.SHOP, x, y, w, h); // frei verschoben?
+        x = Math.round(at[0]);
+        y = Math.round(at[1]);
         Ui.roundRect(g, x, y, w, h, 4, 0xB0101018);
         Ui.fill(g, x + 2, y, x + w - 2, y + 1, v != null && !v.buy.isEmpty() ? C_BUY : Theme.accent());
         if (icon) {
@@ -1199,7 +1202,7 @@ public final class ShopScanner {
             f.toggle("Preis über den Shops", () -> labels, v -> labels = v, true);
             f.toggle("Linie zum günstigsten und zum teuersten Shop", () -> tracer, v -> tracer = v, true);
             f.toggle("Feld mit den besten Preisen", () -> panel, v -> panel = v, true);
-            f.choice("Ecke", InfoHud.CORNERS, () -> corner, v -> corner = v, 0);
+            f.wideButton("Feld auf dem Bildschirm verschieben", false, () -> HudPos.edit(f), true);
             f.note("Grün = hier kaufen (günstigster zuerst), Gelb = hier verkaufen (teuerster zuerst). Angezeigt wird "
                     + "erst etwas, wenn du ein Item gewählt hast.");
             f.note("Weiter als deine Sichtweite schickt der Server keine Schilder. Shops, an denen du vorbeigekommen "

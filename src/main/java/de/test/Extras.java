@@ -37,7 +37,7 @@ public final class Extras {
     public static boolean minimap = false;
     public static int mapSize = 1;             // 0 klein, 1 mittel, 2 gross
     public static int mapZoom = 1;             // 0 nah (1 Block je Feld), 1 mittel (2), 2 weit (4)
-    public static int mapCorner = 1;           // InfoHud.CORNERS
+    public static int mapCorner = 1; // Ecke, solange nicht frei verschoben (HudPos)
     public static boolean mapCoords = true;
     public static boolean mapWaypoints = true;
     public static boolean mapPlayers = false;
@@ -267,6 +267,9 @@ public final class Extras {
         int textH = mapCoords ? 11 : 0;
         int x0 = right ? sw - size - 4 : 4;
         int y0 = bottom ? sh - size - 4 - textH : 4 + baseTop(mc, mapCorner);
+        float[] at = HudPos.at(HudPos.MAP, x0 - 2, y0 - 2, size + 4, size + 4 + textH); // frei verschoben?
+        x0 = Math.round(at[0]) + 2;
+        y0 = Math.round(at[1]) + 2;
         // Rahmen
         Ui.fill(g, x0 - 2, y0 - 2, x0 + size + 2, y0 + size + 2, 0xC0000000);
         Ui.fill(g, x0 - 1, y0 - 1, x0 + size + 1, y0 + size + 1, Ui.lerp(Theme.accent(), 0xFF000000, 0.45f));
@@ -366,8 +369,8 @@ public final class Extras {
     /** So weit muss die Info-Anzeige in ihrer Ecke ausweichen (0 = gar nicht). */
     static int infoOffset(Minecraft mc, int corner) {
         int h = 0;
-        if (minimap && shownN > 0 && mapCorner == corner) h += mapBlockH();
-        if (keys && keysCorner == corner) h += keysBlockH();
+        if (minimap && shownN > 0 && mapCorner == corner && !HudPos.moved(HudPos.MAP)) h += mapBlockH();
+        if (keys && keysCorner == corner && !HudPos.moved(HudPos.KEYS)) h += keysBlockH();
         if (h > 0 && corner < 2) h += baseTop(mc, corner);
         return h;
     }
@@ -429,9 +432,12 @@ public final class Extras {
         int sh = mc.getWindow().getGuiScaledHeight();
         boolean rightSide = keysCorner == 1 || keysCorner == 3;
         boolean bottom = keysCorner >= 2;
-        int below = minimap && shownN > 0 && mapCorner == keysCorner ? mapBlockH() : 0; // Minimap in derselben Ecke
+        int below = minimap && shownN > 0 && mapCorner == keysCorner && !HudPos.moved(HudPos.MAP) ? mapBlockH() : 0;
         float px = rightSide ? sw - 4 - w * scale : 4;
         float py = bottom ? sh - 4 - h * scale - below : 4 + baseTop(mc, keysCorner) + below;
+        float[] at = HudPos.at(HudPos.KEYS, px, py, w * scale, h * scale); // frei verschoben?
+        px = at[0];
+        py = at[1];
         var pose = g.pose();
         pose.pushMatrix();
         pose.translate(px, py);
@@ -567,10 +573,10 @@ public final class Extras {
     static Screen screen(String module, Screen parent) {
         return switch (module) {
             case "Minimap" -> new ModuleScreen(parent, module, f -> {
-                f.description("Kleine Karte in einer Ecke. Norden ist oben, der Pfeil zeigt deine Blickrichtung.");
+                f.description("Kleine Karte im Bild. Norden ist oben, der Pfeil zeigt deine Blickrichtung.");
                 f.choice("Größe", SIZES, () -> mapSize, v -> mapSize = v, 1);
                 f.choice("Ausschnitt", MAP_ZOOMS, () -> mapZoom, v -> mapZoom = v, 1);
-                f.choice("Ecke", InfoHud.CORNERS, () -> mapCorner, v -> mapCorner = v, 1);
+                f.wideButton("Auf dem Bildschirm verschieben", false, () -> HudPos.edit(f), true);
                 f.toggle("Koordinaten darunter", () -> mapCoords, v -> mapCoords = v, true);
                 f.toggle("Wegpunkte zeigen", () -> mapWaypoints, v -> mapWaypoints = v, true);
                 f.toggle("Andere Spieler zeigen", () -> mapPlayers, v -> mapPlayers = v, false);
@@ -581,7 +587,7 @@ public final class Extras {
             });
             case "Tasten-Anzeige" -> new ModuleScreen(parent, module, f -> {
                 f.description("Zeigt, welche Tasten du gerade drückst, und deine Klicks pro Sekunde.");
-                f.choice("Ecke", InfoHud.CORNERS, () -> keysCorner, v -> keysCorner = v, 3);
+                f.wideButton("Auf dem Bildschirm verschieben", false, () -> HudPos.edit(f), true);
                 f.choice("Größe", SIZES, () -> keysSize, v -> keysSize = v, 1);
                 f.toggle("Maustasten", () -> keysMouse, v -> keysMouse = v, true);
                 f.toggle("Klicks pro Sekunde (CPS)", () -> keysCps, v -> keysCps = v, true);

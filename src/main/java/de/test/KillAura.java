@@ -259,7 +259,7 @@ public final class KillAura {
         Minecraft mc = Minecraft.getInstance();
         LivingEntity t = enabled ? target : null;
         if (t == null || mc.player == null || !t.isAlive()) return;
-        if (mc.gui.screen() != null) return;
+        if (HudPos.covered(mc)) return;
         float oldAlpha = Ui.alpha;
         Ui.alpha = 1f;
         try {
@@ -284,6 +284,9 @@ public final class KillAura {
         int w = Math.max(90, Math.max(mc.font.width(name), mc.font.width(hpText)) + 16);
         int x = sw / 2 - w / 2;
         int y = sh / 2 + 14;
+        float[] at = HudPos.at(HudPos.AURA, x, y, w, 26); // frei verschoben?
+        x = Math.round(at[0]);
+        y = Math.round(at[1]);
         Ui.roundRect(g, x, y, w, 26, 4, 0xC0101018);
         Ui.fill(g, x + 2, y, x + w - 2, y + 1, color());
         // Namen nie uebersetzen

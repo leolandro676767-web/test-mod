@@ -2088,7 +2088,7 @@ public final class KiesFarm {
             }, false);
             f.section(m == GOTO ? "Anzeige" : "Anzeige und Lager zählen");
             f.toggle("Fenster im Bild", () -> hud, v -> hud = v, true);
-            f.choice("Ecke", InfoHud.CORNERS, () -> hudCorner, v -> hudCorner = v, 3);
+            f.wideButton("Fenster auf dem Bildschirm verschieben", false, () -> HudPos.edit(f), true);
             if (m == GOTO) {
                 f.note("Das Fenster zeigt das Ziel, wie weit es noch ist und wie lange er schon läuft.");
             } else {

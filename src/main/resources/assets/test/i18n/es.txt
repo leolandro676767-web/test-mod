@@ -2335,3 +2335,70 @@
 2509	Activa «Activo» abajo en el menú Bots.
 2510	Pulsa un nombre: solo ese bot empieza o para.
 2511	Solo se puede controlar desde la cuenta principal.
+2512	Pausa al entrar (seg.)
+2513	Todos los bots ya están allí
+2514	Omitir en bots
+2515	Se quitaron los valores de bot de tus ajustes de Minecraft: distancia de renderizado 12, 120 FPS, sonido activado.
+2516	Los bots no guardan ajustes de Minecraft, así tu cuenta principal conserva los suyos.
+2517	Este bot carga el paquete de recursos del servidor como siempre.
+2518	Los bots no cargan el paquete de recursos del servidor. Así se ahorran la larga recarga.
+2519	Los bots entran al servidor uno tras otro. Si no, los expulsa por demasiadas conexiones.
+2520	Los bots entran al servidor uno por uno
+2521	Este juego recuerda que es un bot y la próxima vez arranca así.
+2522	Omitir siempre
+2523	Cada cuenta recuerda si es un bot. Tras iniciar no tienes que elegir nada.
+2524	Entrará pronto al servidor (puesto #)
+2525	Sin el paquete, un bot no recarga nada al entrar y tampoco pregunta.
+2526	Paquete de recursos del servidor
+2527	Inicio rápido
+2528	Paquete de recursos del servidor omitido
+2529	esperan al servidor
+2530	Paquete de recursos
+2531	no es un bot
+2532	espera al servidor
+2533	Módulos activos
+2534	Restablecer todo
+2535	Arrastra los indicadores con el ratón. Clic derecho: vuelve a su sitio anterior.
+2536	Mover indicadores
+2537	Mover en pantalla
+2538	Control remoto de bots
+2539	Mover el recuadro en pantalla
+2540	Mover la ventana en pantalla
+2541	Listo
+2542	Kill Aura: objetivo
+2543	Mapa pequeño en pantalla. El norte está arriba, la flecha muestra hacia dónde miras.
+2544	Muestra todos los módulos activos ahora. Puedes mover todos los indicadores libremente.
+2545	Mover el contador en pantalla
+2546	Variación aleatoria (%)
+2547	Siempre exactamente el mismo intervalo.
+2548	Cada mensaje llega al azar tras # a # segundos.
+2549	Bot en marcha, imagen apagada
+2550	Ahorra memoria y tarjeta gráfica. Haz clic en la ventana para verla.
+2551	El launcher reserva # GB fijos para cada juego. Java nunca libera esa parte: baja la RAM mínima en el launcher.
+2552	Cada juego puede usar hasta # GB (ajuste del launcher).
+2553	Rendimiento de los bots
+2554	Imagen apagada si su ventana está detrás
+2555	Imagen apagada si la ventana está detrás
+2556	Imagen apagada: no se dibujan el mundo ni los indicadores. Al hacer clic en la ventana vuelve todo al instante.
+2557	Ahorrar RAM: cada bot limpia con regularidad y devuelve la memoria libre a Windows.
+2558	Imagen apagada: si la ventana está detrás, el bot no dibuja nada. Al hacer clic, la imagen vuelve al instante.
+2559	Ahorrar RAM: limpia con regularidad y devuelve la memoria libre a Windows.
+2560	te sigue
+2561	TPA: los bots se quedan quietos hasta que llegue el teletransporte.
+2562	Otro mundo que la cuenta principal
+2563	Otro servidor que la cuenta principal
+2564	Haciendo ahora:
+2565	TPA enviado hace # s
+2566	te siguen
+2567	sigue a un jugador
+2568	no sigue
+2569	sin teletransporte
+2570	va detrás de ti
+2571	enviará el TPA enseguida
+2572	está junto a ti
+2573	esperan el TPA
+2574	espera el TPA
+2575	quieto
+2576	saltando
+2577	llegó
+2578	controlado a distancia
