@@ -67,6 +67,8 @@ public final class InfoHud {
                 Safe.hud("Auto Fish", InfoHud::renderFish));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("test", "farm_hud"),
                 Safe.hud("Rohstoff-Farm", InfoHud::renderFarm));
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("test", "bots_hud"),
+                Safe.hud("Bot-Liste", InfoHud::renderBots));
     }
 
     // In diesem Bild schon belegte Ecken (Info-Anzeige, Auto Fish, Rohstoff-Farm): die naechste Box in derselben
@@ -271,12 +273,30 @@ public final class InfoHud {
         box(g, mc, KiesFarm.hudTitle(), KiesFarm.hudLines(p), KiesFarm.hudCorner, HudPos.FARM);
     }
 
+    /** Bot-Liste (Hauptaccount): je Bot, was er gerade macht und wie viel er farmt - eigene kleine Box. */
+    private static void renderBots(GuiGraphicsExtractor g, DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || mc.gui.screen() instanceof TestScreen || !Bots.hudVisible()) return;
+        List<Integer> colors = new ArrayList<>();
+        List<String[]> lines = Bots.hudLines(colors);
+        if (lines.isEmpty()) return;
+        int[] c = new int[colors.size()];
+        for (int i = 0; i < c.length; i++) c[i] = colors.get(i);
+        box(g, mc, "Bots", lines, c, Bots.hudCorner, HudPos.BOTS);
+    }
+
     /**
      * Kleine Box mit Titel und Zeilen {Beschriftung, Wert}: frei verschoben oder in einer Ecke. Steht dort schon eine
      * Box (Info-Anzeige, Auto Fish), kommt sie darunter bzw. darueber.
      */
     private static void box(GuiGraphicsExtractor g, Minecraft mc, String title, List<String[]> lines, int corner,
             HudPos.Spot spot) {
+        box(g, mc, title, lines, null, corner, spot);
+    }
+
+    /** Wie oben, die Werte in eigenen Farben (null = weiss). */
+    private static void box(GuiGraphicsExtractor g, Minecraft mc, String title, List<String[]> lines, int[] colors,
+            int corner, HudPos.Spot spot) {
         var font = mc.font;
         int labelW = 0;
         int valueW = 0;
@@ -323,10 +343,12 @@ public final class InfoHud {
             Ui.fill(g, 3, 0, w - 3, 1, 0xFF000000 | Theme.accent());
             g.text(font, title, 8, 5, Ui.mul(0xFF000000 | Theme.accent()), true);
             int ly = 5 + 12;
-            for (String[] l : lines) {
+            for (int i = 0; i < lines.size(); i++) {
+                String[] l = lines.get(i);
+                int vc = colors != null && i < colors.length ? 0xFF000000 | colors[i] : 0xFFFFFFFF;
                 // Werte enthalten Zahlen und Namen - nie durch die Uebersetzung schicken
                 g.text(font, l[0], 8, ly, Ui.mul(Ui.MUTED), true);
-                g.text(font, l[1], w - 8 - font.width(l[1]), ly, Ui.mul(0xFFFFFFFF), true);
+                g.text(font, l[1], w - 8 - font.width(l[1]), ly, Ui.mul(vc), true);
                 ly += 11;
             }
         } finally {
@@ -448,8 +470,8 @@ final class FpsSpoof {
             f.description("Zeigt beschönigte FPS an – immer prozentual mehr, als du wirklich hast. Bei einem starken, "
                     + "plötzlichen Einbruch zeigt es kurz die echten FPS, und wenn das Spiel hängt, 0. Der Wert passt "
                     + "sich immer deinen echten FPS an.");
-            f.slider("Mehr FPS (%)", 0, 300, () -> boost, v -> boost = v, 40);
-            f.slider("Echte zeigen bei Einbruch über (%)", 10, 90, () -> drop, v -> drop = v, 40);
+            f.slider("Mehr FPS (%)", 0, 2000, () -> boost, v -> boost = v, 40);
+            f.slider("Echte zeigen bei Einbruch über (%)", 10, 100, () -> drop, v -> drop = v, 40);
             f.note("Die FPS-Zahl in der Info-Anzeige wird dann beschönigt. Dafür muss in „Info-Anzeige“ die Zeile "
                     + "„FPS“ an sein (ist standardmäßig an).");
             f.footer(() -> enabled, v -> enabled = v);
@@ -525,9 +547,11 @@ final class HudPos {
             180, 26, null, 500, 780);
     static final Spot REMOTE = new Spot("remote", "Bot-Fernsteuerung", () -> Bots.remote && MiscMods.swarm, 220, 14,
             null, 500, 120);
+    static final Spot BOTS = new Spot("bots", "Bot-Liste", () -> Bots.hud && MiscMods.swarm && SwarmNet.hosting(), 130,
+            60, () -> Bots.hudCorner, 0, 0);
 
     static final List<Spot> ALL = List.of(INFO, LIST, MAP, KEYS, RADAR, BASE, SHOP, FARM, FISH, AURA, DEBRIS, TUNNEL,
-            REMOTE);
+            REMOTE, BOTS);
 
     // ---------- gespeicherte Plaetze ----------
 

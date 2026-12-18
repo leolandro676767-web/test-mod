@@ -382,10 +382,10 @@ public final class Survival {
                         : Lang.t("Aus – erst unten einschalten!"));
                 section("Totem");
                 toggle("Immer in der zweiten Hand", () -> totemAlways, v -> totemAlways = v, true);
-                slider("Sonst ab Leben ≤ (2 = 1 Herz)", 2, 20, () -> totemHealth, v -> totemHealth = v, 10);
+                slider("Sonst ab Leben ≤ (2 = 1 Herz)", 2, 40, () -> totemHealth, v -> totemHealth = v, 10);
                 toggle("Auch aus der Hotbar nehmen", () -> totemHotbar, v -> totemHotbar = v, true);
                 toggle("Melden, wenn keine Totems mehr da sind", () -> totemWarn, v -> totemWarn = v, true);
-                slider("Verzögerung (Ticks)", 1, 20, () -> totemDelay, v -> totemDelay = v, 2);
+                slider("Verzögerung (Ticks)", 1, 200, () -> totemDelay, v -> totemDelay = v, 2);
                 note("Ohne „Immer in der zweiten Hand“ bleibt dein Gegenstand in der zweiten Hand (z.B. Schild), "
                         + "bis das Leben unter die Grenze fällt. Nach einem verbrauchten Totem legt er sofort nach, "
                         + "nicht erst im nächsten Tick – auch, wenn gerade eine Kiste offen ist.");
@@ -408,7 +408,7 @@ public final class Survival {
                 section("Rüstung");
                 toggle("Angezogene Elytra behalten", () -> armorKeepElytra, v -> armorKeepElytra = v, true);
                 toggle("Verzauberte Teile vorziehen", () -> armorEnchanted, v -> armorEnchanted = v, true);
-                slider("Verzögerung (Ticks)", 1, 40, () -> armorDelay, v -> armorDelay = v, 5);
+                slider("Verzögerung (Ticks)", 1, 400, () -> armorDelay, v -> armorDelay = v, 5);
                 note("Reihenfolge: Netherit, Diamant, Eisen (und Schildkrötenpanzer), Kette, Kupfer, Gold, Leder. "
                         + "Bei gleichem Material gewinnt das verzauberte, dann das weniger abgenutzte Teil. "
                         + "Kürbisse und Köpfe auf dem Kopf bleiben, wo sie sind.");

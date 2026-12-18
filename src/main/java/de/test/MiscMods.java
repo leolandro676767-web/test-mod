@@ -556,7 +556,10 @@ public final class MiscMods {
         if (lastServer == null) return;
         if (autoReconnectMax > 0 && reconnectTries >= autoReconnectMax) return; // genug versucht
         int delay = autoReconnectDelay;
-        if (autoReconnectBackoff) delay = Math.min(300, autoReconnectDelay * (1 + reconnectTries));
+        // laenger warten mit jedem Versuch, hoechstens 5 Minuten (oder die eingestellte Zeit, wenn die laenger ist)
+        if (autoReconnectBackoff) {
+            delay = Math.min(Math.max(300, autoReconnectDelay), autoReconnectDelay * (1 + reconnectTries));
+        }
         if (++reconnectTicks < delay * 20) return;
         reconnectTicks = 0;
         reconnectTries++;
@@ -672,18 +675,18 @@ public final class MiscMods {
             case "Anti Packet Kick" -> new ModuleScreen(parent, module, f -> {
                 f.description("Begrenzt ausgehende Pakete, um „too many\npackets“-Kicks zu vermeiden.");
                 f.section("Allgemein");
-                f.slider("Max. Pakete/Tick", 5, 60, () -> antiPacketKickMax, v -> antiPacketKickMax = v, 20);
+                f.slider("Max. Pakete/Tick", 5, 500, () -> antiPacketKickMax, v -> antiPacketKickMax = v, 20);
                 f.footer(() -> antiPacketKick, v -> antiPacketKick = v);
             });
             case "Auto Reconnect" -> new ModuleScreen(parent, module, f -> {
                 f.description("Verbindet nach einem Rauswurf automatisch\nneu zum letzten Server.");
                 f.section("Allgemein");
-                f.slider("Verzögerung (s)", 1, 60, () -> autoReconnectDelay, v -> autoReconnectDelay = v, 5);
-                f.slider("Höchstens Versuche (0 = immer weiter)", 0, 50, () -> autoReconnectMax,
+                f.slider("Verzögerung (s)", 1, 600, () -> autoReconnectDelay, v -> autoReconnectDelay = v, 5);
+                f.slider("Höchstens Versuche (0 = immer weiter)", 0, 1000, () -> autoReconnectMax,
                         v -> autoReconnectMax = v, 0);
                 f.toggle("Nach jedem Fehlversuch länger warten", () -> autoReconnectBackoff,
                         v -> autoReconnectBackoff = v, false);
-                f.slider("Nach Auto-Logout neu verbinden nach (Minuten, 0 = nie)", 0, 120,
+                f.slider("Nach Auto-Logout neu verbinden nach (Minuten, 0 = nie)", 0, 1440,
                         () -> autoReconnectAfterLogout, v -> autoReconnectAfterLogout = v, 0);
                 f.note("Länger warten: beim 2. Versuch doppelt so lange, beim 3. dreimal so lange und so weiter "
                         + "(höchstens 5 Minuten). Auto-Logout und der Auto-Log der Miner verbinden sonst nie von "
@@ -703,7 +706,7 @@ public final class MiscMods {
                 f.section("Allgemein");
                 f.toggle("Uhrzeit davor", () -> betterChatTime, v -> betterChatTime = v, false);
                 f.toggle("Wiederholungen ausblenden", () -> betterChatDedup, v -> betterChatDedup = v, true);
-                f.slider("Zeitfenster (s)", 1, 60, () -> betterChatWindow, v -> betterChatWindow = v, 10);
+                f.slider("Zeitfenster (s)", 1, 600, () -> betterChatWindow, v -> betterChatWindow = v, 10);
                 f.toggle("Nachrichten von Freunden hervorheben", () -> betterChatFriends, v -> betterChatFriends = v,
                         false);
                 f.text("Ausblenden, wenn darin vorkommt", () -> betterChatFilter, v -> betterChatFilter = v, "", 200,
@@ -744,8 +747,8 @@ public final class MiscMods {
                 f.description("Schreibt Spielern in der Nähe automatisch.\n%name% wird ersetzt.");
                 f.section("Allgemein");
                 f.text("Text", () -> messageAuraText, v -> messageAuraText = v, "Hi %name%!");
-                f.slider("Reichweite (Chunks)", 1, 32, () -> messageAuraChunks, v -> messageAuraChunks = v, 6);
-                f.slider("Pause je Spieler (s)", 5, 300, () -> messageAuraDelay, v -> messageAuraDelay = v, 60);
+                f.slider("Reichweite (Chunks)", 1, 64, () -> messageAuraChunks, v -> messageAuraChunks = v, 6);
+                f.slider("Pause je Spieler (s)", 5, 3600, () -> messageAuraDelay, v -> messageAuraDelay = v, 60);
                 f.choice("Wen anschreiben", MESSAGE_AURA_WHO, () -> messageAuraWho, v -> messageAuraWho = v, 0);
                 f.footer(() -> messageAura, v -> messageAura = v);
             });
@@ -753,10 +756,10 @@ public final class MiscMods {
                 f.description("Spielt ein Lied auf Notenbl\u00f6cken in deiner N\u00e4he.\nStell dich so hin, dass du alle erreichst (ca. 4 Bl\u00f6cke).");
                 f.section("Lied");
                 f.choice("Lied", Notebot.SONG_NAMES, () -> notebotSong, v -> notebotSong = v, 0);
-                f.slider("Tempo (Ticks je Note)", 1, 10, () -> notebotTempo, v -> notebotTempo = v, 4);
+                f.slider("Tempo (Ticks je Note)", 1, 40, () -> notebotTempo, v -> notebotTempo = v, 4);
                 f.toggle("Wiederholen", () -> notebotLoop, v -> notebotLoop = v, false);
                 f.section("Stimmen");
-                f.slider("Pause je Klick (Ticks)", 1, 10, () -> notebotTuneDelay, v -> notebotTuneDelay = v, 2);
+                f.slider("Pause je Klick (Ticks)", 1, 40, () -> notebotTuneDelay, v -> notebotTuneDelay = v, 2);
                 f.note("Eigene Datei: config/" + Notebot.FILE_NAME + " - Noten mit Leerzeichen: c d e f g a h, "
                         + "c2 = h\u00f6here Oktave, c# = Halbton, - = Pause, c+e+g = Akkord. "
                         + "Nicht im Kreativmodus. \u00dcber jedem Notenblock muss Luft sein.");
@@ -766,10 +769,10 @@ public final class MiscMods {
                 f.description("Meldet wichtige Ereignisse im Chat.");
                 f.section("Allgemein");
                 f.toggle("Haltbarkeit", () -> notifyDurability, v -> notifyDurability = v, true);
-                f.slider("Warnen bei (%)", 1, 50, () -> notifyDurabilityAt, v -> notifyDurabilityAt = v, 10);
+                f.slider("Warnen bei (%)", 1, 99, () -> notifyDurabilityAt, v -> notifyDurabilityAt = v, 10);
                 f.toggle("Totem verbraucht", () -> notifyTotem, v -> notifyTotem = v, true);
                 f.toggle("Wenig Leben", () -> notifyHealth, v -> notifyHealth = v, false);
-                f.slider("Leben ≤ (2 = 1 Herz)", 2, 19, () -> notifyHealthAt, v -> notifyHealthAt = v, 6);
+                f.slider("Leben ≤ (2 = 1 Herz)", 2, 40, () -> notifyHealthAt, v -> notifyHealthAt = v, 6);
                 f.toggle("Inventar voll", () -> notifyFullInv, v -> notifyFullInv = v, false);
                 f.toggle("Spieler in Sichtweite (keine Freunde)", () -> notifyPlayers, v -> notifyPlayers = v, false);
                 f.note("Freunde in Sichtweite meldet schon die Freundesliste (Menü → Freunde).");
@@ -801,7 +804,7 @@ public final class MiscMods {
                 f.description("Schreibt wiederholt eine Nachricht.\nBeginnt mit / für Befehle.");
                 f.section("Allgemein");
                 f.text("Text", () -> spamText, v -> spamText = v, "1912 Utilities");
-                f.slider("Abstand (s)", 1, 60, () -> spamDelay, v -> spamDelay = v, 5);
+                f.slider("Abstand (s)", 1, 3600, () -> spamDelay, v -> spamDelay = v, 5);
                 f.slider("Zufällige Abweichung (%)", 0, 100, () -> spamJitter, v -> spamJitter = v, 0);
                 f.note(MiscMods::spamRangeNote);
                 f.footer(() -> spam, v -> spam = v);
@@ -1224,7 +1227,7 @@ final class Squad {
             f.section("Teilen");
             f.toggle("Meine Position an Freunde senden", () -> broadcast, v -> broadcast = v, true);
             f.text("Flüster-Befehl", () -> whisper, v -> whisper = v, "/msg", 16, () -> "/msg");
-            f.slider("Senden alle (Sekunden)", 10, 120, () -> interval, v -> interval = v, 30);
+            f.slider("Senden alle (Sekunden)", 10, 3600, () -> interval, v -> interval = v, 30);
             f.section("Hinreisen");
             f.text("TPA-Befehl", () -> tpaCmd, v -> tpaCmd = v, "/tpa", 16, () -> "/tpa");
             f.note("In der Liste unten gibt es pro Freund einen TPA-Knopf. Der schickt eine ganz normale "

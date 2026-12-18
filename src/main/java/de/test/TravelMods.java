@@ -45,6 +45,11 @@ public final class TravelMods {
     public static boolean dpOnlyLast = true;
 
     // --- Spieler folgen (an/aus wird nicht gespeichert: nach dem Neustart laeuft er nicht von selbst los) ---
+    // Zu Koordinaten: selbst zu einem Ziel laufen (Wegsuche wie bei der Rohstoff-Farm)
+    public static int goalX = 0;
+    public static int goalY = 64;
+    public static int goalZ = 0;
+
     static boolean follow = false;
     public static String followNames = "";     // wem er folgt (mehrere mit Komma: dem naechsten davon)
     public static int followDist = 3;          // so nah geht er heran (Bloecke)
@@ -410,6 +415,31 @@ public final class TravelMods {
         if (mc.player != null) mc.player.sendSystemMessage(Lang.literal("1912: " + Lang.t(text)));
     }
 
+    /** Laeuft er gerade mit "Zu Koordinaten"? */
+    static boolean goalOn() {
+        return TestClient.areaActive && TestClient.gotoMode && TestClient.gotoBy == TestClient.BY_MODULE;
+    }
+
+    /** "Zu Koordinaten" an/aus: zum eingetragenen Ziel laufen oder anhalten. Angekommen, geht es von selbst aus. */
+    static void goalToggle() {
+        Minecraft mc = Minecraft.getInstance();
+        if (goalOn()) {
+            TestClient.stopArea(mc, "Gehen abgebrochen");
+            return;
+        }
+        if (mc.player == null) return;
+        TestClient.gx = goalX;
+        TestClient.gy = goalY;
+        TestClient.gz = goalZ;
+        String err = TestClient.startGoto(mc);
+        if (err != null) {
+            say(mc, err);
+            return;
+        }
+        TestClient.gotoBy = TestClient.BY_MODULE;
+        say(mc, Lang.t("Läuft zu") + " " + goalX + " " + goalY + " " + goalZ);
+    }
+
     /** Die eingetragenen Namen (klein geschrieben). */
     private static List<String> nameList() {
         List<String> out = new ArrayList<>();
@@ -644,7 +674,7 @@ public final class TravelMods {
                 f.description("Fliegt mit der Elytra selbst zu den Koordinaten: losfliegen, auf Höhe gehen, "
                         + "Raketen zünden und am Ziel landen.");
                 f.text("Ziel (X Z)", () -> apTarget, v -> apTarget = v, "");
-                f.slider("Flughöhe (Y)", 70, 320, () -> apHeight, v -> apHeight = v, 200);
+                f.slider("Flughöhe (Y)", 70, 1000, () -> apHeight, v -> apHeight = v, 200);
                 f.toggle("Raketen benutzen", () -> apRockets, v -> apRockets = v, true);
                 f.toggle("Am Ziel landen", () -> apLand, v -> apLand = v, true);
                 f.note("Elytra anziehen, Raketen in die Hotbar, dann einschalten. Ohne Raketen kann er nur gleiten "
@@ -655,7 +685,7 @@ public final class TravelMods {
             case "Elytra-Tausch" -> new ModuleScreen(parent, module, f -> {
                 f.description("Zieht eine neue Elytra aus dem Inventar an, bevor die alte kaputtgeht - auch "
                         + "mitten im Flug.");
-                f.slider("Tauschen bei (Haltbarkeit übrig)", 2, 60, () -> swapAt, v -> swapAt = v, 10);
+                f.slider("Tauschen bei (Haltbarkeit übrig)", 2, 400, () -> swapAt, v -> swapAt = v, 10);
                 f.note("Eine Elytra hat neu 432 Haltbarkeit, im Flug verliert sie 1 pro Sekunde.");
                 f.footer(() -> elytraSwap, v -> elytraSwap = v);
             });
@@ -667,6 +697,33 @@ public final class TravelMods {
                 f.note("Der Wegpunkt heißt „Todespunkt“ und steht bei den Waypoints. Die werden dafür "
                         + "eingeschaltet.");
                 f.footer(() -> deathPoint, v -> deathPoint = v);
+            });
+            case "Zu Koordinaten" -> new ModuleScreen(parent, module, f -> {
+                Minecraft mc = Minecraft.getInstance();
+                f.description("Läuft selbst zu den eingetragenen Koordinaten – mit der Wegsuche: springt, schwimmt "
+                        + "und baut nur ab oder setzt Blöcke, wenn du es unten erlaubst. Angekommen, schaltet es sich "
+                        + "aus.");
+                f.section("Ziel");
+                f.coords("Ziel", () -> new int[] {goalX, goalY, goalZ}, v -> {
+                    goalX = v[0];
+                    goalY = v[1];
+                    goalZ = v[2];
+                });
+                f.note(() -> goalOn() ? Walker.status(mc) : Lang.t("Bereit"));
+                f.section("Laufen");
+                f.toggle("Unterwegs Blöcke abbauen", () -> TestClient.autoMine, v -> TestClient.autoMine = v, true);
+                f.toggle("Blöcke setzen", () -> Walker.allowPlace, v -> Walker.allowPlace = v, true);
+                f.toggle("Über Lücken springen", () -> Walker.allowParkour, v -> Walker.allowParkour = v, true);
+                f.toggle("Sprinten", () -> Walker.sprint, v -> Walker.sprint = v, true);
+                f.slider("Max. Fallhöhe", 1, 64, () -> Walker.maxFall, v -> Walker.maxFall = v, 3);
+                f.toggle("Weg anzeigen", () -> Walker.showPath, v -> Walker.showPath = v, true);
+                f.toggle("Ziel hervorheben", () -> RenderMods.miningHighlight, v -> RenderMods.miningHighlight = v,
+                        true);
+                f.note("Diese Einstellungen gelten für alles, was läuft (auch Rohstoff-Farm und Spieler folgen). "
+                        + "Die Taste „Stopp / Auto Walk“ hält ihn an.");
+                f.footer(TravelMods::goalOn, v -> {
+                    if (v != goalOn()) goalToggle();
+                });
             });
             case "Spieler folgen" -> new ModuleScreen(parent, module, f -> {
                 Minecraft mc = Minecraft.getInstance();
@@ -697,7 +754,7 @@ public final class TravelMods {
                 }
                 if (near.isEmpty()) f.note("Gerade ist kein anderer Spieler in der Nähe.");
                 f.section("Abstand");
-                f.slider("Abstand (Blöcke)", 1, 10, () -> followDist, v -> followDist = v, 3);
+                f.slider("Abstand (Blöcke)", 1, 64, () -> followDist, v -> followDist = v, 3);
                 f.toggle("Zum Spieler schauen", () -> followLook, v -> followLook = v, true);
                 f.toggle("Essen und gegen Monster wehren", () -> followGuard, v -> followGuard = v, true);
                 f.note("Ist er nah genug, bleibt er stehen; geht der Spieler weiter, läuft er hinterher. Im Stehen "
@@ -707,7 +764,7 @@ public final class TravelMods {
                 f.toggle("Blöcke setzen", () -> Walker.allowPlace, v -> Walker.allowPlace = v, true);
                 f.toggle("Über Lücken springen", () -> Walker.allowParkour, v -> Walker.allowParkour = v, true);
                 f.toggle("Sprinten", () -> Walker.sprint, v -> Walker.sprint = v, true);
-                f.slider("Max. Fallhöhe", 1, 10, () -> Walker.maxFall, v -> Walker.maxFall = v, 3);
+                f.slider("Max. Fallhöhe", 1, 64, () -> Walker.maxFall, v -> Walker.maxFall = v, 3);
                 f.toggle("Weg anzeigen", () -> Walker.showPath, v -> Walker.showPath = v, true);
                 f.note("Diese Einstellungen gelten für alle Bots, die laufen (auch für die Rohstoff-Farm). Die "
                         + "Taste „Stopp / Auto Walk“ hält ihn an.");

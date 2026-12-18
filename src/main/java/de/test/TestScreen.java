@@ -177,6 +177,8 @@ public class TestScreen extends Screen {
                 () -> Movement2.autoJump = !Movement2.autoJump, () -> Movement2.autoJumpScreen(this)));
         move.entries.add(module("Auto Walk", () -> TestClient.walking,
                 () -> TestClient.walking = !TestClient.walking, () -> Movement.autoWalkScreen(this)));
+        move.entries.add(module("Zu Koordinaten", TravelMods::goalOn, TravelMods::goalToggle,
+                () -> TravelMods.screen("Zu Koordinaten", this)));
         move.entries.add(module("Auto Wasp", () -> Movement2.autoWasp,
                 () -> Movement2.autoWasp = !Movement2.autoWasp, () -> Movement2.autoWaspScreen(this)));
         move.entries.add(module("Click Tp", () -> Movement2.clickTp,
@@ -446,12 +448,12 @@ public class TestScreen extends Screen {
                         section("Wenig Leben");
                         toggle("Bei wenig Leben trennen", () -> TestClient.logoutOnHealth,
                                 v -> TestClient.logoutOnHealth = v, true);
-                        slider("Bei Herzen (oder weniger)", 1, 10, () -> TestClient.logoutHearts,
+                        slider("Bei Herzen (oder weniger)", 1, 20, () -> TestClient.logoutHearts,
                                 v -> TestClient.logoutHearts = v, 2);
                         section("Fremde Spieler");
                         toggle("Trennen, wenn ein Spieler in der Nähe ist, der kein Freund ist",
                                 () -> TestClient.logoutPlayers, v -> TestClient.logoutPlayers = v, false);
-                        slider("Abstand (Blöcke, 0 = egal wie weit)", 0, 256, () -> TestClient.logoutPlayerRange,
+                        slider("Abstand (Blöcke, 0 = egal wie weit)", 0, 2048, () -> TestClient.logoutPlayerRange,
                                 v -> TestClient.logoutPlayerRange = v, 64);
                         note("Freunde (Menü → Freunde) und deine eigenen Accounts (Bots-Menü) zählen nicht. Mit 0 reicht "
                                 + "jeder Spieler, den dein Spiel sieht (meist bis etwa 100 Blöcke). Danach verbindet Auto "
@@ -584,7 +586,7 @@ public class TestScreen extends Screen {
     /** Spalten des Menues und was hineingehoert (Reihenfolge wie hier). */
     private static final String[][] GROUPS = {
         {"Bewegung", "Anti Void", "Auto Jump", "Auto Walk", "Fast Climb", "Gui Move", "No Fall", "No Slow", "Parkour",
-            "Safe Walk", "Scaffold", "Slippy", "Sneak", "Speed", "Spider", "Sprint", "Step"},
+            "Safe Walk", "Scaffold", "Slippy", "Sneak", "Speed", "Spider", "Sprint", "Step", "Zu Koordinaten"},
         {"Fliegen", "Air Jump", "Auto Wasp", "Boat Fly", "Click Tp", "Elytra-Autopilot", "Elytra-Tausch",
             "Elytra Boost", "Elytra Fly", "Entity Control", "Flight", "High Jump", "Jesus", "Long Jump",
             "Trident Boost"},

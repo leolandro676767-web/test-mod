@@ -19,7 +19,7 @@ final class RenderScreens {
             case "Block Esp" -> new ModuleScreen(parent, module, f -> {
                 f.description("Hebt gew\u00e4hlte Bl\u00f6cke durch W\u00e4nde hervor.");
                 f.section("Allgemein");
-                f.slider("Reichweite (Chunks)", 1, 12, () -> blockEspChunks, v -> {
+                f.slider("Reichweite (Chunks)", 1, 32, () -> blockEspChunks, v -> {
                     blockEspChunks = v;
                     rescan();
                 }, 6);
@@ -29,7 +29,7 @@ final class RenderScreens {
                 f.note(RenderMods::blockEspStatus);
                 f.section("Umriss");
                 f.choice("Stil", Render3D.STYLES, () -> outlineStyle, v -> outlineStyle = v, 2);
-                f.slider("Scan-Tempo", 1, 10, () -> outlineScanSpeed, v -> outlineScanSpeed = v, 4);
+                f.slider("Scan-Tempo", 1, 50, () -> outlineScanSpeed, v -> outlineScanSpeed = v, 4);
                 f.toggle("Welle", () -> outlineWave, v -> outlineWave = v, true);
                 f.toggle("Leistungs-Modus (für schwache PCs)", () -> perfMode, v -> perfMode = v, false);
                 f.hex("Farbe (RRGGBB)", () -> Esp.colBlock, v -> Esp.colBlock = v);
@@ -41,7 +41,7 @@ final class RenderScreens {
             case "Storage Esp" -> new ModuleScreen(parent, module, f -> {
                 f.description("Hebt Kisten, Fässer, Öfen usw. hervor.");
                 f.section("Allgemein");
-                f.slider("Reichweite (Chunks)", 1, 12, () -> storageEspChunks, v -> storageEspChunks = v, 6);
+                f.slider("Reichweite (Chunks)", 1, 32, () -> storageEspChunks, v -> storageEspChunks = v, 6);
                 f.toggle("Schon geöffnete grau", () -> storGrayOpened, v -> storGrayOpened = v, false);
                 f.section("Was");
                 f.toggle("Truhen und Fässer", () -> storChests, v -> storChests = v, true);
@@ -57,7 +57,7 @@ final class RenderScreens {
             case "Hole Esp" -> new ModuleScreen(parent, module, f -> {
                 f.description("Zeigt sichere 1x1-Löcher zum Hineinstellen.");
                 f.section("Allgemein");
-                f.slider("Reichweite (Chunks)", 1, 12, () -> holeEspChunks, v -> holeEspChunks = v, 6);
+                f.slider("Reichweite (Chunks)", 1, 32, () -> holeEspChunks, v -> holeEspChunks = v, 6);
                 f.toggle("Nur Löcher aus Obsidian und Grundgestein", () -> holeOnlySafe, v -> holeOnlySafe = v, false);
                 f.note("Grün = ganz aus Grundgestein (am sichersten), gelb = Obsidian oder ähnlich fest, blau = andere "
                         + "Blöcke, die Explosionen nicht standhalten.");
@@ -66,19 +66,19 @@ final class RenderScreens {
             case "Void Esp" -> new ModuleScreen(parent, module, f -> {
                 f.description("Zeigt L\u00f6cher, durch die man in die Leere f\u00e4llt.");
                 f.section("Allgemein");
-                f.slider("Reichweite (Chunks)", 1, 12, () -> voidEspChunks, v -> voidEspChunks = v, 6);
+                f.slider("Reichweite (Chunks)", 1, 32, () -> voidEspChunks, v -> voidEspChunks = v, 6);
                 f.footer(() -> voidEsp, v -> voidEsp = v);
             });
             case "City Esp" -> new ModuleScreen(parent, module, f -> {
                 f.description("Hebt Blöcke rund um Gegner hervor (PvP).");
                 f.section("Allgemein");
-                f.slider("Reichweite (Chunks)", 1, 32, () -> cityEspChunks, v -> cityEspChunks = v, 6);
+                f.slider("Reichweite (Chunks)", 1, 64, () -> cityEspChunks, v -> cityEspChunks = v, 6);
                 f.footer(() -> cityEsp, v -> cityEsp = v);
             });
             case "Tunnel Esp" -> new ModuleScreen(parent, module, f -> {
                 f.description("Hebt gegrabene 1x2-G\u00e4nge hervor.");
                 f.section("Allgemein");
-                f.slider("Reichweite (Chunks)", 1, 12, () -> tunnelEspChunks, v -> tunnelEspChunks = v, 6);
+                f.slider("Reichweite (Chunks)", 1, 32, () -> tunnelEspChunks, v -> tunnelEspChunks = v, 6);
                 f.footer(() -> tunnelEsp, v -> tunnelEsp = v);
             });
             case "Tracers" -> new ModuleScreen(parent, module, f -> {
@@ -87,7 +87,7 @@ final class RenderScreens {
                 f.toggle("Spieler", () -> tracersPlayers, v -> tracersPlayers = v, true);
                 f.toggle("Mobs", () -> tracersMobs, v -> tracersMobs = v, false);
                 f.toggle("Items", () -> tracersItems, v -> tracersItems = v, false);
-                f.slider("Reichweite (Chunks)", 1, 32, () -> tracersChunks, v -> tracersChunks = v, 6);
+                f.slider("Reichweite (Chunks)", 1, 64, () -> tracersChunks, v -> tracersChunks = v, 6);
                 f.section("Aussehen");
                 f.toggle("Farbe nach Entfernung (rot = nah)", () -> tracersByDistance, v -> tracersByDistance = v, false);
                 f.toggle("Freunde ausblenden", () -> tracersNoFriends, v -> tracersNoFriends = v, false);
@@ -100,8 +100,8 @@ final class RenderScreens {
                 f.toggle("Rüstung und Items in den Händen", () -> nametagsArmor, v -> nametagsArmor = v, true);
                 f.toggle("Entfernung zeigen", () -> nametagsDistance, v -> nametagsDistance = v, false);
                 f.toggle("Ping zeigen", () -> nametagsPing, v -> nametagsPing = v, false);
-                f.slider("Größe (%)", 50, 200, () -> nametagsSize, v -> nametagsSize = v, 100);
-                f.slider("Reichweite (Chunks)", 1, 32, () -> nametagsChunks, v -> nametagsChunks = v, 6);
+                f.slider("Größe (%)", 50, 1000, () -> nametagsSize, v -> nametagsSize = v, 100);
+                f.slider("Reichweite (Chunks)", 1, 64, () -> nametagsChunks, v -> nametagsChunks = v, 6);
                 f.footer(() -> nametags, v -> nametags = v);
             });
             case "Entity Owner" -> new ModuleScreen(parent, module, f -> {
@@ -109,13 +109,13 @@ final class RenderScreens {
                 f.section("Allgemein");
                 f.toggle("Zahme Tiere", () -> ownerAnimals, v -> ownerAnimals = v, true);
                 f.toggle("Geschosse", () -> ownerProjectiles, v -> ownerProjectiles = v, true);
-                f.slider("Reichweite (Chunks)", 1, 32, () -> ownerChunks, v -> ownerChunks = v, 6);
+                f.slider("Reichweite (Chunks)", 1, 64, () -> ownerChunks, v -> ownerChunks = v, 6);
                 f.footer(() -> entityOwner, v -> entityOwner = v);
             });
             case "Item Esp" -> new ModuleScreen(parent, module, f -> {
                 f.description("Rahmt am Boden liegende Items ein.");
                 f.section("Allgemein");
-                f.slider("Reichweite (Chunks)", 1, 32, () -> itemHighlightChunks, v -> itemHighlightChunks = v, 6);
+                f.slider("Reichweite (Chunks)", 1, 64, () -> itemHighlightChunks, v -> itemHighlightChunks = v, 6);
                 f.toggle("Nur wertvolle Items", () -> itemValuable, v -> itemValuable = v, false);
                 f.toggle("Name und Anzahl zeigen", () -> itemNames, v -> itemNames = v, true);
                 f.note("Wertvoll: alles Verzauberte, Diamant- und Netherit-Sachen, Antiker Schrott, Totems, Elytren, "
@@ -155,26 +155,26 @@ final class RenderScreens {
             case "Trail" -> new ModuleScreen(parent, module, f -> {
                 f.description("Zieht eine Linie hinter dir her.");
                 f.section("Allgemein");
-                f.slider("Länge", 20, 300, () -> trailLength, v -> trailLength = v, 80);
+                f.slider("Länge", 20, 3000, () -> trailLength, v -> trailLength = v, 80);
                 f.footer(() -> trail, v -> trail = v);
             });
             case "Breadcrumbs" -> new ModuleScreen(parent, module, f -> {
                 f.description("Punkte entlang deines Wegs.");
                 f.section("Allgemein");
-                f.slider("Länge", 40, 500, () -> breadcrumbsLength, v -> breadcrumbsLength = v, 200);
+                f.slider("Länge", 40, 5000, () -> breadcrumbsLength, v -> breadcrumbsLength = v, 200);
                 f.footer(() -> breadcrumbs, v -> breadcrumbs = v);
             });
             case "Trajectories" -> new ModuleScreen(parent, module, f -> {
                 f.description("Zeigt die Flugbahn von B\u00f6gen und Wurfobjekten.");
                 f.section("Allgemein");
-                f.slider("L\u00e4nge (Schritte)", 20, 200, () -> trajSteps, v -> trajSteps = v, 80);
+                f.slider("L\u00e4nge (Schritte)", 20, 1000, () -> trajSteps, v -> trajSteps = v, 80);
                 f.toggle("Aufprall markieren", () -> trajLanding, v -> trajLanding = v, true);
                 f.footer(() -> trajectories, v -> trajectories = v);
             });
             case "Light Overlay" -> new ModuleScreen(parent, module, f -> {
                 f.description("Markiert dunkle Blöcke, auf denen Mobs spawnen.");
                 f.section("Allgemein");
-                f.slider("Reichweite (Chunks)", 1, 12, () -> lightOverlayChunks, v -> lightOverlayChunks = v, 6);
+                f.slider("Reichweite (Chunks)", 1, 32, () -> lightOverlayChunks, v -> lightOverlayChunks = v, 6);
                 f.footer(() -> lightOverlay, v -> lightOverlay = v);
             });
             case "Break Indicators" -> new ModuleScreen(parent, module, f -> {
@@ -188,13 +188,14 @@ final class RenderScreens {
                 f.description("Macht alles hell.");
                 f.section("Allgemein");
                 f.choice("Modus", FULLBRIGHT_MODES, () -> fullbrightMode, v -> fullbrightMode = v, 0);
-                f.slider("Gamma (%) [nur Gamma-Modus]", 100, 1600, () -> fullbrightGamma, v -> fullbrightGamma = v, 1000);
+                f.slider("Gamma (%) [nur Gamma-Modus]", 100, 10000, () -> fullbrightGamma, v -> fullbrightGamma = v, 1000);
                 f.footer(() -> fullbright, v -> fullbright = v);
             });
             case "Time Changer" -> new ModuleScreen(parent, module, f -> {
                 f.description("Ändert die Tageszeit (nur bei dir).\nServer setzt sie oft zurück.");
                 f.section("Allgemein");
-                f.slider("Zeit", 0, 23000, () -> timeChangerValue, v -> timeChangerValue = v, 6000);
+                f.slider("Zeit", 0, 215999, () -> timeChangerValue, v -> timeChangerValue = v, 6000);
+                f.note("Ab 24000 legst du auch die Mondphase fest: je 24000 eine weiter (24000 bis 47999 = Vollmond).");
                 f.toggle("Wetter immer klar", () -> timeClearWeather, v -> timeClearWeather = v, false);
                 f.note("Regen und Gewitter siehst nur du nicht mehr - auf dem Server regnet es trotzdem.");
                 f.footer(() -> timeChanger, v -> timeChanger = v);
@@ -202,7 +203,7 @@ final class RenderScreens {
             case "Camera Tweaks" -> new ModuleScreen(parent, module, f -> {
                 f.description("Kamera in der 3rd-Person-Ansicht.");
                 f.section("Allgemein");
-                f.slider("Abstand", 2, 16, () -> cameraDistance, v -> cameraDistance = v, 4);
+                f.slider("Abstand", 2, 100, () -> cameraDistance, v -> cameraDistance = v, 4);
                 f.toggle("Durch Blöcke", () -> cameraNoClip, v -> cameraNoClip = v, true);
                 f.footer(() -> cameraTweaks, v -> cameraTweaks = v);
             });
@@ -213,7 +214,7 @@ final class RenderScreens {
                 f.section("Kamera");
                 f.toggle("3rd Person (schr\u00e4g von der Seite)", () -> freeLookThird, v -> freeLookThird = v, true);
                 f.slider("Winkel zur Seite", 0, 180, () -> freeLookAngle, v -> freeLookAngle = v, 50);
-                f.slider("Neigung", 0, 80, () -> freeLookPitch, v -> freeLookPitch = v, 25);
+                f.slider("Neigung", 0, 90, () -> freeLookPitch, v -> freeLookPitch = v, 25);
                 f.toggle("Schwenkt mit der Laufrichtung", () -> freeLookFollow, v -> freeLookFollow = v, true);
                 f.note("0\u00b0 = genau hinter dir, 90\u00b0 = von der Seite. Den Abstand stellst du bei Camera Tweaks ein.");
                 f.footer(() -> freeLook, v -> {
@@ -224,7 +225,7 @@ final class RenderScreens {
             case "Freecam" -> new ModuleScreen(parent, module, f -> {
                 f.description("Kamera frei bewegen und dir selbst zuschauen.\nLaufen-Tasten, Springen = hoch, Schleichen = runter,\nSprinten = doppelt so schnell.");
                 f.section("Allgemein");
-                f.slider("Tempo (Bl\u00f6cke/s)", 2, 40, () -> freecamSpeed, v -> freecamSpeed = v, 10);
+                f.slider("Tempo (Bl\u00f6cke/s)", 2, 200, () -> freecamSpeed, v -> freecamSpeed = v, 10);
                 f.toggle("Klicks sperren", () -> freecamBlockClicks, v -> freecamBlockClicks = v, true);
                 f.note("Dein K\u00f6rper h\u00f6rt nicht auf deine Tasten und die Maus, aber jedes Modul steuert ihn "
                         + "weiter: Auto Fish, Rohstoff-Farm, Debris Miner, Tunnel Miner, Auto Eat und alle anderen. So "
@@ -255,11 +256,11 @@ final class RenderScreens {
             case "Hand View" -> new ModuleScreen(parent, module, f -> {
                 f.description("Verschiebt und skaliert deine Hand (Ego-Sicht).");
                 f.section("Position");
-                f.slider("Seitlich", -100, 100, () -> handX, v -> handX = v, 0);
-                f.slider("H\u00f6he", -100, 100, () -> handY, v -> handY = v, 0);
-                f.slider("Tiefe", -100, 100, () -> handZ, v -> handZ = v, 0);
+                f.slider("Seitlich", -500, 500, () -> handX, v -> handX = v, 0);
+                f.slider("H\u00f6he", -500, 500, () -> handY, v -> handY = v, 0);
+                f.slider("Tiefe", -500, 500, () -> handZ, v -> handZ = v, 0);
                 f.section("Gr\u00f6\u00dfe");
-                f.slider("Gr\u00f6\u00dfe (%)", 30, 200, () -> handScale, v -> handScale = v, 100);
+                f.slider("Gr\u00f6\u00dfe (%)", 30, 500, () -> handScale, v -> handScale = v, 100);
                 f.footer(() -> handView, v -> handView = v);
             });
             case "Chams" -> new ModuleScreen(parent, module, f -> {
@@ -269,7 +270,7 @@ final class RenderScreens {
                 f.toggle("Mobs", () -> chamsMobs, v -> chamsMobs = v, true);
                 f.toggle("Nur hinter W\u00e4nden", () -> chamsHiddenOnly, v -> chamsHiddenOnly = v, false);
                 f.section("Darstellung");
-                f.slider("Reichweite (Chunks)", 1, 32, () -> chamsChunks, v -> chamsChunks = v, 6);
+                f.slider("Reichweite (Chunks)", 1, 64, () -> chamsChunks, v -> chamsChunks = v, 6);
                 f.slider("Deckkraft (%)", 5, 100, () -> chamsAlpha, v -> chamsAlpha = v, 45);
                 f.footer(() -> chams, v -> chams = v);
             });
@@ -288,7 +289,7 @@ final class RenderScreens {
                 f.toggle("Kohle", () -> wallCoal, v -> wallCoal = v, false);
                 f.toggle("Netherquarz", () -> wallQuartz, v -> wallQuartz = v, false);
                 f.section("Suche");
-                f.slider("Reichweite (Chunks)", 1, 12, () -> wallHackChunks, v -> wallHackChunks = v, 6);
+                f.slider("Reichweite (Chunks)", 1, 32, () -> wallHackChunks, v -> wallHackChunks = v, 6);
                 f.toggle("Leistungs-Modus (für schwache PCs)", () -> perfMode, v -> perfMode = v, false);
                 f.note("Leistungs-Modus: Erze, die zusammenliegen, werden ein großer Kasten - viel weniger zu "
                         + "zeichnen. Er gilt für alle Block-Anzeigen (auch unter Menü → Design anpassen).");
@@ -322,7 +323,7 @@ final class RenderScreens {
             case "Blur" -> new ModuleScreen(parent, module, f -> {
                 f.description("Dunkler Hintergrund bei offenem Men\u00fc.\n(Vereinfacht, kein echter Weichzeichner.)");
                 f.section("Allgemein");
-                f.slider("St\u00e4rke", 0, 200, () -> blurStrength, v -> blurStrength = v, 100);
+                f.slider("St\u00e4rke", 0, 1000, () -> blurStrength, v -> blurStrength = v, 100);
                 f.footer(() -> blur, v -> blur = v);
             });
             case "Better Tab" -> flagScreen(parent, module, "Eigene Spielerliste beim Halten von Tab:\nalle Namen mit Ping in Millisekunden.",
@@ -330,7 +331,7 @@ final class RenderScreens {
             case "Pop Chams" -> new ModuleScreen(parent, module, f -> {
                 f.description("Zeigt einen verblassenden Geist, wenn\njemand ein Totem verbraucht.");
                 f.section("Allgemein");
-                f.slider("Dauer (s)", 1, 10, () -> popDuration, v -> popDuration = v, 3);
+                f.slider("Dauer (s)", 1, 60, () -> popDuration, v -> popDuration = v, 3);
                 f.toggle("Meldung im Chat", () -> popChat, v -> popChat = v, true);
                 f.toggle("Auch eigene", () -> popSelf, v -> popSelf = v, false);
                 f.footer(() -> popChams, v -> popChams = v);
@@ -381,13 +382,13 @@ final class PlayerScreens {
             case "Air Place" -> new ModuleScreen(parent, module, f -> {
                 f.description("Setzt Blöcke in die Luft, wenn du\nmit Rechtsklick ins Leere zielst.");
                 f.section("Allgemein");
-                f.slider("Abstand (Blöcke)", 1, 5, () -> airPlaceRange, v -> airPlaceRange = v, 4);
+                f.slider("Abstand (Blöcke)", 1, 20, () -> airPlaceRange, v -> airPlaceRange = v, 4);
                 f.footer(() -> airPlace, v -> airPlace = v);
             });
             case "Anti Afk" -> new ModuleScreen(parent, module, f -> {
                 f.description("Bewegt dich regelmäßig, damit der\nServer dich nicht wegen AFK kickt.");
                 f.section("Allgemein");
-                f.slider("Abstand (s)", 3, 120, () -> antiAfkInterval, v -> antiAfkInterval = v, 15);
+                f.slider("Abstand (s)", 3, 1200, () -> antiAfkInterval, v -> antiAfkInterval = v, 15);
                 f.toggle("Springen", () -> antiAfkJump, v -> antiAfkJump = v, true);
                 f.toggle("Schlagen", () -> antiAfkSwing, v -> antiAfkSwing = v, true);
                 f.toggle("Drehen", () -> antiAfkTurn, v -> antiAfkTurn = v, true);
@@ -406,7 +407,7 @@ final class PlayerScreens {
                 f.slider("Essen bei Hunger ≤", 1, 19, () -> autoEatHunger, v -> autoEatHunger = v, 14);
                 f.toggle("Goldäpfel erlauben", () -> autoEatGapples, v -> autoEatGapples = v, false);
                 f.toggle("Essen aus dem Inventar holen", () -> autoEatFetch, v -> autoEatFetch = v, true);
-                f.slider("Auch essen bei Leben ≤ (0 = aus)", 0, 19, () -> autoEatHealth, v -> autoEatHealth = v, 0);
+                f.slider("Auch essen bei Leben ≤ (0 = aus)", 0, 40, () -> autoEatHealth, v -> autoEatHealth = v, 0);
                 f.toggle("Nicht im Kampf essen", () -> autoEatNoCombat, v -> autoEatNoCombat = v, false);
                 f.note("Mit fast vollem Hunger heilt man schneller - deshalb kann er auch bei wenig Leben essen. "
                         + "Kampf heißt: du hast in den letzten 5 Sekunden geschlagen oder Schaden bekommen. "
@@ -420,8 +421,8 @@ final class PlayerScreens {
                 f.note("Hast du die Angel in der Hand und sie ist nicht ausgeworfen, wirft er sie nach der Pause "
                         + "selbst aus (aus der zweiten Hand nur, wenn die Haupthand leer ist). Landet der Haken an "
                         + "Land, holt er ihn ein und wirft noch mal, höchstens dreimal hintereinander.");
-                f.slider("Neu auswerfen nach (Ticks)", 1, 40, () -> autoFishDelay, v -> autoFishDelay = v, 10);
-                f.slider("Neu werfen, wenn so lange nichts beißt (Sekunden, 0 = aus)", 0, 120,
+                f.slider("Neu auswerfen nach (Ticks)", 1, 400, () -> autoFishDelay, v -> autoFishDelay = v, 10);
+                f.slider("Neu werfen, wenn so lange nichts beißt (Sekunden, 0 = aus)", 0, 1200,
                         () -> autoFishRecast, v -> autoFishRecast = v, 45);
                 f.toggle("Angel wechseln, bevor sie kaputtgeht", () -> autoFishSwap, v -> autoFishSwap = v, true);
                 f.note("Bei nur noch 5 Einsätzen nimmt er eine andere Angel aus dem Inventar. Gibt es keine, hört er "
@@ -461,7 +462,7 @@ final class PlayerScreens {
             case "Auto Gap" -> new ModuleScreen(parent, module, f -> {
                 f.description("Isst einen Goldapfel, wenn das Leben\nniedrig ist.");
                 f.section("Allgemein");
-                f.slider("Leben ≤ (2 = 1 Herz)", 2, 19, () -> autoGapHealth, v -> autoGapHealth = v, 10);
+                f.slider("Leben ≤ (2 = 1 Herz)", 2, 40, () -> autoGapHealth, v -> autoGapHealth = v, 10);
                 f.choice("Reihenfolge", GAP_ORDER, () -> autoGapOrder, v -> autoGapOrder = v, 0);
                 f.toggle("Beim Brennen verzauberten Goldapfel essen", () -> autoGapFire, v -> autoGapFire = v, false);
                 f.note("Nur verzauberte Goldäpfel geben Feuerschutz - deshalb isst er beim Brennen nur die, und nur, "
@@ -485,7 +486,7 @@ final class PlayerScreens {
             case "Auto Respawn" -> new ModuleScreen(parent, module, f -> {
                 f.description("Klickt nach dem Tod automatisch auf\n„Wiederbeleben“.");
                 f.section("Allgemein");
-                f.slider("Verzögerung (Ticks)", 0, 100, () -> autoRespawnDelay, v -> autoRespawnDelay = v, 10);
+                f.slider("Verzögerung (Ticks)", 0, 1000, () -> autoRespawnDelay, v -> autoRespawnDelay = v, 10);
                 f.text("Danach senden", () -> autoRespawnCommand, v -> autoRespawnCommand = v, "", 120, () -> "/home");
                 f.note("Zum Beispiel /home oder /kit. Er sendet es 2 Sekunden nach dem Wiederbeleben. Leer = nichts.");
                 f.footer(() -> autoRespawn, v -> autoRespawn = v);
@@ -510,27 +511,27 @@ final class PlayerScreens {
             case "Exp Thrower" -> new ModuleScreen(parent, module, f -> {
                 f.description("Wirft XP-Flaschen aus der Hotbar\nauf deine Füße.");
                 f.section("Allgemein");
-                f.slider("Abstand (Ticks)", 1, 20, () -> expThrowerDelay, v -> expThrowerDelay = v, 2);
+                f.slider("Abstand (Ticks)", 1, 200, () -> expThrowerDelay, v -> expThrowerDelay = v, 2);
                 f.footer(() -> expThrower, v -> expThrower = v);
             });
             case "Fake Player" -> new ModuleScreen(parent, module, f -> {
                 f.description("Erzeugt eine Kopie von dir an deiner\nStelle (nur bei dir sichtbar).\n\u00c4nderungen gelten beim n\u00e4chsten Einschalten.");
                 f.section("Allgemein");
                 f.text("Name", () -> fakeName, v -> fakeName = v, "FakePlayer");
-                f.slider("Leben", 1, 20, () -> fakeHealth, v -> fakeHealth = v, 20);
+                f.slider("Leben", 1, 1024, () -> fakeHealth, v -> fakeHealth = v, 20);
                 f.toggle("Inventar kopieren", () -> fakeCopyInv, v -> fakeCopyInv = v, true);
                 f.footer(() -> fakePlayer, v -> fakePlayer = v);
             });
             case "Fast Use" -> new ModuleScreen(parent, module, f -> {
                 f.description("Benutzt Items und setzt Blöcke schneller\n(normal 4 Ticks Pause).");
                 f.section("Allgemein");
-                f.slider("Pause (Ticks)", 0, 3, () -> fastUseDelay, v -> fastUseDelay = v, 0);
+                f.slider("Pause (Ticks)", 0, 20, () -> fastUseDelay, v -> fastUseDelay = v, 0);
                 f.footer(() -> fastUse, v -> fastUse = v);
             });
             case "Ghost Hand" -> new ModuleScreen(parent, module, f -> {
                 f.description("\u00d6ffnet Kisten und \u00e4hnliches durch W\u00e4nde\n(Rechtsklick ohne Block in der Hand).");
                 f.section("Allgemein");
-                f.slider("Reichweite (Bl\u00f6cke)", 2, 6, () -> ghostHandRange, v -> ghostHandRange = v, 4);
+                f.slider("Reichweite (Bl\u00f6cke)", 2, 30, () -> ghostHandRange, v -> ghostHandRange = v, 4);
                 f.footer(() -> ghostHand, v -> ghostHand = v);
             });
             case "Middle Click Extra" -> new ModuleScreen(parent, module, f -> {
@@ -597,8 +598,8 @@ final class PlayerScreens {
             case "Reach" -> new ModuleScreen(parent, module, f -> {
                 f.description("Größere Reichweite (normal 4,5 / 3).\nServer begrenzen das oft.");
                 f.section("Allgemein");
-                f.slider("Blöcke", 3, 10, () -> reachBlocks, v -> reachBlocks = v, 5);
-                f.slider("Wesen", 3, 8, () -> reachEntities, v -> reachEntities = v, 4);
+                f.slider("Blöcke", 3, 100, () -> reachBlocks, v -> reachBlocks = v, 5);
+                f.slider("Wesen", 3, 100, () -> reachEntities, v -> reachEntities = v, 4);
                 f.footer(() -> reach, v -> reach = v);
             });
             case "Rotation" -> new ModuleScreen(parent, module, f -> {
@@ -613,7 +614,7 @@ final class PlayerScreens {
             case "Speed Mine" -> new ModuleScreen(parent, module, f -> {
                 f.description("Baut schneller ab. Über ~140 % lehnen\nviele Server den Abbau ab.");
                 f.section("Allgemein");
-                f.slider("Tempo (%)", 100, 300, () -> speedMinePercent, v -> speedMinePercent = v, 130);
+                f.slider("Tempo (%)", 100, 1000, () -> speedMinePercent, v -> speedMinePercent = v, 130);
                 f.footer(() -> speedMine, v -> speedMine = v);
             });
             default -> null;

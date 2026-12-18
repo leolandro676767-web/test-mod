@@ -1362,7 +1362,7 @@ public final class WorldMods {
             java.util.function.Consumer<Boolean> set) {
         f.section("Fremde Spieler");
         f.toggle("Pause, wenn ein Spieler in der Nähe ist, der kein Freund ist", get, set, false);
-        f.slider("Abstand (Blöcke)", 8, 128, () -> strangerRange, v -> strangerRange = v, 32);
+        f.slider("Abstand (Blöcke)", 8, 1024, () -> strangerRange, v -> strangerRange = v, 32);
         f.note("Freunde (Menü → Freunde) zählen nicht. Der Abstand gilt für Nuker, Auto Farm und Baum-Fäller "
                 + "zusammen.");
     }
@@ -2260,8 +2260,8 @@ public final class WorldMods {
         return switch (module) {
             case "Auto Farm" -> new ModuleScreen(parent, module, f -> {
                 f.description("Erntet alles Reife um dich herum und pflanzt gleich wieder neu.");
-                f.slider("Umkreis (Blöcke)", 1, 6, () -> farmRadius, v -> farmRadius = v, 4);
-                f.slider("Pro Tick", 1, 8, () -> farmPerTick, v -> farmPerTick = v, 3);
+                f.slider("Umkreis (Blöcke)", 1, 16, () -> farmRadius, v -> farmRadius = v, 4);
+                f.slider("Pro Tick", 1, 40, () -> farmPerTick, v -> farmPerTick = v, 3);
                 f.section("Pflanzen");
                 f.toggle("Wieder einpflanzen", () -> farmReplant, v -> farmReplant = v, true);
                 f.toggle("Auch leeren Ackerboden bepflanzen", () -> farmFillEmpty, v -> farmFillEmpty = v, false);
@@ -2283,8 +2283,8 @@ public final class WorldMods {
                 f.wideButton("Blöcke wählen (" + nukerBlocks.size() + ")", false,
                         () -> Minecraft.getInstance().gui.setScreen(new PickerScreen(Minecraft.getInstance().gui.screen(),
                                 "Nuker: Blöcke", PickerScreen.Kind.BLOCK, PickerScreen.ofSet(nukerBlocks), null, null)));
-                f.slider("Umkreis (Blöcke)", 1, 6, () -> nukerRadius, v -> nukerRadius = v, 4);
-                f.slider("Sofort abbaubare pro Tick", 1, 10, () -> nukerPerTick, v -> nukerPerTick = v, 4);
+                f.slider("Umkreis (Blöcke)", 1, 16, () -> nukerRadius, v -> nukerRadius = v, 4);
+                f.slider("Sofort abbaubare pro Tick", 1, 100, () -> nukerPerTick, v -> nukerPerTick = v, 4);
                 f.toggle("Nichts unter deinen Füßen", () -> nukerKeepFloor, v -> nukerKeepFloor = v, true);
                 f.toggle("Von oben nach unten", () -> nukerTopDown, v -> nukerTopDown = v, true);
                 f.toggle("Bestes Werkzeug nehmen", () -> nukerTool, v -> nukerTool = v, true);
@@ -2301,7 +2301,7 @@ public final class WorldMods {
                         () -> Minecraft.getInstance().gui.setScreen(new PickerScreen(Minecraft.getInstance().gui.screen(),
                                 "Chest Stealer: Items", PickerScreen.Kind.ITEM, PickerScreen.ofSet(stealItems), null,
                                 null)));
-                f.slider("Pause zwischen zwei Griffen (Ticks)", 0, 10, () -> stealDelay, v -> stealDelay = v, 2);
+                f.slider("Pause zwischen zwei Griffen (Ticks)", 0, 100, () -> stealDelay, v -> stealDelay = v, 2);
                 f.toggle("Etwas zufällig (wirkt menschlicher)", () -> stealRandom, v -> stealRandom = v, true);
                 f.toggle("Danach schließen", () -> stealClose, v -> stealClose = v, true);
                 f.toggle("Nur Truhen, Fässer und Shulker-Kisten", () -> stealOnlyChests, v -> stealOnlyChests = v, true);
@@ -2325,10 +2325,10 @@ public final class WorldMods {
             });
             case "Auto Light" -> new ModuleScreen(parent, module, f -> {
                 f.description("Setzt Fackeln überall dort, wo es so dunkel ist, dass Monster entstehen können.");
-                f.slider("Umkreis (Blöcke)", 1, 5, () -> lightRadius, v -> lightRadius = v, 4);
-                f.slider("Pause zwischen zwei Fackeln (Ticks)", 1, 20, () -> lightDelay, v -> lightDelay = v, 5);
+                f.slider("Umkreis (Blöcke)", 1, 16, () -> lightRadius, v -> lightRadius = v, 4);
+                f.slider("Pause zwischen zwei Fackeln (Ticks)", 1, 200, () -> lightDelay, v -> lightDelay = v, 5);
                 f.toggle("Auch draußen (nachts)", () -> lightOutside, v -> lightOutside = v, false);
-                f.slider("Fackel bis Lichtstufe", 0, 11, () -> lightLevel, v -> lightLevel = v, 0);
+                f.slider("Fackel bis Lichtstufe", 0, 15, () -> lightLevel, v -> lightLevel = v, 0);
                 f.note("Fackeln müssen in der Hotbar sein. Bei Lichtstufe 0 setzt er nur dort eine, wo noch gar kein "
                         + "Licht ist - so reichen wenige Fackeln für eine ganze Höhle, und Monster entstehen nur dort. "
                         + "Höher = mehr Fackeln, zum Beispiel für hellere Gänge.");
@@ -2336,8 +2336,8 @@ public final class WorldMods {
             });
             case "Bonemeal Aura" -> new ModuleScreen(parent, module, f -> {
                 f.description("Düngt Pflanzen und Setzlinge um dich herum mit Knochenmehl aus der Hotbar.");
-                f.slider("Umkreis (Blöcke)", 1, 5, () -> bmRadius, v -> bmRadius = v, 4);
-                f.slider("Pause (Ticks)", 0, 10, () -> bmDelay, v -> bmDelay = v, 2);
+                f.slider("Umkreis (Blöcke)", 1, 16, () -> bmRadius, v -> bmRadius = v, 4);
+                f.slider("Pause (Ticks)", 0, 100, () -> bmDelay, v -> bmDelay = v, 2);
                 f.toggle("Nur Felder, Setzlinge und Beeren", () -> bmOnlyCrops, v -> bmOnlyCrops = v, true);
                 f.note("Ohne „Nur Felder“ düngt er auch Gras - dann wachsen dort überall Blumen.");
                 f.footer(() -> bonemeal, v -> bonemeal = v);
@@ -2368,7 +2368,7 @@ public final class WorldMods {
                 f.toggle("Essen", () -> smeltFood, v -> smeltFood = v, true);
                 f.toggle("Sand, Bruchstein, Ton und Co.", () -> smeltOther, v -> smeltOther = v, false);
                 f.toggle("Nur Kohle als Brennstoff", () -> smeltOnlyCoal, v -> smeltOnlyCoal = v, true);
-                f.slider("Pause zwischen zwei Griffen (Ticks)", 0, 10, () -> smeltDelay, v -> smeltDelay = v, 2);
+                f.slider("Pause zwischen zwei Griffen (Ticks)", 0, 100, () -> smeltDelay, v -> smeltDelay = v, 2);
                 f.toggle("Danach schließen", () -> smeltClose, v -> smeltClose = v, false);
                 f.note("Der Schmelzofen bekommt nur Erze, der Räucherofen nur Essen. Ohne „Nur Kohle“ verbrennt er "
                         + "auch Bretter und Stöcke, aber nie Werkzeuge oder Eimer.");
@@ -2377,7 +2377,7 @@ public final class WorldMods {
             case "Holz entrinden" -> new ModuleScreen(parent, module, f -> {
                 f.description("Nimmt Stämme aus den Kisten in der Nähe, entrindet sie mit der Axt und legt sie wieder "
                         + "zurück – immer ein Inventar voll, bis in keiner Kiste mehr Holz zum Entrinden liegt.");
-                f.slider("Kisten im Umkreis (Blöcke)", 4, 32, () -> stripRange, v -> stripRange = v, 16);
+                f.slider("Kisten im Umkreis (Blöcke)", 4, 64, () -> stripRange, v -> stripRange = v, 16);
                 f.wideButton(Lang.t("Holzsorten") + ": " + (stripItems.isEmpty() ? Lang.t("alle")
                         : TestClient.blocksName(stripBlocks())), false,
                         () -> Minecraft.getInstance().gui.setScreen(new PickerScreen(Minecraft.getInstance().gui.screen(),

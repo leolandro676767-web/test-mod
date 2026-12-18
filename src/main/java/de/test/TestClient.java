@@ -118,6 +118,11 @@ public class TestClient implements ClientModInitializer {
     static String gotoResult;
     /** Swarm "Folgen": beim Ankommen nichts in den Chat schreiben (sonst jede Sekunde "Ziel erreicht"). */
     static boolean quietGoto;
+    /** Wer das Laufen zu Koordinaten gestartet hat: 0 sonst (z.B. Rohstoff-Farm), BY_MODULE, BY_SWARM. */
+    static int gotoBy;
+    static final int BY_MODULE = 1;
+    static final int BY_SWARM = 2;
+    static final int BY_LOOT = 3;                 // nach dem Tod zu den Sachen (Pickup.Loot)
     private static String lastLine = "";            // was die Statuszeile zuletzt gezeigt hat
     private static long lastLineAt;
 
@@ -125,7 +130,7 @@ public class TestClient implements ClientModInitializer {
     static String recentLine(long now) {
         return now - lastLineAt <= 3000L ? lastLine : "";
     }
-    private static final long MAX_AREA_VOLUME = 50000L;
+    private static final long MAX_AREA_VOLUME = 500_000L;
     private static int minX, minY, minZ, maxX, maxY, maxZ;
     private static BlockPos areaTarget = null;
     /** Ziel, zu dem der Walker gerade laeuft (Bereich/Block-Modus). */
@@ -410,7 +415,7 @@ public class TestClient implements ClientModInitializer {
         }
         long volume = (long) (Math.abs((long) ax2 - ax1) + 1) * (Math.abs((long) ay2 - ay1) + 1)
                 * (Math.abs((long) az2 - az1) + 1);
-        if (volume > MAX_AREA_VOLUME) return "Zu gro\u00df (max. 50000 Bl\u00f6cke)";
+        if (volume > MAX_AREA_VOLUME) return "Zu gro\u00df (max. 500000 Bl\u00f6cke)";
         return null;
     }
 
@@ -482,6 +487,23 @@ public class TestClient implements ClientModInitializer {
         return beginGoto(mc);
     }
 
+    /** Wie beginGoto, aber zu x/y/z, ohne das eingetragene Ziel (gx/gy/gz) zu aendern. Fehler oder null. */
+    static String beginGotoTo(Minecraft mc, int x, int y, int z) {
+        int ox = gx;
+        int oy = gy;
+        int oz = gz;
+        gx = x;
+        gy = y;
+        gz = z;
+        try {
+            return beginGoto(mc);
+        } finally {
+            gx = ox;
+            gy = oy;
+            gz = oz;
+        }
+    }
+
     /** Zu den Koordinaten gx/gy/gz laufen (Rohstoff-Farm "Zu Koordinaten" und Swarm). Fehler oder null. */
     static String beginGoto(Minecraft mc) {
         if (mc.player == null || mc.level == null) return "Nicht im Spiel";
@@ -494,6 +516,7 @@ public class TestClient implements ClientModInitializer {
         gotoMode = true;
         gotoResult = null;
         quietGoto = false;
+        gotoBy = 0;
         skipped.clear();
         hopeless.clear();
         badObstacles.clear();

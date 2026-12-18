@@ -1018,7 +1018,7 @@ public final class CombatMods {
                 f.toggle("Tiere", () -> trigPassive, v -> trigPassive = v, false);
                 f.section("Takt");
                 f.slider("Abklingzeit abwarten (%)", 50, 100, () -> trigCooldown, v -> trigCooldown = v, 100);
-                f.slider("Zufällige Verzögerung (Ticks)", 0, 6, () -> trigDelay, v -> trigDelay = v, 2);
+                f.slider("Zufällige Verzögerung (Ticks)", 0, 40, () -> trigDelay, v -> trigDelay = v, 2);
                 f.toggle("Kritische Treffer (in der Luft erst beim Fallen)", () -> trigCrits, v -> trigCrits = v, false);
                 f.toggle("Nur mit Waffe in der Hand", () -> trigOnlyWeapon, v -> trigOnlyWeapon = v, false);
                 f.note("Freunde, Spieler im Kreativmodus und Dorfbewohner schlägt er nie.");
@@ -1038,14 +1038,14 @@ public final class CombatMods {
                 f.description("Setzt End-Kristalle auf Obsidian oder Grundgestein neben dem Gegner und zündet "
                         + "sie sofort. Er rechnet vorher aus, wie viel Schaden der Gegner und du selbst bekommt.");
                 f.section("Schaden");
-                f.slider("Mindestens beim Gegner (Leben)", 1, 20, () -> caMinDamage, v -> caMinDamage = v, 6);
-                f.slider("Höchstens bei dir (Leben)", 0, 20, () -> caMaxSelf, v -> caMaxSelf = v, 8);
+                f.slider("Mindestens beim Gegner (Leben)", 1, 40, () -> caMinDamage, v -> caMinDamage = v, 6);
+                f.slider("Höchstens bei dir (Leben)", 0, 40, () -> caMaxSelf, v -> caMaxSelf = v, 8);
                 f.toggle("Nie so viel, dass du stirbst", () -> caAntiSuicide, v -> caAntiSuicide = v, true);
                 f.section("Reichweite und Takt");
-                f.slider("Reichweite (Zehntel-Blöcke)", 30, 60, () -> caRange, v -> caRange = v, 45);
-                f.slider("Gegner bis (Zehntel-Blöcke)", 40, 160, () -> caTargetRange, v -> caTargetRange = v, 100);
-                f.slider("Setzen alle (Ticks)", 0, 10, () -> caPlaceDelay, v -> caPlaceDelay = v, 2);
-                f.slider("Zünden alle (Ticks)", 0, 10, () -> caBreakDelay, v -> caBreakDelay = v, 2);
+                f.slider("Reichweite (Zehntel-Blöcke)", 30, 300, () -> caRange, v -> caRange = v, 45);
+                f.slider("Gegner bis (Zehntel-Blöcke)", 40, 800, () -> caTargetRange, v -> caTargetRange = v, 100);
+                f.slider("Setzen alle (Ticks)", 0, 100, () -> caPlaceDelay, v -> caPlaceDelay = v, 2);
+                f.slider("Zünden alle (Ticks)", 0, 100, () -> caBreakDelay, v -> caBreakDelay = v, 2);
                 f.section("Allgemein");
                 f.toggle("Kristalle setzen", () -> caPlace, v -> caPlace = v, true);
                 f.toggle("Kristalle zünden", () -> caBreak, v -> caBreak = v, true);
@@ -1061,21 +1061,21 @@ public final class CombatMods {
                 f.description("Setzt Obsidian rund um deine Füße - Kristalle neben dir können dir dann kaum "
                         + "noch etwas anhaben.");
                 f.choice("Blöcke", SUR_BLOCKS, () -> surBlocks, v -> surBlocks = v, 0);
-                f.slider("Blöcke pro Tick", 1, 8, () -> surPerTick, v -> surPerTick = v, 4);
+                f.slider("Blöcke pro Tick", 1, 40, () -> surPerTick, v -> surPerTick = v, 4);
                 f.toggle("In die Blockmitte stellen", () -> surCenter, v -> surCenter = v, true);
                 f.toggle("Auch unter die Füße", () -> surFloor, v -> surFloor = v, true);
                 f.toggle("Ausschalten, wenn du dich bewegst", () -> surDisableMove, v -> surDisableMove = v, true);
                 f.toggle("Nur, wenn ein Gegner in der Nähe ist", () -> surOnlyEnemy, v -> surOnlyEnemy = v, false);
-                f.slider("Gegner bis (Blöcke)", 3, 16, () -> surEnemyRange, v -> surEnemyRange = v, 8);
+                f.slider("Gegner bis (Blöcke)", 3, 64, () -> surEnemyRange, v -> surEnemyRange = v, 8);
                 f.note("Die Blöcke müssen in der Hotbar sein; deine Auswahl bleibt, wie sie war.");
                 f.footer(() -> surround, v -> surround = v);
             });
             case "Aim Assist" -> new ModuleScreen(parent, module, f -> {
                 f.description("Dreht deinen Blick sanft zum Gegner, der am nächsten am Fadenkreuz ist. Schlagen "
                         + "musst du selbst.");
-                f.slider("Tempo (Grad/s)", 20, 360, () -> aimSpeed, v -> aimSpeed = v, 120);
-                f.slider("Reichweite (Zehntel-Blöcke)", 20, 80, () -> aimRange, v -> aimRange = v, 45);
-                f.slider("Blickfeld (Grad)", 10, 180, () -> aimFov, v -> aimFov = v, 60);
+                f.slider("Tempo (Grad/s)", 20, 3600, () -> aimSpeed, v -> aimSpeed = v, 120);
+                f.slider("Reichweite (Zehntel-Blöcke)", 20, 400, () -> aimRange, v -> aimRange = v, 45);
+                f.slider("Blickfeld (Grad)", 10, 360, () -> aimFov, v -> aimFov = v, 60);
                 f.toggle("Nur, solange du die Angriffstaste hältst", () -> aimOnlyClick, v -> aimOnlyClick = v, false);
                 f.toggle("Auch hoch und runter", () -> aimVertical, v -> aimVertical = v, true);
                 f.toggle("Auch durch Wände", () -> aimWalls, v -> aimWalls = v, false);
@@ -1088,9 +1088,9 @@ public final class CombatMods {
             case "Bow Aimbot" -> new ModuleScreen(parent, module, f -> {
                 f.description("Solange du den Bogen spannst, zielt er auf den Gegner - mit Fallkurve und Vorhalten. "
                         + "Loslassen musst du selbst.");
-                f.slider("Reichweite (Blöcke)", 10, 100, () -> bowRange, v -> bowRange = v, 60);
+                f.slider("Reichweite (Blöcke)", 10, 500, () -> bowRange, v -> bowRange = v, 60);
                 f.slider("Blickfeld (Grad)", 20, 360, () -> bowFov, v -> bowFov = v, 90);
-                f.slider("Tempo (Grad/s)", 90, 1440, () -> bowSpeed, v -> bowSpeed = v, 540);
+                f.slider("Tempo (Grad/s)", 90, 7200, () -> bowSpeed, v -> bowSpeed = v, 540);
                 f.toggle("Vorhalten, wenn das Ziel läuft", () -> bowPredict, v -> bowPredict = v, true);
                 f.toggle("Auch beim Dreizack", () -> bowTrident, v -> bowTrident = v, true);
                 f.section("Ziele");
@@ -1103,8 +1103,8 @@ public final class CombatMods {
             });
             case "Auto Trap" -> new ModuleScreen(parent, module, f -> {
                 f.description("Sperrt den nächsten Gegner in Obsidian ein.");
-                f.slider("Reichweite (Zehntel-Blöcke)", 30, 60, () -> trapRange, v -> trapRange = v, 45);
-                f.slider("Blöcke pro Tick", 1, 8, () -> trapPerTick, v -> trapPerTick = v, 3);
+                f.slider("Reichweite (Zehntel-Blöcke)", 30, 300, () -> trapRange, v -> trapRange = v, 45);
+                f.slider("Blöcke pro Tick", 1, 40, () -> trapPerTick, v -> trapPerTick = v, 3);
                 f.toggle("Ganz einsperren (mit Decke)", () -> trapFull, v -> trapFull = v, true);
                 f.toggle("Auch Bruchstein & Co. benutzen", () -> trapBuildBlocks, v -> trapBuildBlocks = v, false);
                 f.toggle("Auch Monster", () -> trapMonsters, v -> trapMonsters = v, false);
@@ -1113,7 +1113,7 @@ public final class CombatMods {
             });
             case "Hitboxes" -> new ModuleScreen(parent, module, f -> {
                 f.description("Gegner sind beim Anvisieren etwas größer - du triffst leichter.");
-                f.slider("Größer um (Zehntel-Blöcke)", 1, 10, () -> hitboxSize, v -> hitboxSize = v, 3);
+                f.slider("Größer um (Zehntel-Blöcke)", 1, 100, () -> hitboxSize, v -> hitboxSize = v, 3);
                 f.toggle("Spieler", () -> hbPlayers, v -> hbPlayers = v, true);
                 f.toggle("Monster", () -> hbHostile, v -> hbHostile = v, true);
                 f.toggle("Tiere", () -> hbPassive, v -> hbPassive = v, false);
@@ -1122,8 +1122,8 @@ public final class CombatMods {
             });
             case "Auto Pot" -> new ModuleScreen(parent, module, f -> {
                 f.description("Wirft bei wenig Leben einen Heil-Wurftrank aus der Hotbar unter dich.");
-                f.slider("Bei Leben unter (2 = 1 Herz)", 2, 19, () -> potHealth, v -> potHealth = v, 10);
-                f.slider("Pause zwischen zwei Tränken (Ticks)", 4, 40, () -> potDelay, v -> potDelay = v, 10);
+                f.slider("Bei Leben unter (2 = 1 Herz)", 2, 40, () -> potHealth, v -> potHealth = v, 10);
+                f.slider("Pause zwischen zwei Tränken (Ticks)", 4, 400, () -> potDelay, v -> potDelay = v, 10);
                 f.toggle("Auch Stärke, Tempo und Feuerschutz erneuern", () -> potBuffs, v -> potBuffs = v, false);
                 f.note("Nur Wurftränke aus der Hotbar. Wirkungen wirft er neu, sobald sie fehlen oder in 3 Sekunden "
                         + "ablaufen. Heilen geht immer vor. Dein Blick springt dafür nur ganz kurz nach unten.");
@@ -1131,8 +1131,8 @@ public final class CombatMods {
             });
             case "Auto Web" -> new ModuleScreen(parent, module, f -> {
                 f.description("Setzt Spinnennetze auf Gegner in deiner Nähe - sie kommen dann kaum noch weg.");
-                f.slider("Reichweite (Zehntel-Blöcke)", 30, 60, () -> webRange, v -> webRange = v, 45);
-                f.slider("Pause (Ticks)", 1, 40, () -> webDelay, v -> webDelay = v, 10);
+                f.slider("Reichweite (Zehntel-Blöcke)", 30, 300, () -> webRange, v -> webRange = v, 45);
+                f.slider("Pause (Ticks)", 1, 400, () -> webDelay, v -> webDelay = v, 10);
                 f.toggle("Auch auf Kopfhöhe", () -> webHead, v -> webHead = v, false);
                 f.toggle("Auch Monster", () -> webMonsters, v -> webMonsters = v, false);
                 f.note("Spinnennetze in die Hotbar. Freunde und dich selbst spinnt er nie ein.");
@@ -1141,10 +1141,10 @@ public final class CombatMods {
             case "Hole Filler" -> new ModuleScreen(parent, module, f -> {
                 f.description("Füllt Löcher (1x1, ringsum Obsidian) in deiner Nähe - Gegner können sich dann nicht "
                         + "vor Kristallen verstecken.");
-                f.slider("Reichweite (Zehntel-Blöcke)", 30, 60, () -> hfRange, v -> hfRange = v, 45);
-                f.slider("Blöcke pro Tick", 1, 4, () -> hfPerTick, v -> hfPerTick = v, 2);
+                f.slider("Reichweite (Zehntel-Blöcke)", 30, 300, () -> hfRange, v -> hfRange = v, 45);
+                f.slider("Blöcke pro Tick", 1, 20, () -> hfPerTick, v -> hfPerTick = v, 2);
                 f.toggle("Nur Löcher in der Nähe von Gegnern", () -> hfNearEnemy, v -> hfNearEnemy = v, true);
-                f.slider("So nah am Gegner (Blöcke)", 1, 6, () -> hfEnemyDist, v -> hfEnemyDist = v, 3);
+                f.slider("So nah am Gegner (Blöcke)", 1, 30, () -> hfEnemyDist, v -> hfEnemyDist = v, 3);
                 f.toggle("Nur Obsidian- und Grundgestein-Löcher", () -> hfOnlySafe, v -> hfOnlySafe = v, true);
                 f.toggle("Auch Bruchstein & Co. benutzen", () -> hfBuildBlocks, v -> hfBuildBlocks = v, false);
                 f.note("Das Loch, in dem du selbst stehst, lässt er frei.");

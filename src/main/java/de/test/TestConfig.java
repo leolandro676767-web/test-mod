@@ -192,7 +192,7 @@ public final class TestConfig {
         Movement.parkourLead = Math.max(1, Math.min(16, num(p, "parkourLead", Movement.parkourLead)));
         Movement.safeWalkDist = Math.max(1, Math.min(64, num(p, "safeWalkDist", Movement.safeWalkDist)));
         Movement.slippy = bool(p, "slippy", Movement.slippy);
-        Movement.slippyAmount = Math.max(60, Math.min(99, num(p, "slippyAmount", Movement.slippyAmount)));
+        Movement.slippyAmount = Math.max(60, Math.min(100, num(p, "slippyAmount", Movement.slippyAmount)));
         Movement.sneak = bool(p, "sneak", Movement.sneak);
         Movement.speed = bool(p, "speed", Movement.speed);
         Movement.speedBps = Math.max(4, Math.min(10000, num(p, "speedBps", Movement.speedBps)));

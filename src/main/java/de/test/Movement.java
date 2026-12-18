@@ -534,7 +534,7 @@ public final class Movement {
         return new ModuleScreen(parent, "Slippy", f -> {
             f.description("Jeder Boden fühlt sich rutschig an wie Eis.");
             f.section("Allgemein");
-            f.slider("Rutschigkeit (%)", 60, 99, () -> slippyAmount, v -> slippyAmount = v, 98);
+            f.slider("Rutschigkeit (%)", 60, 100, () -> slippyAmount, v -> slippyAmount = v, 98);
             f.footer(() -> slippy, v -> slippy = v);
         });
     }
@@ -552,7 +552,7 @@ public final class Movement {
         return new ModuleScreen(parent, "Speed", f -> {
             f.description("Läuft schneller in die gedrückte Richtung.");
             f.section("Allgemein");
-            f.slider("Tempo (Blöcke/s)", 4, 30, () -> speedBps, v -> speedBps = v, 9);
+            f.slider("Tempo (Blöcke/s)", 4, 150, () -> speedBps, v -> speedBps = v, 9);
             f.toggle("Nur am Boden", () -> speedGroundOnly, v -> speedGroundOnly = v, true);
             f.toggle("Auto-Springen", () -> speedAutoJump, v -> speedAutoJump = v, false);
             f.toggle("Aus in Wasser, Lava und Spinnweben", () -> speedPauseLiquid, v -> speedPauseLiquid = v, true);
@@ -565,7 +565,7 @@ public final class Movement {
         return new ModuleScreen(parent, "Spider", f -> {
             f.description("Klettert an Wänden hoch, wenn man\ndagegen läuft.");
             f.section("Allgemein");
-            f.slider("Klettertempo", 1, 10, () -> spiderSpeed, v -> spiderSpeed = v, 4);
+            f.slider("Klettertempo", 1, 50, () -> spiderSpeed, v -> spiderSpeed = v, 4);
             f.footer(() -> spider, v -> spider = v);
         });
     }
@@ -583,7 +583,7 @@ public final class Movement {
         return new ModuleScreen(parent, "Step", f -> {
             f.description("Steigt höhere Stufen ohne Springen hoch.");
             f.section("Allgemein");
-            f.slider("Höhe (Blöcke)", 1, 5, () -> stepHeight, v -> stepHeight = v, 1);
+            f.slider("Höhe (Blöcke)", 1, 32, () -> stepHeight, v -> stepHeight = v, 1);
             f.toggle("Beim Schleichen aus", () -> stepSneakOff, v -> stepSneakOff = v, true);
             f.footer(() -> step, v -> step = v);
         });
@@ -593,7 +593,7 @@ public final class Movement {
         return new ModuleScreen(parent, "Trident Boost", f -> {
             f.description("Verstärkt den Schub von Dreizacken\nmit Sog (Riptide).");
             f.section("Allgemein");
-            f.slider("Stärke (%)", 100, 500, () -> tridentPower, v -> tridentPower = v, 200);
+            f.slider("Stärke (%)", 100, 2500, () -> tridentPower, v -> tridentPower = v, 200);
             f.footer(() -> trident, v -> trident = v);
         });
     }
@@ -602,7 +602,7 @@ public final class Movement {
         return new ModuleScreen(parent, "High Jump", f -> {
             f.description("Springt h\u00f6her. Achtung: Fallschaden,\nam besten mit No Fall.");
             f.section("Allgemein");
-            f.slider("Sprungh\u00f6he (Bl\u00f6cke)", 2, 10, () -> highJumpHeight, v -> highJumpHeight = v, 3);
+            f.slider("Sprungh\u00f6he (Bl\u00f6cke)", 2, 100, () -> highJumpHeight, v -> highJumpHeight = v, 3);
             f.footer(() -> highJump, v -> highJump = v);
         });
     }
@@ -620,7 +620,7 @@ public final class Movement {
         return new ModuleScreen(parent, "Long Jump", f -> {
             f.description("Springt beim Laufen weiter.");
             f.section("Allgemein");
-            f.slider("Weite (%)", 110, 500, () -> longJumpPower, v -> longJumpPower = v, 250);
+            f.slider("Weite (%)", 110, 2500, () -> longJumpPower, v -> longJumpPower = v, 250);
             f.footer(() -> longJump, v -> longJump = v);
         });
     }
@@ -629,7 +629,7 @@ public final class Movement {
         return new ModuleScreen(parent, "No Fall", f -> {
             f.description("Verhindert Fallschaden.\nWirkt nicht beim Elytra-Fliegen.");
             f.section("Allgemein");
-            f.slider("Ab Fallh\u00f6he (Bl\u00f6cke)", 2, 255, () -> noFallHeight, v -> noFallHeight = v, 3);
+            f.slider("Ab Fallh\u00f6he (Bl\u00f6cke)", 2, 1000, () -> noFallHeight, v -> noFallHeight = v, 3);
             f.footer(() -> noFall, v -> noFall = v);
         });
     }
@@ -643,7 +643,7 @@ public final class Movement {
             f.toggle("Bogen / Armbrust", () -> noSlowBow, v -> noSlowBow = v, true);
             f.toggle("Sonstige", () -> noSlowOther, v -> noSlowOther = v, true);
             f.section("Tempo");
-            f.slider("Tempo (%)", 30, 100, () -> noSlowPercent, v -> noSlowPercent = v, 100);
+            f.slider("Tempo (%)", 30, 300, () -> noSlowPercent, v -> noSlowPercent = v, 100);
             f.footer(() -> noSlow, v -> noSlow = v);
         });
     }
@@ -652,7 +652,7 @@ public final class Movement {
         return new ModuleScreen(parent, "Parkour", f -> {
             f.description("Springt automatisch an der Blockkante.");
             f.section("Allgemein");
-            f.slider("Vorlauf (Ticks)", 1, 4, () -> parkourLead, v -> parkourLead = v, 1);
+            f.slider("Vorlauf (Ticks)", 1, 16, () -> parkourLead, v -> parkourLead = v, 1);
             f.toggle("Nur beim Sprinten", () -> parkourSprintOnly, v -> parkourSprintOnly = v, false);
             f.footer(() -> parkour, v -> parkour = v);
         });
@@ -662,7 +662,7 @@ public final class Movement {
         return new ModuleScreen(parent, "Safe Walk", f -> {
             f.description("Schleicht automatisch an Kanten,\ndamit man nicht herunterf\u00e4llt.");
             f.section("Allgemein");
-            f.slider("Abstand zur Kante (x0,1)", 1, 8, () -> safeWalkDist, v -> safeWalkDist = v, 4);
+            f.slider("Abstand zur Kante (x0,1)", 1, 64, () -> safeWalkDist, v -> safeWalkDist = v, 4);
             f.toggle("Beim Springen aus", () -> safeWalkNotJumping, v -> safeWalkNotJumping = v, true);
             f.footer(() -> safeWalk, v -> safeWalk = v);
         });
@@ -673,7 +673,7 @@ public final class Movement {
             f.description("Setzt beim Laufen Bl\u00f6cke unter die F\u00fc\u00dfe.\nNimmt Bl\u00f6cke aus der Hotbar.");
             f.section("Allgemein");
             f.toggle("Nach unten schauen", () -> scaffoldLook, v -> scaffoldLook = v, true);
-            f.slider("Bl\u00f6cke pro Tick", 1, 3, () -> scaffoldPerTick, v -> scaffoldPerTick = v, 1);
+            f.slider("Bl\u00f6cke pro Tick", 1, 16, () -> scaffoldPerTick, v -> scaffoldPerTick = v, 1);
             f.toggle("Turm (Leertaste halten: gerade nach oben bauen)", () -> scaffoldTower,
                     v -> scaffoldTower = v, false);
             f.wideButton("Nie benutzen (" + scaffoldSkip.size() + ")", false,

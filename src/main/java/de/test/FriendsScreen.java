@@ -71,7 +71,7 @@ public class FriendsScreen extends Form {
         section("Bedienung");
         toggle("Mittelklick auf Spieler: hinzufügen oder entfernen", () -> Friends.middleClick,
                 v -> Friends.middleClick = v, true);
-        slider("Mittelklick-Reichweite (Chunks)", 1, 16, () -> Friends.middleClickChunks,
+        slider("Mittelklick-Reichweite (Chunks)", 1, 64, () -> Friends.middleClickChunks,
                 v -> Friends.middleClickChunks = v, 6);
         toggle("Melden, wenn ein Freund online oder offline geht", () -> Friends.notifyOnline,
                 v -> Friends.notifyOnline = v, true);
@@ -453,7 +453,7 @@ class EspScreen extends Form {
         section("Darstellung");
         toggle("Umriss", () -> Esp.box, v -> Esp.box = v, true);
         choice("Umriss-Stil", Render3D.STYLES, () -> RenderMods.outlineStyle, v -> RenderMods.outlineStyle = v, 2);
-        slider("Scan-Tempo", 1, 10, () -> RenderMods.outlineScanSpeed, v -> RenderMods.outlineScanSpeed = v, 4);
+        slider("Scan-Tempo", 1, 50, () -> RenderMods.outlineScanSpeed, v -> RenderMods.outlineScanSpeed = v, 4);
         toggle("Welle", () -> RenderMods.outlineWave, v -> RenderMods.outlineWave = v, true);
         toggle("Leistungs-Modus (für schwache PCs)", () -> RenderMods.perfMode, v -> RenderMods.perfMode = v, false);
         toggle("Linien", () -> Esp.tracers, v -> Esp.tracers = v, false);
@@ -466,8 +466,8 @@ class EspScreen extends Form {
         hex("Bl\u00f6cke", () -> Esp.colBlock, v -> Esp.colBlock = v);
 
         section("Reichweite");
-        slider("Reichweite (Chunks)", 1, 32, () -> Esp.rangeChunks, v -> Esp.rangeChunks = v, 6);
-        slider("Block-Reichweite (Chunks)", 1, 12, () -> Esp.blockChunks, v -> {
+        slider("Reichweite (Chunks)", 1, 64, () -> Esp.rangeChunks, v -> Esp.rangeChunks = v, 6);
+        slider("Block-Reichweite (Chunks)", 1, 32, () -> Esp.blockChunks, v -> {
             Esp.blockChunks = v;
             Esp.rescan();
         }, 6);

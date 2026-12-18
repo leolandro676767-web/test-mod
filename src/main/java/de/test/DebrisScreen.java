@@ -37,7 +37,7 @@ public class DebrisScreen extends Form {
         toggle("Nach Umwegen zurück auf die Achse", () -> DebrisMiner.returnAxis, v -> DebrisMiner.returnAxis = v,
                 true);
         toggle("Netherrack und Gestein wegwerfen", () -> DebrisMiner.dropJunk, v -> DebrisMiner.dropJunk = v, true);
-        slider("Netherrack behalten (Stapel)", 0, 9, () -> DebrisMiner.keepNetherrack,
+        slider("Netherrack behalten (Stapel)", 0, 27, () -> DebrisMiner.keepNetherrack,
                 v -> DebrisMiner.keepNetherrack = v, 1);
         note("Ohne „Erst auf die Ziel-Höhe gehen“ gräbt er auf der Höhe, auf der du gerade stehst. Ohne "
                 + "„Löcher im Boden zubauen“ weicht er Löchern aus. Weggeworfen wird nach hinten, damit er es nicht "
@@ -78,8 +78,8 @@ public class DebrisScreen extends Form {
                 + "für Block.");
 
         section("Abbau");
-        slider("Scan-Verzögerung (Ticks)", 0, 20, () -> DebrisMiner.scanDelay, v -> DebrisMiner.scanDelay = v, 3);
-        slider("Scan-Radius (Blöcke)", 1, 3, () -> DebrisMiner.scanRadius, v -> DebrisMiner.scanRadius = v, 2);
+        slider("Scan-Verzögerung (Ticks)", 0, 200, () -> DebrisMiner.scanDelay, v -> DebrisMiner.scanDelay = v, 3);
+        slider("Scan-Radius (Blöcke)", 1, 8, () -> DebrisMiner.scanRadius, v -> DebrisMiner.scanRadius = v, 2);
         toggle("Nur echte Erze (gegen Anti-Xray-Tarnung)", () -> DebrisMiner.onlyExposed,
                 v -> DebrisMiner.onlyExposed = v, true);
         toggle("Ganze Ader abbauen", () -> DebrisMiner.veinMine, v -> DebrisMiner.veinMine = v, true);
@@ -97,8 +97,8 @@ public class DebrisScreen extends Form {
 
         section("Einsammeln");
         toggle("Gedropptes Debris einsammeln", () -> DebrisMiner.collect, v -> DebrisMiner.collect = v, true);
-        slider("Suchradius (Blöcke)", 2, 16, () -> DebrisMiner.collectRadius, v -> DebrisMiner.collectRadius = v, 8);
-        slider("Max. Wartezeit (s)", 2, 60, () -> DebrisMiner.collectTimeout,
+        slider("Suchradius (Blöcke)", 2, 64, () -> DebrisMiner.collectRadius, v -> DebrisMiner.collectRadius = v, 8);
+        slider("Max. Wartezeit (s)", 2, 600, () -> DebrisMiner.collectTimeout,
                 v -> DebrisMiner.collectTimeout = v, 10);
         toggle("Hoch liegende Items herunterholen", () -> DebrisMiner.collectHigh, v -> DebrisMiner.collectHigh = v,
                 true);
@@ -112,7 +112,7 @@ public class DebrisScreen extends Form {
 
         section("Lava");
         toggle("Lava-Schutz", () -> DebrisMiner.lavaAvoid, v -> DebrisMiner.lavaAvoid = v, true);
-        slider("Sicherheitsabstand (Blöcke)", 1, 6, () -> DebrisMiner.lavaDistance,
+        slider("Sicherheitsabstand (Blöcke)", 1, 16, () -> DebrisMiner.lavaDistance,
                 v -> DebrisMiner.lavaDistance = v, 3);
         choice("Verhalten", DebrisMiner.LAVA_MODES, () -> DebrisMiner.lavaMode, v -> DebrisMiner.lavaMode = v, 0);
         toggle("Zurücklaufen, wenn es seitlich nicht weitergeht", () -> DebrisMiner.lavaBacktrack,
@@ -142,8 +142,8 @@ public class DebrisScreen extends Form {
         section("Werkzeugschutz");
         toggle("Werkzeugschutz", () -> DebrisMiner.toolGuard, v -> DebrisMiner.toolGuard = v, true);
         choice("Grenze in", DebrisMiner.TOOL_UNITS, () -> DebrisMiner.toolUnit, v -> DebrisMiner.toolUnit = v, 0);
-        slider("Grenze (%)", 1, 50, () -> DebrisMiner.toolPercent, v -> DebrisMiner.toolPercent = v, 5);
-        slider("Grenze (Punkte)", 1, 300, () -> DebrisMiner.toolPoints, v -> DebrisMiner.toolPoints = v, 60);
+        slider("Grenze (%)", 1, 99, () -> DebrisMiner.toolPercent, v -> DebrisMiner.toolPercent = v, 5);
+        slider("Grenze (Punkte)", 1, 3000, () -> DebrisMiner.toolPoints, v -> DebrisMiner.toolPoints = v, 60);
         toggle("Automatisch wechseln", () -> DebrisMiner.toolSwitch, v -> DebrisMiner.toolSwitch = v, true);
         toggle("Warnton", () -> DebrisMiner.toolSound, v -> DebrisMiner.toolSound = v, true);
         toggle("Warnung im Bild", () -> DebrisMiner.toolToast, v -> DebrisMiner.toolToast = v, true);
@@ -156,7 +156,7 @@ public class DebrisScreen extends Form {
 
         section("Spieler in der Nähe");
         toggle("Verbindung trennen (Auto-Log)", () -> DebrisMiner.playerLog, v -> DebrisMiner.playerLog = v, true);
-        slider("Reichweite in Chunks (0 = ganze Sichtweite)", 0, 32, () -> DebrisMiner.playerChunks,
+        slider("Reichweite in Chunks (0 = ganze Sichtweite)", 0, 64, () -> DebrisMiner.playerChunks,
                 v -> DebrisMiner.playerChunks = v, 6);
         toggle("Freundesliste des Clients mitbenutzen", () -> DebrisMiner.useFriends,
                 v -> DebrisMiner.useFriends = v, true);
@@ -167,7 +167,7 @@ public class DebrisScreen extends Form {
 
         section("Totem");
         toggle("Nach Totem trennen (Auto-Log)", () -> DebrisMiner.totemLog, v -> DebrisMiner.totemLog = v, true);
-        slider("Verzögerung (Ticks, 0 = sofort)", 0, 100, () -> DebrisMiner.totemDelay,
+        slider("Verzögerung (Ticks, 0 = sofort)", 0, 1000, () -> DebrisMiner.totemDelay,
                 v -> DebrisMiner.totemDelay = v, 0);
         toggle("Ignorieren, solange noch ein Totem da ist", () -> DebrisMiner.totemIgnoreSpare,
                 v -> DebrisMiner.totemIgnoreSpare = v, false);
@@ -183,13 +183,13 @@ public class DebrisScreen extends Form {
                 256, () -> "/home debris");
         choice("Was einlagern", DebrisMiner.STORE_WHAT, () -> DebrisMiner.storeWhat, v -> DebrisMiner.storeWhat = v,
                 0);
-        slider("Schon ab so viel Debris (0 = wenn voll)", 0, 64, () -> DebrisMiner.storeAt,
+        slider("Schon ab so viel Debris (0 = wenn voll)", 0, 2304, () -> DebrisMiner.storeAt,
                 v -> DebrisMiner.storeAt = v, 0);
-        slider("Kisten im Umkreis (Blöcke)", 4, 32, () -> DebrisMiner.storeRange, v -> DebrisMiner.storeRange = v,
+        slider("Kisten im Umkreis (Blöcke)", 4, 64, () -> DebrisMiner.storeRange, v -> DebrisMiner.storeRange = v,
                 16);
-        slider("Pause zwischen Befehlen (Sekunden)", 1, 10, () -> DebrisMiner.storeCmdDelay,
+        slider("Pause zwischen Befehlen (Sekunden)", 1, 120, () -> DebrisMiner.storeCmdDelay,
                 v -> DebrisMiner.storeCmdDelay = v, 2);
-        slider("Auf den Teleport warten (Sekunden)", 5, 60, () -> DebrisMiner.storeTpWait,
+        slider("Auf den Teleport warten (Sekunden)", 5, 600, () -> DebrisMiner.storeTpWait,
                 v -> DebrisMiner.storeTpWait = v, 20);
         toggle("Nach dem Tod aufstehen und weitermachen", () -> DebrisMiner.storeDeath,
                 v -> DebrisMiner.storeDeath = v, true);
@@ -208,13 +208,13 @@ public class DebrisScreen extends Form {
                 () -> "/home");
         presets("Schnellwahl", DebrisMiner.HOME_PRESETS, () -> DebrisMiner.homeCommand,
                 v -> DebrisMiner.homeCommand = v);
-        slider("Pause zwischen mehreren Befehlen (Ticks)", 0, 200, () -> DebrisMiner.homeCmdDelay,
+        slider("Pause zwischen mehreren Befehlen (Ticks)", 0, 2000, () -> DebrisMiner.homeCmdDelay,
                 v -> DebrisMiner.homeCmdDelay = v, 20);
         note("Der Befehl ist frei wählbar, z.B. /home, /home farm, /spawn oder /warp shop - der / am Anfang ist "
                 + "egal. Mehrere Befehle mit ; trennen (z.B. /spawn; /afk), dazwischen wartet er die Pause "
                 + "(20 Ticks = 1 Sekunde). Danach hält der Debris Miner an.");
         toggle("Bei wenig Leben", () -> DebrisMiner.homeLowHp, v -> DebrisMiner.homeLowHp = v, true);
-        slider("Leben ≤ (Herzen)", 1, 10, () -> DebrisMiner.homeHearts, v -> DebrisMiner.homeHearts = v, 4);
+        slider("Leben ≤ (Herzen)", 1, 20, () -> DebrisMiner.homeHearts, v -> DebrisMiner.homeHearts = v, 4);
         triggerCommand("Befehl bei wenig Leben", () -> DebrisMiner.homeCmdLowHp, v -> DebrisMiner.homeCmdLowHp = v);
         toggle("Bei vollem Inventar", () -> DebrisMiner.homeFull, v -> DebrisMiner.homeFull = v, true);
         triggerCommand("Befehl bei vollem Inventar", () -> DebrisMiner.homeCmdFull, v -> DebrisMiner.homeCmdFull = v);
@@ -336,14 +336,14 @@ class TunnelScreen extends Form {
 
         section("Einsammeln");
         toggle("Liegengebliebene Items einsammeln", () -> TunnelMiner.collect, v -> TunnelMiner.collect = v, true);
-        slider("Umkreis (Blöcke)", 2, 16, () -> TunnelMiner.collectRadius, v -> TunnelMiner.collectRadius = v, 8);
+        slider("Umkreis (Blöcke)", 2, 64, () -> TunnelMiner.collectRadius, v -> TunnelMiner.collectRadius = v, 8);
         note("Was beim Abbauen vor ihm herausfällt, nimmt er beim Weitergehen mit. Bleibt etwas neben oder hinter "
                 + "ihm liegen (z.B. Erz aus der Wand), geht er kurz hin und dann zurück in den Tunnel. Nur eigene "
                 + "Items, und kein Gestein, das er sowieso wegwirft.");
 
         section("Inventar");
         toggle("Gestein wegwerfen", () -> TunnelMiner.dropJunk, v -> TunnelMiner.dropJunk = v, true);
-        slider("Baublöcke behalten (Stapel)", 0, 9, () -> TunnelMiner.keepBlocks, v -> TunnelMiner.keepBlocks = v, 1);
+        slider("Baublöcke behalten (Stapel)", 0, 27, () -> TunnelMiner.keepBlocks, v -> TunnelMiner.keepBlocks = v, 1);
         toggle("Automatisch essen", () -> TunnelMiner.autoEat, v -> TunnelMiner.autoEat = v, true);
         slider("Essen bei Hunger", 1, 19, () -> TunnelMiner.eatHunger, v -> TunnelMiner.eatHunger = v, 14);
         toggle("Goldäpfel nicht essen", () -> TunnelMiner.keepGapples, v -> TunnelMiner.keepGapples = v, true);
@@ -359,11 +359,11 @@ class TunnelScreen extends Form {
                 () -> "/delhome tunnel; /sethome tunnel; /home lager");
         text("Zurück zum Abbau", () -> TunnelMiner.storeToMine, v -> TunnelMiner.storeToMine = v, "/home tunnel",
                 256, () -> "/home tunnel");
-        slider("Kisten im Umkreis (Blöcke)", 4, 32, () -> TunnelMiner.storeRange, v -> TunnelMiner.storeRange = v,
+        slider("Kisten im Umkreis (Blöcke)", 4, 64, () -> TunnelMiner.storeRange, v -> TunnelMiner.storeRange = v,
                 16);
-        slider("Pause zwischen Befehlen (Sekunden)", 1, 10, () -> TunnelMiner.storeCmdDelay,
+        slider("Pause zwischen Befehlen (Sekunden)", 1, 120, () -> TunnelMiner.storeCmdDelay,
                 v -> TunnelMiner.storeCmdDelay = v, 2);
-        slider("Auf den Teleport warten (Sekunden)", 5, 60, () -> TunnelMiner.storeTpWait,
+        slider("Auf den Teleport warten (Sekunden)", 5, 600, () -> TunnelMiner.storeTpWait,
                 v -> TunnelMiner.storeTpWait = v, 20);
         toggle("Nach dem Tod aufstehen und weitermachen", () -> TunnelMiner.storeDeath,
                 v -> TunnelMiner.storeDeath = v, true);
@@ -376,13 +376,13 @@ class TunnelScreen extends Form {
 
         section("Werkzeug");
         toggle("Spitzhacke schonen", () -> TunnelMiner.toolGuard, v -> TunnelMiner.toolGuard = v, true);
-        slider("Grenze (% Haltbarkeit)", 1, 50, () -> TunnelMiner.toolPercent, v -> TunnelMiner.toolPercent = v, 5);
+        slider("Grenze (% Haltbarkeit)", 1, 99, () -> TunnelMiner.toolPercent, v -> TunnelMiner.toolPercent = v, 5);
         toggle("Anhalten, wenn keine Spitzhacke mehr da ist", () -> TunnelMiner.toolStop,
                 v -> TunnelMiner.toolStop = v, true);
 
         section("Auto-Log");
         toggle("Bei Spieler in der Nähe trennen", () -> TunnelMiner.playerLog, v -> TunnelMiner.playerLog = v, true);
-        slider("Reichweite in Chunks (0 = ganze Sichtweite)", 0, 32, () -> TunnelMiner.playerChunks,
+        slider("Reichweite in Chunks (0 = ganze Sichtweite)", 0, 64, () -> TunnelMiner.playerChunks,
                 v -> TunnelMiner.playerChunks = v, 6);
         toggle("Freundesliste des Clients mitbenutzen", () -> TunnelMiner.useFriends,
                 v -> TunnelMiner.useFriends = v, true);
@@ -391,7 +391,7 @@ class TunnelScreen extends Form {
         toggle("Nicht starten, wenn schon jemand da ist", () -> TunnelMiner.playerCheckStart,
                 v -> TunnelMiner.playerCheckStart = v, true);
         toggle("Bei wenig Leben trennen", () -> TunnelMiner.healthLog, v -> TunnelMiner.healthLog = v, true);
-        slider("Bei Herzen (oder weniger)", 1, 10, () -> TunnelMiner.logHearts, v -> TunnelMiner.logHearts = v, 4);
+        slider("Bei Herzen (oder weniger)", 1, 20, () -> TunnelMiner.logHearts, v -> TunnelMiner.logHearts = v, 4);
         toggle("Nach einem Totem trennen", () -> TunnelMiner.totemLog, v -> TunnelMiner.totemLog = v, true);
         note("Gilt, solange der Tunnel Miner läuft. Danach verbindet Auto Reconnect nicht von selbst neu. Unabhängig "
                 + "davon gibt es im Menü unter „Welt“ das allgemeine Auto-Logout (immer aktiv, eigene Herzen).");
@@ -432,7 +432,7 @@ class BlockScreen extends Form {
         toggle("Bestes Werkzeug nehmen", () -> TestClient.minerTool, v -> TestClient.minerTool = v, true);
         toggle("Fast kaputte Werkzeuge weglegen", () -> TestClient.minerToolSave,
                 v -> TestClient.minerToolSave = v, true);
-        slider("Weglegen ab Rest-Haltbarkeit (%)", 1, 30, () -> TestClient.minerToolPercent,
+        slider("Weglegen ab Rest-Haltbarkeit (%)", 1, 99, () -> TestClient.minerToolPercent,
                 v -> TestClient.minerToolPercent = v, 5);
         note("Bevor ein Werkzeug kaputtgeht, legt er es aus der Hotbar ins Inventar und nimmt ein anderes – das "
                 + "alte kannst du später reparieren. Braucht ein Block ein Werkzeug und es ist keins mehr da, hält "
@@ -447,7 +447,7 @@ class BlockScreen extends Form {
                 + "Ist Auto Eat an, isst Auto Eat. Essen und bessere Werkzeuge holt er aus dem Inventar, fast "
                 + "kaputte nimmt er nicht. Ist das Inventar voll, fährt die Rohstoff-Farm ins Lager.");
         section("Einsammeln");
-        slider("Umkreis (Blöcke)", 2, 16, () -> TestClient.blockCollectRadius,
+        slider("Umkreis (Blöcke)", 2, 64, () -> TestClient.blockCollectRadius,
                 v -> TestClient.blockCollectRadius = v, 8);
         note("Die Rohstoff-Farm sammelt immer ein: was beim Abbauen ihrer Blöcke herausfällt und was auf ihrer "
                 + "Einlager-Liste steht. Nur ihre eigenen Items, nichts von anderen Spielern.");

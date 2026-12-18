@@ -82,8 +82,8 @@ public final class Esp {
         return pick(colBlock, COLOR_BLOCK);
     }
 
-    private static final int MAX_TARGETS = 250;
-    private static final int MAX_BLOCKS = 400;
+    private static final int MAX_TARGETS = 1000;
+    private static final int MAX_BLOCKS = 2000;
 
     private static final List<BlockPos> foundBlocks = new ArrayList<>();
     private static final ChunkScan SCAN = new ChunkScan(MAX_BLOCKS);

@@ -1398,7 +1398,11 @@ public final class PlayerMods {
                 fake.copyPosition(p);
                 fake.setYHeadRot(p.getYHeadRot());
                 if (fakeCopyInv) fake.getInventory().replaceWith(p.getInventory());
-                fake.setHealth(Math.max(1, Math.min(20, fakeHealth)));
+                // mehr als 20 Leben: erst die Max-Gesundheit hochsetzen (Minecraft erlaubt bis 1024)
+                int hp = Math.max(1, Math.min(1024, fakeHealth));
+                AttributeInstance maxHp = fake.getAttribute(Attributes.MAX_HEALTH);
+                if (maxHp != null && hp > maxHp.getBaseValue()) maxHp.setBaseValue(hp);
+                fake.setHealth(hp);
                 mc.level.addEntity(fake);
             } catch (RuntimeException e) {
                 fake = null;

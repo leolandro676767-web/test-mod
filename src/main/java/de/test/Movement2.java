@@ -354,8 +354,8 @@ public final class Movement2 {
         return new ModuleScreen(parent, "Air Jump", f -> {
             f.description("Springen auch in der Luft.");
             f.section("Allgemein");
-            f.slider("Spr\u00fcnge (0 = unbegrenzt)", 0, 10, () -> airJumpMax, v -> airJumpMax = v, 0);
-            f.slider("Sprungkraft", 20, 100, () -> airJumpPower, v -> airJumpPower = v, 42);
+            f.slider("Spr\u00fcnge (0 = unbegrenzt)", 0, 100, () -> airJumpMax, v -> airJumpMax = v, 0);
+            f.slider("Sprungkraft", 20, 500, () -> airJumpPower, v -> airJumpPower = v, 42);
             f.footer(() -> airJump, v -> airJump = v);
         });
     }
@@ -364,8 +364,8 @@ public final class Movement2 {
         return new ModuleScreen(parent, "Anchor", f -> {
             f.description("Zieht dich in ein 1x1-Loch unter dir.");
             f.section("Allgemein");
-            f.slider("Max. Höhe", 1, 20, () -> anchorHeight, v -> anchorHeight = v, 10);
-            f.slider("Zugkraft (%)", 10, 100, () -> anchorPull, v -> anchorPull = v, 50);
+            f.slider("Max. Höhe", 1, 100, () -> anchorHeight, v -> anchorHeight = v, 10);
+            f.slider("Zugkraft (%)", 10, 500, () -> anchorPull, v -> anchorPull = v, 50);
             f.footer(() -> anchor, v -> anchor = v);
         });
     }
@@ -392,8 +392,8 @@ public final class Movement2 {
         return new ModuleScreen(parent, "Auto Wasp", f -> {
             f.description("Fliegt mit der Elytra automatisch\nzum nächsten Spieler.");
             f.section("Allgemein");
-            f.slider("Reichweite (Chunks)", 1, 32, () -> waspChunks, v -> waspChunks = v, 6);
-            f.slider("Tempo (Blöcke/s)", 5, 80, () -> waspSpeed, v -> waspSpeed = v, 30);
+            f.slider("Reichweite (Chunks)", 1, 64, () -> waspChunks, v -> waspChunks = v, 6);
+            f.slider("Tempo (Blöcke/s)", 5, 400, () -> waspSpeed, v -> waspSpeed = v, 30);
             f.footer(() -> autoWasp, v -> autoWasp = v);
         });
     }
@@ -402,7 +402,7 @@ public final class Movement2 {
         return new ModuleScreen(parent, "Click Tp", f -> {
             f.description("Rechtsklick mit leerer Hand teleportiert\ndich auf den anvisierten Block.");
             f.section("Allgemein");
-            f.slider("Reichweite", 1, 8, () -> clickTpRange, v -> clickTpRange = v, 5);
+            f.slider("Reichweite", 1, 64, () -> clickTpRange, v -> clickTpRange = v, 5);
             f.footer(() -> clickTp, v -> clickTp = v);
         });
     }
@@ -411,8 +411,8 @@ public final class Movement2 {
         return new ModuleScreen(parent, "Elytra Boost", f -> {
             f.description("Beschleunigt beim Elytra-Fliegen\nin Blickrichtung.");
             f.section("Allgemein");
-            f.slider("Stärke", 1, 10, () -> elytraBoostPower, v -> elytraBoostPower = v, 3);
-            f.slider("Max. Tempo (Blöcke/s)", 10, 100, () -> elytraBoostMax, v -> elytraBoostMax = v, 40);
+            f.slider("Stärke", 1, 50, () -> elytraBoostPower, v -> elytraBoostPower = v, 3);
+            f.slider("Max. Tempo (Blöcke/s)", 10, 500, () -> elytraBoostMax, v -> elytraBoostMax = v, 40);
             f.toggle("Nur mit Vorwärts-Taste", () -> elytraBoostKey, v -> elytraBoostKey = v, true);
             f.footer(() -> elytraBoost, v -> elytraBoost = v);
         });
@@ -422,8 +422,8 @@ public final class Movement2 {
         return new ModuleScreen(parent, "Elytra Fly", f -> {
             f.description("Steuert die Elytra frei: Laufen-Tasten,\nSpringen = hoch, Schleichen = runter.");
             f.section("Allgemein");
-            f.slider("Tempo (Blöcke/s)", 5, 60, () -> elytraFlySpeed, v -> elytraFlySpeed = v, 25);
-            f.slider("Hoch/Runter (Blöcke/s)", 2, 30, () -> elytraFlyVertical, v -> elytraFlyVertical = v, 10);
+            f.slider("Tempo (Blöcke/s)", 5, 300, () -> elytraFlySpeed, v -> elytraFlySpeed = v, 25);
+            f.slider("Hoch/Runter (Blöcke/s)", 2, 150, () -> elytraFlyVertical, v -> elytraFlyVertical = v, 10);
             f.footer(() -> elytraFly, v -> elytraFly = v);
         });
     }
@@ -432,7 +432,7 @@ public final class Movement2 {
         return new ModuleScreen(parent, "Entity Control", f -> {
             f.description("Reittiere und Boote fahren schneller\nund in Blickrichtung.");
             f.section("Allgemein");
-            f.slider("Tempo (Blöcke/s)", 4, 40, () -> entitySpeed, v -> entitySpeed = v, 12);
+            f.slider("Tempo (Blöcke/s)", 4, 200, () -> entitySpeed, v -> entitySpeed = v, 12);
             f.footer(() -> entityControl, v -> entityControl = v);
         });
     }
@@ -441,7 +441,7 @@ public final class Movement2 {
         return new ModuleScreen(parent, "Fast Climb", f -> {
             f.description("Klettert Leitern und Ranken schneller.");
             f.section("Allgemein");
-            f.slider("Tempo", 1, 10, () -> fastClimbSpeed, v -> fastClimbSpeed = v, 6);
+            f.slider("Tempo", 1, 50, () -> fastClimbSpeed, v -> fastClimbSpeed = v, 6);
             f.footer(() -> fastClimb, v -> fastClimb = v);
         });
     }
@@ -451,8 +451,8 @@ public final class Movement2 {
             f.description("Fliegen wie im Kreativ-Modus.\nSpringen = hoch, Schleichen = runter.");
             f.section("Allgemein");
             f.choice("Modus", FLIGHT_MODES, () -> flightMode, v -> flightMode = v, 0);
-            f.slider("Tempo (Blöcke/s)", 2, 60, () -> flightSpeed, v -> flightSpeed = v, 11);
-            f.slider("Hoch/Runter (Blöcke/s)", 2, 30, () -> flightVertical, v -> flightVertical = v, 8);
+            f.slider("Tempo (Blöcke/s)", 2, 300, () -> flightSpeed, v -> flightSpeed = v, 11);
+            f.slider("Hoch/Runter (Blöcke/s)", 2, 150, () -> flightVertical, v -> flightVertical = v, 8);
             f.toggle("Anti-Kick", () -> flightAntiKick, v -> flightAntiKick = v, true);
             f.footer(() -> flight, v -> flight = v);
         });

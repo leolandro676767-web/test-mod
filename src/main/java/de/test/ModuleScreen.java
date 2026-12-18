@@ -264,7 +264,7 @@ class KillAuraScreen extends Form {
         toggle("Gezähmte und benannte Tiere auslassen", () -> KillAura.skipPets, v -> KillAura.skipPets = v, true);
         toggle("Unsichtbare auslassen", () -> KillAura.skipInvisible, v -> KillAura.skipInvisible = v, false);
         toggle("Spieler ohne Rüstung auslassen", () -> KillAura.skipNaked, v -> KillAura.skipNaked = v, false);
-        sliderTenths("Reichweite (Blöcke)", 10, 60, () -> KillAura.range, v -> KillAura.range = v, 30);
+        sliderTenths("Reichweite (Blöcke)", 10, 300, () -> KillAura.range, v -> KillAura.range = v, 30);
         toggle("Durch Wände", () -> KillAura.throughWalls, v -> KillAura.throughWalls = v, false);
         slider("Blickfeld (°)", 30, 360, () -> KillAura.fov, v -> KillAura.fov = v, 360);
         choice("Zuerst angreifen", KillAura.PRIORITIES, () -> KillAura.priority, v -> KillAura.priority = v, 0);
@@ -277,8 +277,8 @@ class KillAuraScreen extends Form {
         toggle("Auf die Abklingzeit warten", () -> KillAura.cooldown, v -> KillAura.cooldown = v, true);
         slider("Schlagen ab Abklingzeit (%)", 50, 100, () -> KillAura.cooldownPercent,
                 v -> KillAura.cooldownPercent = v, 100);
-        slider("Schläge pro Sekunde (min)", 1, 20, () -> KillAura.cpsMin, v -> KillAura.cpsMin = v, 8);
-        slider("Schläge pro Sekunde (max)", 1, 20, () -> KillAura.cpsMax, v -> KillAura.cpsMax = v, 12);
+        slider("Schläge pro Sekunde (min)", 1, 100, () -> KillAura.cpsMin, v -> KillAura.cpsMin = v, 8);
+        slider("Schläge pro Sekunde (max)", 1, 100, () -> KillAura.cpsMax, v -> KillAura.cpsMax = v, 12);
         toggle("Kritische Treffer (in der Luft erst beim Fallen)", () -> KillAura.crits,
                 v -> KillAura.crits = v, false);
         toggle("Pause beim Essen und Benutzen", () -> KillAura.pauseOnUse, v -> KillAura.pauseOnUse = v, true);

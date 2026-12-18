@@ -38,6 +38,11 @@ public final class Pickup {
         double minY = -1.0e9;      // nur Items zwischen diesen Hoehen
         double maxY = 1.0e9;
         BiPredicate<ItemStack, Block> ok = (st, source) -> true; // source = Block, aus dem es kam
+        boolean any;               // alles, was dort liegt (nach dem Tod: die eigenen Sachen), nicht nur Abgebautes
+        int height = -1;           // so weit nach oben und unten suchen (-1 = halber Umkreis, mindestens 3)
+        BlockPos center;           // um diese Stelle suchen, das Naechste zuerst (null = um den Spieler)
+        int maxTicks = 20 * 60;    // so lange insgesamt, dann alles Uebrige aufgeben
+        int itemMaxTicks = 20 * 20; // so lange fuer ein einzelnes Item
     }
 
     private record Break(double x, double y, double z, int tick, Block block) {
@@ -77,6 +82,7 @@ public final class Pickup {
     private static int itemTicks;
     private static int waitTicks;
     private static int arrivedTicks;
+    private static boolean nudging;        // geht gerade ohne Walker direkt auf ein Item zu
     private static int sessionTicks;
     private static boolean walking;        // der Walker laeuft gerade fuer uns
     static int collected;                  // fuer die Anzeige / Tests
@@ -108,6 +114,9 @@ public final class Pickup {
             clearAll();
             return;
         }
+        Loot.track(mc, p);
+        // tot: was jetzt herausfaellt, ist sein Inventar - nie etwas Abgebautes
+        if (p.isDeadOrDying()) breaks.clear();
         while (!breaks.isEmpty() && now - breaks.peekFirst().tick() > BREAK_TICKS) breaks.removeFirst();
         while (!throwsDone.isEmpty() && now - throwsDone.peekFirst().tick() > THROW_TICKS) throwsDone.removeFirst();
         if ((now & 255) == 0) forgetOld();
@@ -187,6 +196,16 @@ public final class Pickup {
         return s != null && s.source != null && !ignored.contains(ie.getId());
     }
 
+    /** Aufgegebene Items um eine Stelle wieder erlauben (zweiter Versuch). true = es lagen welche dort. */
+    private static boolean retryNear(Minecraft mc, LocalPlayer p, BlockPos c, int r, int h) {
+        if (mc.level == null || c == null) return false;
+        boolean any = false;
+        for (Entity e : mc.level.getEntities(p, new net.minecraft.world.phys.AABB(c).inflate(r, h, r))) {
+            if (e instanceof ItemEntity ie && ie.isAlive() && ignored.remove(ie.getId())) any = true;
+        }
+        return any;
+    }
+
     /** Dieses Item nicht mehr holen (z.B. unerreichbar). */
     static void ignore(ItemEntity ie) {
         ignored.add(ie.getId());
@@ -223,6 +242,7 @@ public final class Pickup {
     /** Aufhoeren (z.B. Bot gestoppt): laeuft der Walker fuer uns, anhalten. */
     static void stop(Minecraft mc) {
         if (walking) Walker.stop(mc);
+        unNudge(mc);
         walking = false;
         goal = null;
         itemId = -1;
@@ -230,7 +250,7 @@ public final class Pickup {
 
     /** Ein Tick Einsammeln. true = noch dabei; false = nichts (mehr) da, der Bot macht weiter. */
     static boolean collect(Minecraft mc, Level level, LocalPlayer p, Want w) {
-        if (++sessionTicks > 20 * 60) {
+        if (++sessionTicks > w.maxTicks) {
             // eine Minute ohne Ende: alles, was noch da liegt, aufgeben
             for (int i = 0; i < 64; i++) {
                 ItemEntity ie = next(mc, p, w);
@@ -240,7 +260,9 @@ public final class Pickup {
             stop(mc);
             return false;
         }
-        ItemEntity ie = next(mc, p, w);
+        // um eine feste Stelle: beim gewaehlten Item bleiben, solange es noch da ist
+        ItemEntity ie = w.center != null ? stillWanted(mc, p) : null;
+        if (ie == null) ie = next(mc, p, w);
         if (ie == null) {
             stop(mc);
             return false;
@@ -252,7 +274,7 @@ public final class Pickup {
             arrivedTicks = 0;
             goal = null;
         }
-        if (++itemTicks > 20 * 20) {
+        if (++itemTicks > w.itemMaxTicks) {
             skip(mc, ie);
             return true;
         }
@@ -274,9 +296,16 @@ public final class Pickup {
             }
             if (!walking && spot.equals(goal)) {
                 // angekommen, aber nicht aufgehoben (liegt doch zu weit weg?)
+                if (w.center != null && arrivedTicks < 30) {
+                    arrivedTicks++;
+                    nudge(mc, p, ie); // nach dem Tod: direkt draufzu (z.B. liegt es eine Stufe tiefer)
+                    return true;
+                }
+                unNudge(mc);
                 if (++arrivedTicks > 40) skip(mc, ie);
                 return true;
             }
+            unNudge(mc);
             Walker.startDigExact(spot.getX(), spot.getY(), spot.getZ());
             goal = spot;
             walking = true;
@@ -301,6 +330,7 @@ public final class Pickup {
 
     private static void skip(Minecraft mc, ItemEntity ie) {
         ignored.add(ie.getId());
+        unNudge(mc);
         itemId = -1;
         goal = null;
         if (walking) {
@@ -309,26 +339,61 @@ public final class Pickup {
         }
     }
 
+    /** Ohne Walker direkt auf das Item zu (nur ein paar Ticks, wenn der Walker "da" meldet, es aber nicht reicht). */
+    private static void nudge(Minecraft mc, LocalPlayer p, ItemEntity ie) {
+        double dx = ie.getX() - p.getX();
+        double dz = ie.getZ() - p.getZ();
+        boolean go = dx * dx + dz * dz > 0.04;
+        if (go) p.setYRot((float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0));
+        Look.setKey(mc.options.keyUp, go);
+        nudging = true;
+    }
+
+    private static void unNudge(Minecraft mc) {
+        if (!nudging) return;
+        nudging = false;
+        if (mc != null && mc.options != null) Look.setKey(mc.options.keyUp, false);
+    }
+
+    /** Das Item, zu dem er schon unterwegs ist, solange es noch da ist und ins Inventar passt; sonst null. */
+    private static ItemEntity stillWanted(Minecraft mc, LocalPlayer p) {
+        if (itemId < 0 || mc.level == null || ignored.contains(itemId)) return null;
+        Entity e = mc.level.getEntity(itemId);
+        if (!(e instanceof ItemEntity ie) || !ie.isAlive() || ie.getItem().isEmpty()) return null;
+        return canTake(p, ie.getItem()) ? ie : null;
+    }
+
     /** Naechstes eigenes Item, das noch geholt werden soll, sonst null. */
     private static ItemEntity next(Minecraft mc, LocalPlayer p, Want w) {
         if (mc.level == null) return null;
         double r = Math.max(2, w.radius);
         ItemEntity best = null;
         double bd = Double.MAX_VALUE;
-        for (Entity e : mc.level.getEntities(p, p.getBoundingBox().inflate(r, Math.max(3.0, r / 2.0), r))) {
+        double h = w.height > 0 ? w.height : Math.max(3.0, r / 2.0);
+        // Mitte: der Spieler oder eine feste Stelle (nach dem Tod: dort zuerst, nicht der eigene Grabe-Abfall)
+        double cx = w.center != null ? w.center.getX() + 0.5 : p.getX();
+        double cy = w.center != null ? w.center.getY() : p.getY();
+        double cz = w.center != null ? w.center.getZ() + 0.5 : p.getZ();
+        net.minecraft.world.phys.AABB box = w.center != null
+                ? new net.minecraft.world.phys.AABB(w.center).inflate(r, h, r) : p.getBoundingBox().inflate(r, h, r);
+        for (Entity e : mc.level.getEntities(p, box)) {
             if (!(e instanceof ItemEntity ie) || !ie.isAlive()) continue;
             Seen s = seen.get(ie.getId());
-            if (s == null || s.source == null || ignored.contains(ie.getId())) continue;
-            if (now - s.first < w.minAge) continue;
+            if (ignored.contains(ie.getId())) continue;
+            if (w.any) {
+                if ((s == null ? ie.tickCount : now - s.first) < w.minAge) continue;
+            } else if (s == null || s.source == null || now - s.first < w.minAge) {
+                continue;
+            }
             if (ie.getY() < w.minY || ie.getY() > w.maxY) continue;
-            double dx = ie.getX() - p.getX();
-            double dz = ie.getZ() - p.getZ();
+            double dx = ie.getX() - cx;
+            double dz = ie.getZ() - cz;
             if (dx * dx + dz * dz > r * r) continue;
             if ((w.dirX != 0 || w.dirZ != 0) && dx * w.dirX + dz * w.dirZ > 0.5) continue;
             ItemStack st = ie.getItem();
-            if (st.isEmpty() || !canTake(p, st) || !w.ok.test(st, s.source)) continue;
+            if (st.isEmpty() || !canTake(p, st) || !w.ok.test(st, s == null ? null : s.source)) continue;
             if (nearLava(mc.level, ie.blockPosition())) continue; // verbrennt eh - und daneben ist es gefaehrlich
-            double dy = ie.getY() - p.getY();
+            double dy = ie.getY() - cy;
             double d = dx * dx + dy * dy + dz * dz;
             if (d < bd) {
                 bd = d;
@@ -381,5 +446,171 @@ public final class Pickup {
 
     private static boolean passable(Level level, BlockPos pos) {
         return level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
+    }
+
+    // =====================================================================================
+    // Nach dem Tod: zur Todesstelle laufen und alles einsammeln, was dort liegt
+    // =====================================================================================
+
+    /** Fuer Bots (Rohstoff-Farm und Bots-Menue): die Sachen liegen 5 Minuten, er holt sie, solange es sich lohnt. */
+    static final class Loot {
+        private Loot() {
+        }
+
+        static final int MAX_DIST = 10_000;          // so weit laeuft er hoechstens zurueck
+        private static final int NEAR = 160;         // so nah ist die Gegend geladen: nur dann altern die Sachen
+        private static final long MAX_NEAR_MS = 270_000L; // geladen verschwinden sie nach 5 Minuten
+
+        static BlockPos spot;               // wo er gestorben ist (null = nichts zu holen)
+        static String dim = "";
+        static long at;
+        static long nearMs;                 // so lange war er seitdem in der Naehe (tot oder lebend)
+        private static long lastTrack;
+        private static int stage;           // 0 = nichts, 1 = laeuft hin, 2 = sammelt ein
+        private static int ticks;
+        private static int walkLimit;       // Ticks fuer den Hinweg, je nach Strecke
+        private static boolean asked;       // Weg zur Stelle schon angefragt
+        private static int passes;          // weitere Versuche fuer liegen Gebliebenes
+
+        /** Welt ohne "minecraft:" (die Farm und das Bots-Menue schreiben sie verschieden). */
+        static String norm(String d) {
+            if (d == null) return "";
+            int c = d.indexOf(':');
+            return c < 0 ? d : d.substring(c + 1);
+        }
+
+        private static long hdist2(BlockPos a, BlockPos b) {
+            long dx = a.getX() - b.getX();
+            long dz = a.getZ() - b.getZ();
+            return dx * dx + dz * dz;
+        }
+
+        /** Gestorben: Stelle merken. */
+        static void died(BlockPos pos, String d) {
+            spot = pos;
+            dim = norm(d);
+            at = System.currentTimeMillis();
+            nearMs = 0L;
+            stage = 0;
+        }
+
+        /**
+         * Jeden Tick: Ist er in der Naehe der Stelle, ist die Gegend geladen und die Sachen altern. Weit weg ist sie
+         * nicht geladen, dann bleiben sie liegen (ausser jemand anderes ist dort).
+         */
+        static void track(Minecraft mc, LocalPlayer p) {
+            long now = System.currentTimeMillis();
+            long dt = lastTrack == 0L ? 0L : Math.min(1000L, Math.max(0L, now - lastTrack));
+            lastTrack = now;
+            if (spot == null || mc.level == null || p == null) return;
+            if (!dim.equals(norm(mc.level.dimension().identifier().toString()))) return;
+            if (hdist2(p.blockPosition(), spot) <= (long) NEAR * NEAR) nearMs += dt;
+        }
+
+        /** Lohnt der Weg? Gleiche Welt, hoechstens 10.000 Bloecke weit, und die Sachen liegen wohl noch. */
+        static boolean worth(BlockPos me, String d) {
+            if (spot == null || me == null || !dim.equals(norm(d)) || nearMs > MAX_NEAR_MS) return false;
+            return hdist2(me, spot) <= (long) MAX_DIST * MAX_DIST;
+        }
+
+        /** Hinlaufen beginnen; false = lohnt nicht (dann ist die Stelle vergessen). */
+        static boolean start(Minecraft mc, LocalPlayer p, String d) {
+            if (!worth(p.blockPosition(), d)) {
+                spot = null;
+                stage = 0;
+                return false;
+            }
+            stage = 1;
+            ticks = 0;
+            // eine Minute plus 3 Bloecke pro Sekunde (mit Umwegen), bei 10.000 Bloecken also knapp eine Stunde
+            walkLimit = 20 * (60 + (int) (Math.sqrt(hdist2(p.blockPosition(), spot)) / 3.0));
+            asked = false;
+            passes = 0;
+            return true;
+        }
+
+        static boolean active() {
+            return stage != 0;
+        }
+
+        static boolean collecting() {
+            return stage == 2;
+        }
+
+        /** Ein Tick: true = noch dabei, false = fertig (oder aufgegeben). */
+        static boolean tick(Minecraft mc, LocalPlayer p) {
+            if (stage == 0 || spot == null || mc.level == null) {
+                stage = 0;
+                return false;
+            }
+            if (++ticks > (stage == 1 ? walkLimit : 20 * 180)) {
+                end(mc); // Hinweg zu lang oder drei Minuten Einsammeln ohne Ende: aufgeben
+                return false;
+            }
+            if (stage == 1) return walk(mc, p);
+            Want w = new Want();
+            w.any = true;
+            w.center = spot;        // zuerst, was an der Todesstelle liegt
+            w.radius = 10;
+            w.height = 24;          // auch unten in einem Loch (gestorben beim Abbauen)
+            w.minAge = 0;
+            w.maxTicks = 20 * 150;  // ohne Werkzeug dauert das Hinuntergraben
+            w.itemMaxTicks = 20 * 60;
+            if (collect(mc, mc.level, p, w)) return true;
+            // liegt noch etwas da (z.B. knapp nicht aufgehoben)? Von der neuen Stelle aus noch einmal
+            if (++passes <= 2 && retryNear(mc, p, spot, w.radius, w.height)) {
+                begin();
+                return true;
+            }
+            end(mc);
+            return false;
+        }
+
+        private static boolean walk(Minecraft mc, LocalPlayer p) {
+            boolean going = TestClient.areaActive && TestClient.gotoMode;
+            if (KiesFarm.hnear(p, spot, 4)) {
+                // darueber oder daneben: den Rest (auch tief hinunter) graebt er sich beim Einsammeln hin
+                if (going && TestClient.gotoBy == TestClient.BY_LOOT) TestClient.stopArea(mc, null);
+                return gather();
+            }
+            if (going) return true;
+            String r = TestClient.gotoResult;
+            if (asked && r != null) {
+                TestClient.gotoResult = null;
+                if (KiesFarm.hnear(p, spot, 12)) return gather(); // nah genug (kein Weg ganz bis hin)
+                end(mc); // kein Weg dorthin
+                return false;
+            }
+            if (TestClient.minerGuard(mc, p)) return true; // erst essen, wehren, Lava
+            asked = true;
+            TestClient.gotoResult = null;
+            if (TestClient.beginGotoTo(mc, spot.getX(), spot.getY(), spot.getZ()) != null) {
+                end(mc);
+                return false;
+            }
+            TestClient.gotoBy = TestClient.BY_LOOT;
+            return true;
+        }
+
+        private static boolean gather() {
+            stage = 2;
+            ticks = 0;
+            begin();
+            return true;
+        }
+
+        private static void end(Minecraft mc) {
+            if (stage == 2) Pickup.stop(mc);
+            stage = 0;
+            spot = null;
+        }
+
+        /** Abbrechen (Bot gestoppt, folgt, farmt). */
+        static void stop(Minecraft mc) {
+            if (stage == 1 && TestClient.areaActive && TestClient.gotoMode && TestClient.gotoBy == TestClient.BY_LOOT) {
+                TestClient.stopArea(mc, null);
+            }
+            end(mc);
+        }
     }
 }

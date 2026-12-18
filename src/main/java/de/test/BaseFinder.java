@@ -95,7 +95,7 @@ public final class BaseFinder {
     private static final int C_CANE = 0xFF5CFF7A;
     private static final int C_AMETHYST = 0xFFC77DFF;
     private static final int C_KELP = 0xFF3DD6C6;
-    private static final int MAX_DRAW = 150;   // je Art hoechstens so viele Kaesten
+    private static final int MAX_DRAW = 600;   // je Art hoechstens so viele Kaesten
 
     private static final ChunkScan SCAN = new ChunkScan(4000);
     private static final List<BlockPos> raw = new ArrayList<>();
@@ -299,7 +299,7 @@ public final class BaseFinder {
         return new ModuleScreen(parent, "Base Finder", f -> {
             f.description("Zeigt Spuren, dass hier lange Spieler waren: Pflanzen und Kristalle wachsen nur, solange "
                     + "jemand in der Nähe ist. Viele davon = wahrscheinlich eine Base in der Nähe.");
-            f.slider("Reichweite (Chunks)", 2, 12, () -> range, v -> range = v, 6);
+            f.slider("Reichweite (Chunks)", 2, 32, () -> range, v -> range = v, 6);
             f.section("Spuren");
             f.toggle("Zuckerrohr, 3 Blöcke hoch (grün)", () -> cane, v -> cane = v, true);
             f.toggle("Amethyst-Cluster in Geoden (lila)", () -> amethyst, v -> amethyst = v, true);
@@ -309,7 +309,7 @@ public final class BaseFinder {
             f.toggle("Feld mit den Zahlen", () -> panel, v -> panel = v, true);
             f.wideButton("Feld auf dem Bildschirm verschieben", false, () -> HudPos.edit(f), true);
             f.toggle("Im Chat melden", () -> notify, v -> notify = v, true);
-            f.slider("Ab so vielen Spuren melden", 3, 60, () -> threshold, v -> threshold = v, 12);
+            f.slider("Ab so vielen Spuren melden", 3, 500, () -> threshold, v -> threshold = v, 12);
             f.note("Das sind Hinweise, keine Beweise: Zuckerrohr kann auch von selbst 3 hoch stehen, und frische "
                     + "Geoden haben schon ein paar Cluster (die zählen erst, wenn es mehr Cluster als Knospen sind). Erst "
                     + "viele Spuren auf einmal sagen wirklich etwas.");
@@ -2052,8 +2052,8 @@ final class BaseCompare {
                     + "Kopie, ab 97 % ein Duplikat. Neue Basen und Treffer werden auf Wunsch automatisch als JSON und "
                     + "CSV in einen eigenen Ordner gespeichert.");
             f.section("Erfassen");
-            f.slider("Reichweite (Chunks)", 2, 12, () -> BaseFinder.cmpRange, v -> BaseFinder.cmpRange = v, 6);
-            f.slider("Mindestgröße (Bau-Blöcke)", 20, 500, () -> BaseFinder.cmpMinBlocks,
+            f.slider("Reichweite (Chunks)", 2, 32, () -> BaseFinder.cmpRange, v -> BaseFinder.cmpRange = v, 6);
+            f.slider("Mindestgröße (Bau-Blöcke)", 20, 5000, () -> BaseFinder.cmpMinBlocks,
                     v -> BaseFinder.cmpMinBlocks = v, 60);
             f.toggle("Nur Spieler-Bauten", () -> BaseFinder.cmpPlayerOnly, v -> BaseFinder.cmpPlayerOnly = v, true);
             f.note("Nur Spieler-Bauten: nur Bauwerke mit mindestens einem Block, der nie von selbst entsteht "

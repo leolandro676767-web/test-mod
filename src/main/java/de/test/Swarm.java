@@ -32,6 +32,7 @@ final class Swarm {
     private static final Map<String, Boolean> lastStates = new HashMap<>();
     private static int ticks;
     private static BlockPos lastFollow;
+    private static boolean lastFollowFly;
     private static int reportTicks;
     /** Host: Bots, deren erste Meldung schon ausgewertet ist (fuer "Neue Bots automatisch auf den Server"). */
     private static final Set<String> seenBots = new java.util.HashSet<>();
@@ -82,7 +83,30 @@ final class Swarm {
     private static long tpaResultAt;                 // wann das letzte Warten auf den Teleport endete
     private static boolean tpaArrived;               // ... und ob er angekommen ist
     private static String lastAct = "";              // zuletzt gemeldet
+    private static BlockPos hostPos;                 // wo der Host zuletzt stand (HOSTPOS)
+    private static String hostPosDim = "";
+    private static String hostPosServer = "-";
+    private static long hostPosAt;
     private static int actWait;
+    // Tod: wann (fuer die Warnung beim Hauptaccount), danach die Sachen von der Todesstelle holen
+    private static boolean wasDead;
+    private static long diedAt;
+    private static int lootWait;
+    private static boolean lootOn;                   // laeuft gerade zu seinen Sachen oder sammelt sie ein
+    // Ausbeute beim Farmen: nur, was dazukommt (Einlagern zaehlt nicht ab)
+    private static boolean yieldOn;
+    private static long yieldItems;
+    private static long yieldTicks;
+    private static int yieldLast;
+    private static int yieldWait;
+    // im Flug folgen ("GOTO ... F"): Flight an, hinfliegen, danach landen
+    private static boolean flyFollow;
+    private static boolean flyLanding;
+    private static boolean flyOwn;                   // Flight hat er dafuer selbst angemacht
+    private static BlockPos flyTarget;
+    private static int flyLandTicks;
+    private static final boolean[] flyKeys = new boolean[3]; // vor, hoch, runter
+    private static final double FLY_ABOVE = 2.0;     // so hoch ueber dem Hauptaccount schwebt er
 
     static void tick(Minecraft mc) {
         Bots.tick(mc); // Leistungsmodus der Bots an/aus (auch wenn der Swarm gerade aus ist)
@@ -220,8 +244,9 @@ final class Swarm {
      * Fernsteuerung, auch wenn ein anderes Modul am Ende des letzten Ticks die Vorwaerts-Taste losgelassen hat.
      */
     static void startTick(Minecraft mc) {
-        if (!ctrlOn || mc.player == null || mc.level == null) return;
-        applyCtrl(mc, mc.player);
+        if (mc.player == null || mc.level == null) return;
+        if (ctrlOn) applyCtrl(mc, mc.player);
+        else if (flyFollow || flyLanding) applyFlyKeys(mc); // im Flug: die Tasten auch hier halten
     }
 
     private static void resetWorker() {
@@ -236,6 +261,13 @@ final class Swarm {
         tpaResultAt = 0L;
         followMode = false;
         stopFollowWalk(Minecraft.getInstance()); // Swarm aus: nicht weiter hinterherlaufen
+        if (flyFollow || flyLanding) setFlyKeys(Minecraft.getInstance(), false, false, false);
+        flyFollow = false;
+        flyLanding = false;
+        flyOwn = false; // Flight bleibt an, falls er gerade in der Luft ist (sonst faellt er)
+        if (lootOn) Pickup.Loot.stop(Minecraft.getInstance());
+        lootOn = false;
+        yieldOn = false;
     }
 
     private static Map<String, Keybinds.Action> actions() {
@@ -254,6 +286,7 @@ final class Swarm {
             SwarmNet.broadcast(crewLine());   // und kennen gleich alle eigenen Accounts
             SwarmNet.broadcast(packLine());   // und wissen, ob sie das Ressourcenpaket laden
             SwarmNet.broadcast(perfLine());   // und wie sparsam sie sein sollen
+            SwarmNet.broadcast(collectLine()); // und ob sie nach dem Tod ihre Sachen holen
         }
         if (fresh && jumpLoop) SwarmNet.broadcast("JUMPLOOP on"); // neue Worker springen gleich mit
         if (ticks % 20 == 0) {
@@ -271,7 +304,8 @@ final class Swarm {
             for (var e : actions().entrySet()) {
                 String name = e.getKey();
                 var state = e.getValue().state();
-                if (state == null || name.equals("Swarm") || name.equals("Bots")) continue;
+                // Swarm/Bots nie, "Zu Koordinaten" auch nicht (jeder Bot haette ein anderes altes Ziel)
+                if (state == null || name.equals("Swarm") || name.equals("Bots") || name.equals("Zu Koordinaten")) continue;
                 if (Bots.farming && java.util.Arrays.asList(FARMS).contains(name)) continue; // Bots farmen gerade
                 boolean now = state.getAsBoolean();
                 Boolean before = lastStates.put(name, now);
@@ -283,11 +317,14 @@ final class Swarm {
         } else {
             lastStates.clear();
         }
-        if (MiscMods.swarmFollow && !Bots.remote && ticks % 20 == 0) {
+        boolean fly = Bots.followFly;
+        if (MiscMods.swarmFollow && !Bots.remote && ticks % (fly ? 5 : 20) == 0) {
             BlockPos p = mc.player.blockPosition();
-            if (lastFollow == null || lastFollow.distManhattan(p) > 2 || fresh) {
+            if (lastFollow == null || lastFollow.distManhattan(p) > (fly ? 1 : 2) || fresh || fly != lastFollowFly) {
                 lastFollow = p;
-                String line = gotoLine(mc, p) + " f"; // "f" = vom Folgen: leise und ohne Anhalten
+                lastFollowFly = fly;
+                // "f" = vom Folgen: leise und ohne Anhalten, "F" = hinterherfliegen
+                String line = gotoLine(mc, p) + (fly ? " F" : " f");
                 List<String> who = Bots.followers(SwarmNet.workerNames());
                 if (who == null) {
                     SwarmNet.broadcast(line);
@@ -296,11 +333,18 @@ final class Swarm {
                 }
             }
         }
+        // eigene Position fuer Bots, die zu Fuss zum Abgeben kommen (Server ohne TPA)
+        if (ticks % 40 == 0 && SwarmNet.workerCount() > 0) {
+            BlockPos hp = mc.player.blockPosition();
+            SwarmNet.broadcast("HOSTPOS " + hp.getX() + " " + hp.getY() + " " + hp.getZ() + " " + dimOf(mc) + " "
+                    + serverOf(mc));
+        }
         // TPA der Worker annehmen (in onChat erkannt), eine nach der anderen
         String bot = acceptTick();
         if (bot != null) {
             MiscMods.sendChat(mc, fill(template(MiscMods.swarmAcceptCmd, "/tpaccept"), mc.getUser().getName(), bot));
         }
+        Bots.warnTick(mc);
         if (Bots.remote) remoteTick(mc);
     }
 
@@ -390,6 +434,9 @@ final class Swarm {
         if (!SwarmNet.hosting()) return "Nur der Host kann das";
         if (SwarmNet.workerCount() == 0) return "Keine Bots verbunden";
         String name = farmName(Bots.farmKind);
+        if (name.equals("Rohstoff-Farm") && Bots.farmTravel == 1 && Bots.farmUnload == 0 && Bots.farmStoreDim.isEmpty()) {
+            return "Erst den Lager-Platz eintragen („Hier“ an den Kisten)";
+        }
         if (name.equals("Rohstoff-Farm")) {
             // eigene Auswahl fuer die Bots, sonst wie die eigene Rohstoff-Farm
             boolean own = !Bots.farmBlocks.isEmpty();
@@ -401,6 +448,9 @@ final class Swarm {
                         KiesFarm.chestRange, KiesFarm.stuckSeconds, KiesFarm.clickPause},
                     new boolean[] {KiesFarm.keepOne, KiesFarm.throwFlint, KiesFarm.rememberFull, KiesFarm.countStorage});
             lines.add("FARMCFG unload " + Math.floorMod(Bots.farmUnload, 2));
+            lines.add("FARMCFG travel " + Math.floorMod(Bots.farmTravel, 2));
+            lines.add("FARMCFG store " + (Bots.farmStoreDim.isEmpty() ? "-" : Bots.farmStoreX + " " + Bots.farmStoreY
+                    + " " + Bots.farmStoreZ + " " + Bots.farmStoreDim));
             lines.add("FARMCFG tpa " + enc(template(MiscMods.swarmTpaCmd, "/tpa")));
             for (String l : lines) send(to(only, l));
         }
@@ -482,6 +532,7 @@ final class Swarm {
         if (!SwarmNet.hosting()) return "Nur der Host kann das";
         if (only == null) joinQueue.clear();
         else joinQueue.keySet().removeIf(only::equalsIgnoreCase); // nicht gleich wieder hinschicken
+        Bots.expectGone(only);
         send(to(only, "LEAVE"));
         return null;
     }
@@ -490,6 +541,7 @@ final class Swarm {
     static String quitAll() {
         String err = quitCheck();
         if (err != null) return err;
+        Bots.expectGone(null);
         send("QUIT");
         return null;
     }
@@ -656,6 +708,7 @@ final class Swarm {
         if (joinQueue.isEmpty()) return;
         String n = nextJoin(joinQueue, SwarmNet.workerNames(), now, lastJoinAt, Bots.joinGap);
         if (n == null) return;
+        Bots.expectGone(n); // Serverwechsel: kurz getrennt
         send(to(n, "JOIN " + joinQueue.remove(n)));
         lastJoinAt = now;
     }
@@ -667,6 +720,24 @@ final class Swarm {
 
     static void sendPerf() {
         if (SwarmNet.hosting()) send(perfLine());
+    }
+
+    /** "COLLECT 1": Bots holen nach dem Tod ihre Sachen (0 = nicht). */
+    static String collectLine() {
+        return "COLLECT " + (Bots.collectAfterDeath ? 1 : 0);
+    }
+
+    static void sendCollect() {
+        if (SwarmNet.hosting()) send(collectLine());
+    }
+
+    /** Worker: Einstellung vom Hauptaccount uebernehmen. */
+    static void applyCollect(String rest) {
+        String v = rest.trim();
+        if (!v.equals("0") && !v.equals("1")) return;
+        if (Bots.collectAfterDeath == v.equals("1")) return;
+        Bots.collectAfterDeath = v.equals("1");
+        TestConfig.save();
     }
 
     /** Worker: Einstellung vom Hauptaccount uebernehmen. */
@@ -709,6 +780,7 @@ final class Swarm {
     /** Nur dieses eine Bot-Spiel beenden. */
     static String quitOne(String name) {
         if (!SwarmNet.hosting()) return "Nur der Host kann das";
+        Bots.expectGone(name);
         send(to(name, "QUIT"));
         return null;
     }
@@ -725,7 +797,7 @@ final class Swarm {
 
     /** "SMOOTH an tempo": weiche Bewegungen der Bots vom Hauptaccount aus. */
     static String smoothLine() {
-        return "SMOOTH " + (Bots.smoothMoves ? "1" : "0") + " " + Math.max(3, Math.min(40, Bots.smoothSpeed));
+        return "SMOOTH " + (Bots.smoothMoves ? "1" : "0") + " " + Math.max(3, Math.min(180, Bots.smoothSpeed));
     }
 
     /** Host: geaenderte Einstellung gleich an alle Bots. */
@@ -737,7 +809,7 @@ final class Swarm {
     static int[] parseSmooth(String rest) {
         String[] a = rest.trim().split(" ");
         if (a.length != 2 || !(a[0].equals("0") || a[0].equals("1"))) return null;
-        Integer speed = clampedInt(a[1], 3, 40);
+        Integer speed = clampedInt(a[1], 3, 180);
         return speed == null ? null : new int[] {a[0].equals("1") ? 1 : 0, speed};
     }
 
@@ -945,6 +1017,10 @@ final class Swarm {
                     KiesFarm.unload = value.equals("1") ? KiesFarm.UNLOAD_DROP : KiesFarm.UNLOAD_STORAGE;
                 }
             }
+            case "travel" -> {
+                if (value.equals("0") || value.equals("1")) KiesFarm.travel = value.equals("1") ? 1 : 0;
+            }
+            case "store" -> applyStore(value);
             case "tpa" -> {
                 String v = dec(value);
                 // ein einziger Befehl (ein ; wuerde ihn in mehrere teilen)
@@ -956,6 +1032,28 @@ final class Swarm {
     }
 
     private static boolean farmDirty;
+
+    /** "x y z welt" vom Host (oder "-" = kein Lager-Platz): dorthin laufen die Bots zum Einlagern. */
+    static void applyStore(String value) {
+        if (value == null || value.equals("-")) {
+            KiesFarm.storeDim = "";
+            return;
+        }
+        String[] v = value.trim().split(" ");
+        if (v.length != 4 || !v[3].matches("[a-z0-9_.:/-]{1,60}")) return;
+        try {
+            int x = Integer.parseInt(v[0]);
+            int y = Integer.parseInt(v[1]);
+            int z = Integer.parseInt(v[2]);
+            if (Math.abs(x) > 30_000_000 || Math.abs(z) > 30_000_000 || Math.abs(y) > 4096) return;
+            KiesFarm.storeX = x;
+            KiesFarm.storeY = y;
+            KiesFarm.storeZ = z;
+            KiesFarm.storeDim = v[3];
+        } catch (NumberFormatException e) {
+            // kaputte Zeile: nichts aendern
+        }
+    }
 
     private static void applyFarmNumber(String key, String value) {
         for (int i = 0; i < FARM_INTS.length; i++) {
@@ -1034,7 +1132,8 @@ final class Swarm {
 
     /** Zustand eines Bots, wie er ihn selbst meldet. hp in halben Herzen, food 0 bis 20. */
     record BotState(boolean online, int hp, int food, int x, int y, int z, String dim, String server, long time,
-            boolean farming, int memUsed, int memTotal, String act, String detail, boolean jumpLoop) {
+            boolean farming, int memUsed, int memTotal, String act, String detail, boolean jumpLoop, String flags,
+            long got, int gotSecs) {
     }
 
     /** Arbeitsspeicher dieses Spiels: "belegt/reserviert" in MB (reserviert = was Windows dafuer hergibt). */
@@ -1063,7 +1162,9 @@ final class Swarm {
     private static void reportState(Minecraft mc) {
         LocalPlayer p = mc.player;
         if (p == null || mc.level == null) {
-            SwarmNet.report("STATE 0 " + memField());
+            // "k" = vom Server getrennt (Rauswurf, Verbindung weg): der Hauptaccount warnt
+            boolean kicked = mc.gui.screen() instanceof net.minecraft.client.gui.screens.DisconnectedScreen;
+            SwarmNet.report("STATE 0 " + memField() + (kicked ? " k" : ""));
             return;
         }
         BlockPos b = p.blockPosition();
@@ -1075,34 +1176,47 @@ final class Swarm {
         lastAct = act;
         SwarmNet.report("STATE 1 " + hp + " " + p.getFoodData().getFoodLevel() + " " + b.getX() + " " + b.getY() + " "
                 + b.getZ() + " " + dimOf(mc) + " " + serverOf(mc) + " " + (farmRunning() ? "1" : "0") + " "
-                + memField() + " " + act + " " + (detail.isEmpty() ? "-" : enc(detail)));
+                + memField() + " " + act + " " + (detail.isEmpty() ? "-" : enc(detail)) + " " + yieldField());
     }
 
     /** Liest eine Meldung; null = kaputt (dann wird sie ignoriert). */
     static BotState parseState(String raw, long time) {
         if (raw == null) return null;
         String[] a = raw.trim().split(" ");
-        if (a[0].equals("0") && a.length <= 2) {
-            int[] m = a.length == 2 ? parseMem(a[1]) : null;
+        if (a[0].equals("0") && a.length <= 3) {
+            // im Menue: RAM und "k" = vom Server getrennt
+            boolean kick = a.length >= 2 && a[a.length - 1].equals("k");
+            if (a.length == 3 && !kick) return null;
+            int[] m = a.length >= 2 && !a[1].equals("k") ? parseMem(a[1]) : null;
             return new BotState(false, 0, 0, 0, 0, 0, "", "", time, false, m == null ? -1 : m[0], m == null ? -1 : m[1],
-                    "", "", false);
+                    "", "", false, kick ? "k" : "", 0L, -1);
         }
-        if (a.length < 8 || a.length > 12 || !a[0].equals("1")) return null;
+        if (a.length < 8 || a.length > 13 || !a[0].equals("1")) return null;
         if (a.length >= 9 && !a[8].equals("0") && !a[8].equals("1")) return null;
         int[] mem = a.length >= 10 ? parseMem(a[9]) : null; // kaputt = unbekannt
         // was er gerade macht: Kennwort (".j" = Dauerspringen an) und ein paar Worte dazu
         String act = "";
-        boolean jump = false;
+        String flags = "";
         if (a.length >= 11) {
             if (!a[10].matches("[a-z_]{1,12}(\\.[a-z]{1,8})?")) return null;
             int dot = a[10].indexOf('.');
             act = dot < 0 ? a[10] : a[10].substring(0, dot);
-            jump = dot >= 0 && a[10].indexOf('j', dot) > 0;
+            // j = springt, t = gerade gestorben, s = steckt fest, v = Lager voll
+            flags = dot < 0 ? "" : a[10].substring(dot + 1);
         }
         String detail = "";
-        if (a.length == 12 && !a[11].equals("-")) {
+        if (a.length >= 12 && !a[11].equals("-")) {
             String d = dec(a[11]);
             detail = d == null ? "" : d.length() > 120 ? d.substring(0, 120) : d;
+        }
+        // Ausbeute beim Farmen: "Items/Sekunden"
+        long got = 0L;
+        int gotSecs = -1;
+        if (a.length == 13 && !a[12].equals("-")) {
+            if (!a[12].matches("\\d{1,9}/\\d{1,8}")) return null;
+            int sl = a[12].indexOf('/');
+            got = Long.parseLong(a[12].substring(0, sl));
+            gotSecs = Integer.parseInt(a[12].substring(sl + 1));
         }
         int[] v = new int[5];
         try {
@@ -1115,7 +1229,8 @@ final class Swarm {
         if (!a[6].matches("[a-z0-9_./-]{1,40}")) return null;
         if (!a[7].equals("-") && !a[7].matches(ADDR)) return null;
         return new BotState(true, v[0], v[1], v[2], v[3], v[4], a[6], a[7].equals("-") ? "" : a[7], time,
-                a.length >= 9 && a[8].equals("1"), mem == null ? -1 : mem[0], mem == null ? -1 : mem[1], act, detail, jump);
+                a.length >= 9 && a[8].equals("1"), mem == null ? -1 : mem[0], mem == null ? -1 : mem[1], act, detail,
+                flags.indexOf('j') >= 0, flags, got, gotSecs);
     }
 
     /** Letzter gemeldeter Zustand eines Bots (null = noch keine Meldung). */
@@ -1215,6 +1330,9 @@ final class Swarm {
         LocalPlayer p = mc.player;
         if (p == null || mc.level == null) return; // gerade ausgeloggt
         applyCtrl(mc, p);
+        flyTick(mc, p);
+        lootTick(mc, p);
+        yieldTick(p);
         // springen: sobald er auf dem Boden steht (ein einzelner Sprung wartet hoechstens 2 Sekunden).
         // Nicht, solange er auf den Teleport wartet (Springen bricht ihn auf vielen Servern ab).
         if (jumpNow && ++jumpWait > 40) jumpNow = false;
@@ -1268,6 +1386,10 @@ final class Swarm {
                 applyPerf(line.substring(5));
                 continue;
             }
+            if (line.startsWith("COLLECT ")) {
+                applyCollect(line.substring(8));
+                continue;
+            }
             if (line.startsWith("JOIN ")) {
                 String addr = line.substring(5).trim();
                 if (!addr.matches(ADDR)) continue;
@@ -1319,7 +1441,7 @@ final class Swarm {
             if (sp < 0) return;
             boolean want = rest.substring(0, sp).equals("on");
             String name = rest.substring(sp + 1);
-            if (name.equals("Swarm") || name.equals("Bots")) return;
+            if (name.equals("Swarm") || name.equals("Bots") || name.equals("Zu Koordinaten")) return;
             Keybinds.Action a = actions().get(name);
             if (a == null || a.state() == null) return;
             if (want && java.util.Arrays.asList(FARMS).contains(name)) cancelTpa(); // Farmen ist ausdruecklich gewollt
@@ -1327,7 +1449,8 @@ final class Swarm {
         } else if (line.startsWith("GOTO ")) {
             if (ctrlOn) return; // ferngesteuert: das Laufen wuerde die Tasten ueberschreiben
             String[] p = line.substring(5).trim().split(" ");
-            boolean follow = p.length == 6 && p[5].equals("f"); // vom Folgen: leise, ohne anzuhalten
+            boolean fly = p.length == 6 && p[5].equals("F"); // vom Folgen im Flug
+            boolean follow = fly || p.length == 6 && p[5].equals("f"); // vom Folgen: leise, ohne anzuhalten
             if (p.length != 3 && p.length != 5 && !follow) return;
             if (follow) followMode = true;
             if (follow && tpaHolding()) return; // wartet auf den Teleport: jede Bewegung bricht ihn ab
@@ -1355,7 +1478,26 @@ final class Swarm {
                 followBlock = "";
                 followAt = new BlockPos(x, y, z);
             }
+            if (fly) {
+                flyTo(mc, new BlockPos(x, y, z));
+                return;
+            }
+            if (flyFollow || flyLanding) {
+                if (follow && flyFollow) landFly(mc); // wieder zu Fuss: erst landen, dann laufen
+                return; // fliegt schon zu dir (oder landet gerade)
+            }
             walkTo(mc, x, y, z, follow);
+        } else if (line.startsWith("HOSTPOS ")) {
+            String[] h = line.substring(8).trim().split(" ");
+            if (h.length != 5) return;
+            try {
+                hostPos = new BlockPos(Integer.parseInt(h[0]), Integer.parseInt(h[1]), Integer.parseInt(h[2]));
+            } catch (NumberFormatException e) {
+                return;
+            }
+            hostPosDim = h[3];
+            hostPosServer = h[4];
+            hostPosAt = System.currentTimeMillis();
         } else if (line.equals("UNFOLLOW")) {
             followMode = false;
             followBlock = "";
@@ -1394,6 +1536,8 @@ final class Swarm {
             applyPack(line.substring(5));
         } else if (line.startsWith("PERF ")) {
             applyPerf(line.substring(5));
+        } else if (line.startsWith("COLLECT ")) {
+            applyCollect(line.substring(8));
         } else if (line.startsWith("FARMCFG ")) {
             String[] a = line.substring(8).split(" ", 2);
             if (a.length == 2) applyFarmCfg(a[0], a[1].trim());
@@ -1557,23 +1701,29 @@ final class Swarm {
         if (KiesFarm.enabled || TravelMods.follow || WorldMods.strip) TestClient.startGoto(mc);
         else TestClient.beginGoto(mc);
         TestClient.quietGoto = follow;
+        TestClient.gotoBy = TestClient.BY_SWARM;
     }
 
     /** Was er gerade wirklich macht (Kennwort, siehe Bots.actLabel). Vorrang hat, was ihn festhaelt oder bewegt. */
     static String activityCode(long now) {
-        return pickActivity(tpaHolding(), ctrlOn, followMode, !followBlock.isEmpty(),
-                TestClient.areaActive && TestClient.gotoMode, farmRunning(), TravelMods.follow, TestClient.walking,
-                tpaResultAt > 0L ? now - tpaResultAt : -1L, tpaArrived, loopJump);
+        if (lootOn && !tpaHolding() && !ctrlOn && !followMode) return "sammelt"; // holt seine Sachen
+        boolean going = TestClient.areaActive && TestClient.gotoMode && !TestClient.quietGoto;
+        boolean call = going && TestClient.gotoBy == TestClient.BY_SWARM; // "Zu mir laufen" vom Hauptaccount
+        return pickActivity(tpaHolding(), ctrlOn, followMode, !followBlock.isEmpty(), call, farmRunning(),
+                going && !call, TravelMods.follow, TestClient.walking, tpaResultAt > 0L ? now - tpaResultAt : -1L,
+                tpaArrived, loopJump);
     }
 
     /** Vorrang: was ihn festhaelt oder bewegt, dann das Ergebnis der letzten TPA, sonst springt oder steht er. */
     static String pickActivity(boolean tpaHold, boolean remote, boolean follow, boolean followBlocked, boolean walking,
-            boolean farm, boolean playerFollow, boolean autoWalk, long tpaResultAge, boolean arrived, boolean jumpLoop) {
+            boolean farm, boolean goal, boolean playerFollow, boolean autoWalk, long tpaResultAge, boolean arrived,
+            boolean jumpLoop) {
         if (tpaHold) return "tpa";
         if (remote) return "fern";
         if (follow) return followBlocked ? "folgt_nicht" : "folgt";
         if (walking) return "laeuft";
         if (farm) return "farm";
+        if (goal) return "ziel";
         if (playerFollow) return "spieler";
         if (autoWalk) return "walk";
         if (tpaResultAge >= 0L && tpaResultAge < (arrived ? 8_000L : 60_000L)) return arrived ? "tpa_ok" : "tpa_fail";
@@ -1581,9 +1731,14 @@ final class Swarm {
         return "steht";
     }
 
-    /** Kennwort fuer die Meldung, dazu ".j", wenn Dauerspringen an ist. */
+    /**
+     * Kennwort fuer die Meldung, dahinter nach einem Punkt: j = Dauerspringen, t = gerade gestorben, s = steckt fest,
+     * v = Lager voll, w = kein passendes Werkzeug (alle ausser j warnen beim Hauptaccount).
+     */
     static String actToken(long now) {
-        return activityCode(now) + (loopJump ? ".j" : "");
+        String f = (loopJump ? "j" : "") + (diedAt > 0L && now - diedAt < 15_000L ? "t" : "")
+                + (KiesFarm.stuckFlag() ? "s" : "") + (KiesFarm.fullFlag() ? "v" : "") + (KiesFarm.toolFlag() ? "w" : "");
+        return activityCode(now) + (f.isEmpty() ? "" : "." + f);
     }
 
     /** Ein paar Worte dazu (schon uebersetzt): wie lange, warum nicht, was die Farm gerade tut. */
@@ -1594,20 +1749,223 @@ final class Swarm {
                     : Lang.t("TPA geschickt vor # s").replace("#", Long.toString((now - tpaSentAt) / 1000L));
             case "folgt_nicht" -> Lang.t(followBlock);
             case "folgt" -> {
+                if (flyFollow) {
+                    yield p != null && flyTarget != null && p.blockPosition().distManhattan(flyTarget) <= 6
+                            ? Lang.t("schwebt bei dir") : Lang.t("fliegt hinterher");
+                }
                 if (TestClient.areaActive && TestClient.gotoMode) yield Lang.t("läuft hinterher");
                 String r = TestClient.gotoResult;
                 if (r != null && !Walker.ARRIVED.equals(r)) yield Lang.t(r); // kommt nicht hin
                 yield p != null && followAt != null && p.blockPosition().distManhattan(followAt) <= 6
                         ? Lang.t("steht bei dir") : "";
             }
-            case "laeuft" -> p == null ? "" : Lang.t("noch #").replace("#", p.blockPosition()
+            case "laeuft", "ziel" -> p == null ? "" : Lang.t("noch #").replace("#", p.blockPosition()
                     .distManhattan(new BlockPos(TestClient.gx, TestClient.gy, TestClient.gz)) + " m");
             case "farm" -> TunnelMiner.isRunning() ? Lang.t("Tunnel Miner") + " · " + TunnelMiner.status()
                     : DebrisMiner.isRunning() ? Lang.t("Debris Miner") + " · " + DebrisMiner.status()
                     : TestClient.recentLine(now);
             case "spieler" -> TestClient.recentLine(now);
+            case "sammelt" -> p == null || Pickup.Loot.spot == null ? ""
+                    : Pickup.Loot.collecting() ? Lang.t("sammelt ein")
+                    : Lang.t("noch #").replace("#", p.blockPosition().distManhattan(Pickup.Loot.spot) + " m");
             default -> "";
         };
+    }
+
+    // ---------- im Flug folgen ----------
+
+    /** Fliegt er gerade hinterher oder landet danach? (Anti-AFK wartet so lange) */
+    static boolean flyActive() {
+        return flyFollow || flyLanding;
+    }
+
+    /** Worker: dem Hauptaccount hinterherfliegen. Beim ersten Mal gehen Laufen und Farmen aus. */
+    private static void flyTo(Minecraft mc, BlockPos target) {
+        flyTarget = target;
+        if (flyFollow) return;
+        flyFollow = true;
+        flyLanding = false;
+        if (TestClient.areaActive) TestClient.stopArea(mc, null);
+        if (KiesFarm.enabled) KiesFarm.off(mc);
+        if (TravelMods.follow) TravelMods.followOff(mc, null);
+        if (WorldMods.strip) WorldMods.stripOff(mc, null);
+        DebrisMiner.stop(mc, null);
+        TunnelMiner.stop(mc, null);
+        TestClient.walking = false; // Auto Walk wuerde sonst vorwaerts druecken
+    }
+
+    /** Worker: nicht mehr hinterherfliegen. Hat er Flight dafuer angemacht, landet er und macht es wieder aus. */
+    private static void landFly(Minecraft mc) {
+        flyFollow = false;
+        flyLanding = flyOwn;
+        flyLandTicks = 0;
+        setFlyKeys(mc, false, false, false);
+    }
+
+    /** Worker, jeden Tick: hinterherfliegen oder nach dem Folgen landen. */
+    private static void flyTick(Minecraft mc, LocalPlayer p) {
+        if (flyFollow && !followMode) landFly(mc); // Folgen aus (UNFOLLOW, STOP, Host weg)
+        if (flyFollow) {
+            if (!Movement2.flight) {
+                Movement2.flight = true;
+                flyOwn = true;
+            }
+            if (TestClient.areaActive) TestClient.stopArea(mc, null); // Laufen wuerde Flight ausschalten
+            if (ctrlOn) return; // ferngesteuert: die Fernsteuerung hat die Tasten
+            if (tpaHolding() || !followBlock.isEmpty() || flyTarget == null || p.isPassenger()) {
+                setFlyKeys(mc, false, false, false); // in der Luft warten
+                return;
+            }
+            double dx = flyTarget.getX() + 0.5 - p.getX();
+            double dz = flyTarget.getZ() + 0.5 - p.getZ();
+            double dy = flyTarget.getY() + FLY_ABOVE - p.getY();
+            boolean fwd = dx * dx + dz * dz > 2.5 * 2.5;
+            boolean up = dy > 0.7 || fwd && p.horizontalCollision; // vor einer Wand: drueber
+            boolean down = !up && dy < -0.7;
+            if (fwd) {
+                float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+                if (Look.smooth) Look.turn(p, yaw, p.getXRot(), 30f, 0f, 0f);
+                else p.setYRot(yaw);
+            }
+            setFlyKeys(mc, fwd, up, down);
+            return;
+        }
+        if (!flyLanding) return;
+        if (lavaBelow(mc, p)) {
+            // unter ihm ist Lava: nicht landen, Flight bleibt an (lieber schweben als hineinfallen)
+            flyLanding = false;
+            flyOwn = false;
+            setFlyKeys(mc, false, false, false);
+            return;
+        }
+        boolean landed = p.onGround() || p.isInWater() || p.isPassenger();
+        if (landed || ++flyLandTicks > 400) {
+            flyLanding = false;
+            setFlyKeys(mc, false, false, false);
+            if (landed && flyOwn) Movement2.flight = false; // nie mitten in der Luft ausschalten
+            flyOwn = false;
+            return;
+        }
+        setFlyKeys(mc, false, false, true); // runter
+    }
+
+    /** Lava unter ihm (bis 8 Bloecke tief, bevor fester Boden kommt)? */
+    private static boolean lavaBelow(Minecraft mc, LocalPlayer p) {
+        if (mc.level == null) return false;
+        BlockPos b = p.blockPosition();
+        for (int i = 0; i <= 8; i++) {
+            BlockPos q = b.below(i);
+            if (mc.level.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) return true;
+            if (i > 0 && !mc.level.getBlockState(q).getCollisionShape(mc.level, q).isEmpty()) return false;
+        }
+        return false;
+    }
+
+    private static void setFlyKeys(Minecraft mc, boolean fwd, boolean up, boolean down) {
+        flyKeys[0] = fwd;
+        flyKeys[1] = up;
+        flyKeys[2] = down;
+        applyFlyKeys(mc);
+    }
+
+    private static void applyFlyKeys(Minecraft mc) {
+        if (mc == null || mc.options == null) return;
+        Look.setKey(mc.options.keyUp, flyKeys[0]);
+        Look.setKey(mc.options.keyJump, flyKeys[1]);
+        Look.setKey(mc.options.keyShift, flyKeys[2]);
+    }
+
+    // ---------- nach dem Tod ----------
+
+    /**
+     * Worker: gestorben? Merken (fuer die Warnung beim Hauptaccount) und nach dem Aufstehen die Sachen von der
+     * Todesstelle holen. Die Rohstoff-Farm macht das selbst; beim Folgen, Fernsteuern und Farmen nicht.
+     */
+    private static void lootTick(Minecraft mc, LocalPlayer p) {
+        boolean dead = p.isDeadOrDying() || mc.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen;
+        if (dead) {
+            if (!wasDead) {
+                diedAt = System.currentTimeMillis();
+                if (!KiesFarm.enabled) Pickup.Loot.died(p.blockPosition(), dimOf(mc));
+            }
+            wasDead = true;
+            lootWait = 0;
+            if (lootOn) {
+                lootOn = false;
+                Pickup.Loot.stop(mc);
+            }
+            return;
+        }
+        wasDead = false;
+        boolean busy = KiesFarm.enabled || followMode || ctrlOn || tpaHolding() || farmRunning() || TravelMods.follow
+                || TestClient.walking;
+        if (lootOn) {
+            if (busy || !Bots.collectAfterDeath) {
+                lootOn = false;
+                Pickup.Loot.stop(mc);
+            } else if (!Pickup.Loot.tick(mc, p)) {
+                lootOn = false;
+            }
+            return;
+        }
+        if (Pickup.Loot.spot != null && busy && !KiesFarm.enabled
+                && System.currentTimeMillis() - Pickup.Loot.at > 120_000L) {
+            Pickup.Loot.spot = null; // war beim Aufstehen beschaeftigt: nicht viel spaeter noch weit zurueck
+        }
+        if (Pickup.Loot.spot == null || !Bots.collectAfterDeath || busy || ++lootWait < 40) return;
+        if (TestClient.areaActive) {
+            Pickup.Loot.spot = null; // laeuft schon woandershin (z.B. Zu Koordinaten)
+            return;
+        }
+        lootOn = Pickup.Loot.start(mc, p, dimOf(mc));
+    }
+
+    // ---------- Ausbeute ----------
+
+    /** Worker, jede Sekunde beim Farmen: was neu ins Inventar kam (Einlagern und Abwerfen zaehlen nicht ab). */
+    private static void yieldTick(LocalPlayer p) {
+        if (!farmRunning()) {
+            yieldOn = false;
+            return;
+        }
+        if (++yieldWait < 20) return;
+        yieldWait = 0;
+        int n = yieldCount(p);
+        if (!yieldOn) {
+            yieldOn = true;
+            yieldItems = 0L;
+            yieldTicks = 0L;
+        } else {
+            // nach dem Tod sammelt er seine eigenen Sachen wieder ein: das ist keine Ausbeute
+            if (!Pickup.Loot.active() && !p.isDeadOrDying()) yieldItems += Math.max(0, n - yieldLast);
+            yieldTicks += 20;
+        }
+        yieldLast = n;
+    }
+
+    /** Was als Ausbeute zaehlt: bei der Rohstoff-Farm ihre Einlager-Liste, sonst alles ausser Werkzeug und Ruestung. */
+    private static int yieldCount(LocalPlayer p) {
+        var inv = p.getInventory();
+        int n = 0;
+        for (int i = 0; i < 36; i++) {
+            net.minecraft.world.item.ItemStack st = inv.getItem(i);
+            if (st.isEmpty()) continue;
+            if (KiesFarm.enabled ? KiesFarm.keep(st) : !st.isDamageableItem()) n += st.getCount();
+        }
+        return n;
+    }
+
+    /** "Items/Sekunden" fuer die Meldung, "-" = farmt gerade nicht. */
+    private static String yieldField() {
+        return yieldOn ? Math.min(999_999_999L, yieldItems) + "/" + Math.min(99_999_999L, yieldTicks / 20) : "-";
+    }
+
+    /** Wo der Hauptaccount gerade steht (frisch gemeldet, gleiche Welt und gleicher Server), sonst null. */
+    static BlockPos hostSpot(Minecraft mc) {
+        if (hostPos == null || System.currentTimeMillis() - hostPosAt > 10_000L) return null;
+        if (!hostPosDim.equals(dimOf(mc))) return null;
+        if (!hostPosServer.equals("-") && !sameServer(hostPosServer, serverOf(mc))) return null;
+        return hostPos;
     }
 
     /** Worker: ein Laufen vom Folgen beenden (Folgen aus oder Host weg). Andere Wege laufen weiter. */
@@ -1646,6 +2004,12 @@ final class Bots {
     public static boolean keepOnline = true;          // Bot: wiederbeleben, neu verbinden, gegen AFK-Kicks
     public static boolean ramSaver = true;            // Bot: ungenutzten Arbeitsspeicher an Windows zurueckgeben
     public static boolean hideView = true;            // Bot: nichts zeichnen, solange sein Fenster nicht vorne ist
+    public static boolean hud = true;                 // Hauptaccount: Bot-Liste im HUD
+    public static int hudCorner = 1;                  // ihre Ecke (0 oben links, 1 oben rechts, 2 unten links, 3 unten rechts)
+    public static boolean warn = true;                // Hauptaccount: warnen, wenn ein Bot Probleme hat
+    public static boolean warnSound = true;           // ... mit Ton
+    public static boolean collectAfterDeath = true;   // Bots holen nach dem Tod ihre Sachen
+    public static boolean followFly = false;          // beim Folgen fliegen (Flight)
     private static int ramTicks;
     private static int ramDue = 400;                  // erstes Aufraeumen 20 Sekunden nach dem Start
     private static boolean wasInWorld;
@@ -1658,9 +2022,27 @@ final class Bots {
     public static String farmToStorage = KiesFarm.DEF_TO_STORAGE; // Rohstoff-Farm der Bots: Befehle zum Lager
     public static String farmToFarm = KiesFarm.DEF_TO_FARM;       // und zurueck zur Farm
     public static int farmUnload = 0;                 // Rohstoff-Farm der Bots: 0 = ins Lager, 1 = zu mir und abwerfen
+    public static int farmTravel = 0;                 // 0 = mit Befehlen, 1 = laufen (Server ohne /home und /tpa)
+    public static int farmStoreX = 0;                 // Lager-Platz der Bots (zum Hinlaufen)
+    public static int farmStoreY = 64;
+    public static int farmStoreZ = 0;
+    public static String farmStoreDim = "";           // "" = noch nicht eingetragen
     /** Was die Bots bei der Rohstoff-Farm abbauen (leer = wie die eigene Rohstoff-Farm). */
     public static final java.util.Set<net.minecraft.world.level.block.Block> farmBlocks = new java.util.LinkedHashSet<>();
-    static final String[] UNLOADS = {"Ins Lager", "Zu mir (TPA) und abwerfen"};
+    static final String[] UNLOADS = {"Ins Lager", "Zu mir und abwerfen"};
+
+    /** Rohstoff-Farm der Bots: wie sie ins Lager kommen (Befehle oder laufen) und wo das Lager ist. */
+    private static void farmWayRows(ModuleScreen f, Minecraft mc) {
+        f.choice("Weg", KiesFarm.TRAVELS, () -> farmTravel, v -> farmTravel = v, 0);
+        if (farmTravel == 1 && farmUnload == 0) {
+            f.coords("Lager-Platz", () -> new int[] {farmStoreX, farmStoreY, farmStoreZ}, v -> {
+                farmStoreX = v[0];
+                farmStoreY = v[1];
+                farmStoreZ = v[2];
+                farmStoreDim = KiesFarm.dimOf(mc);
+            });
+        }
+    }
 
     static String farmBlocksLabel() {
         return farmBlocks.isEmpty() ? Lang.t("wie deine Rohstoff-Farm") : TestClient.blocksName(farmBlocks);
@@ -1903,6 +2285,17 @@ final class Bots {
             String v = seen.getProperty(k);
             if (v != null) now.setProperty(k, v);
         }
+        // Flight macht der Bot beim Folgen selbst an: nicht in die Datei (sonst fliegt der Hauptaccount beim Start)
+        String fl = seen.getProperty("flight");
+        if (fl != null) now.setProperty("flight", fl);
+        else now.remove("flight");
+        // die Rohstoff-Farm stellt beim Bot der Hauptaccount ein: nicht in die Datei (die gehoert dem Hauptaccount)
+        for (String k : now.stringPropertyNames()) {
+            if (!k.startsWith("kf.")) continue;
+            String v = seen.getProperty(k);
+            if (v != null) now.setProperty(k, v);
+            else now.remove(k);
+        }
     }
 
     /** Ist der Leistungsmodus gerade an (echte Werte gemerkt)? */
@@ -1968,7 +2361,7 @@ final class Bots {
         // weiche Bewegungen: auf Bots wie im Bots-Menue eingestellt, sonst das Modul "Weiche Bewegungen"
         boolean asBot = MiscMods.swarm && bot;
         Look.smooth = asBot ? smoothMoves : smoothSelf;
-        Look.smoothSpeed = Math.max(3, Math.min(40, asBot ? smoothSpeed : smoothSelfSpeed));
+        Look.smoothSpeed = Math.max(3, Math.min(180, asBot ? smoothSpeed : smoothSelfSpeed));
         stayOnline(mc);
     }
 
@@ -2180,7 +2573,8 @@ final class Bots {
                 }
             }
             // eigenes Anti Afk an oder der Bot laeuft gerade: nichts tun
-            if (PlayerMods.antiAfk || Movement.botMoving() || Swarm.remoteControlled() || ++afkTicks < AFK_TICKS) {
+            if (PlayerMods.antiAfk || Movement.botMoving() || Swarm.remoteControlled() || Swarm.flyActive()
+                    || ++afkTicks < AFK_TICKS) {
                 return;
             }
             afkTicks = 0;
@@ -2555,6 +2949,7 @@ final class Bots {
                 }
             }, new java.util.function.BooleanSupplier[] {null,
                 () -> target == null ? MiscMods.swarmFollow : following(target), null});
+            f.toggle("Beim Folgen fliegen", () -> followFly, v -> followFly = v, false);
             f.buttonRow(new String[] {"Springen", "Fernsteuerung"}, new Runnable[] {
                 () -> panelSay(Swarm.jump(target), "Gesprungen"),
                 () -> {
@@ -2588,6 +2983,7 @@ final class Bots {
             if (farmKind == 0) {
                 f.wideButton(Lang.t("Abbauen") + ": " + farmBlocksLabel(), false, () -> pickFarmBlocks(mc), true);
                 f.choice("Abgeben", UNLOADS, () -> farmUnload, v -> farmUnload = v, 0);
+                farmWayRows(f, mc);
             }
             f.buttonRow(new String[] {"Farmen starten", "Farmen stoppen"}, new Runnable[] {
                 () -> {
@@ -2669,7 +3065,7 @@ final class Bots {
             f.description("Module, die deinen Blick drehen, drehen ihn weich: sanft anlaufen und vor dem Ziel weich "
                     + "abbremsen, statt in großen Sprüngen.");
             f.section("Allgemein");
-            f.slider("Drehtempo (°/Tick)", 3, 30, () -> smoothSelfSpeed, v -> smoothSelfSpeed = v, 12);
+            f.slider("Drehtempo (°/Tick)", 3, 180, () -> smoothSelfSpeed, v -> smoothSelfSpeed = v, 12);
             f.note("Kleiner = weicher, größer = schneller.");
             f.note("Gilt für Rohstoff-Farm, Tunnel Miner, Debris Miner, Bereich abbauen, Holz entrinden, Laufen und "
                     + "Folgen, Auto Fish, Rotation, Anti Afk und Auto Wasp.");
@@ -2810,6 +3206,7 @@ final class Bots {
             case "folgt" -> "folgt dir";
             case "folgt_nicht" -> "folgt nicht";
             case "laeuft" -> "läuft zu dir";
+            case "ziel" -> "läuft zum Ziel";
             case "farm" -> "farmt";
             case "tpa" -> "wartet auf TPA";
             case "tpa_ok" -> "angekommen";
@@ -2818,6 +3215,7 @@ final class Bots {
             case "spieler" -> "folgt einem Spieler";
             case "walk" -> "Auto Walk";
             case "springt" -> "springt";
+            case "sammelt" -> "holt seine Sachen";
             case "steht" -> "steht";
             default -> "";
         };
@@ -2832,6 +3230,155 @@ final class Bots {
             case "steht" -> Ui.MUTED;
             default -> Theme.accent();
         };
+    }
+
+    // ---------- Bot-Liste im HUD und Ausbeute ----------
+
+    /** Bot-Liste im HUD: nur beim Hauptaccount und nur mit verbundenen Bots. */
+    static boolean hudVisible() {
+        return hud && MiscMods.swarm && SwarmNet.hosting() && SwarmNet.workerCount() > 0;
+    }
+
+    /** Je Bot eine Zeile {Name, was er gerade macht} und ihre Farbe; zuletzt die Ausbeute aller zusammen. */
+    static List<String[]> hudLines(List<Integer> colors) {
+        List<String[]> lines = new java.util.ArrayList<>();
+        long now = System.currentTimeMillis();
+        long sum = 0;
+        int farming = 0;
+        for (String n : SwarmNet.workerNames()) {
+            Swarm.BotState st = Swarm.state(n);
+            int status = cardStatus(st, now);
+            String act = status == 1 ? actLabel(st.act()) : "";
+            String v;
+            int c;
+            if (act.isEmpty()) {
+                v = Lang.t(STATUS_TEXT[status]);
+                c = STATUS_COLOR[status];
+            } else {
+                v = Lang.t(act);
+                c = actColor(st.act());
+                long r = perHour(st);
+                if (r >= 0) {
+                    v += " · " + InfoHud.num(r) + "/h";
+                    sum += r;
+                    farming++;
+                }
+            }
+            lines.add(new String[] {n, v});
+            colors.add(c);
+        }
+        if (farming > 1) {
+            lines.add(new String[] {Lang.t("Zusammen"), InfoHud.num(sum) + "/h"});
+            colors.add(0xFFFFFFFF);
+        }
+        return lines;
+    }
+
+    /** Gefarmte Items pro Stunde, -1 = unbekannt (farmt nicht oder noch keine Minute). */
+    static long perHour(Swarm.BotState st) {
+        if (st == null || !st.online() || !st.farming() || st.gotSecs() < 60) return -1;
+        return st.got() * 3600L / st.gotSecs();
+    }
+
+    // ---------- Warnungen (Hauptaccount) ----------
+
+    private static final Map<String, String> watch = new java.util.HashMap<>();   // Name -> zuletzt gesehene Probleme
+    private static final Map<String, Long> warnedAt = new java.util.HashMap<>();  // "Name|Art" -> wann gewarnt
+    private static final Map<String, Long> goneOk = new java.util.HashMap<>();    // Name ("" = alle) -> erwartet bis
+    private static int warnWait;
+
+    /** Host: dieser Bot (null = alle) geht gleich absichtlich (Ausloggen, Beenden, Serverwechsel). */
+    static void expectGone(String name) {
+        goneOk.put(name == null ? "" : name.toLowerCase(Locale.ROOT), System.currentTimeMillis() + 60_000L);
+    }
+
+    static boolean goneExpected(String name, long now) {
+        Long all = goneOk.get("");
+        Long one = goneOk.get(name.toLowerCase(Locale.ROOT));
+        return all != null && all > now || one != null && one > now;
+    }
+
+    /**
+     * Probleme, die man an der Meldung sieht: t = gestorben, s = steckt fest, v = Lager voll, w = kein Werkzeug,
+     * k = vom Server getrennt, l = antwortet nicht.
+     */
+    static String watchFlags(Swarm.BotState st, long now) {
+        if (st == null) return "";
+        StringBuilder b = new StringBuilder();
+        for (char c : new char[] {'t', 's', 'v', 'w', 'k'}) {
+            if (st.flags().indexOf(c) >= 0) b.append(c);
+        }
+        if (cardStatus(st, now) == 3) b.append('l');
+        return b.toString();
+    }
+
+    /** Was in now dazugekommen ist (je Buchstabe). */
+    static String newFlags(String before, String now) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < now.length(); i++) {
+            if (before.indexOf(now.charAt(i)) < 0) b.append(now.charAt(i));
+        }
+        return b.toString();
+    }
+
+    /** Text einer Warnung (uebersetzt); g = Verbindung zum Bot weg. */
+    static String warnText(char kind, String name) {
+        String t = switch (kind) {
+            case 't' -> "# ist gestorben";
+            case 's' -> "# steckt fest";
+            case 'v' -> "Lager voll: # findet keine Kiste mit Platz";
+            case 'w' -> "# hat kein passendes Werkzeug";
+            case 'k' -> "# wurde vom Server getrennt";
+            case 'l' -> "# antwortet nicht mehr";
+            default -> "Verbindung zu # verloren";
+        };
+        return Lang.t(t).replace("#", name);
+    }
+
+    /** Host, jeden Tick: neue Probleme der Bots melden (Chat, Hinweis, Ton), je Bot und Art hoechstens jede Minute. */
+    static void warnTick(Minecraft mc) {
+        if (!warn || !MiscMods.swarm || !SwarmNet.hosting()) {
+            watch.clear();
+            return;
+        }
+        if (++warnWait < 10) return;
+        warnWait = 0;
+        long now = System.currentTimeMillis();
+        List<String> names = SwarmNet.workerNames();
+        for (String n : names) {
+            String f = watchFlags(Swarm.state(n), now);
+            String before = watch.put(n, f);
+            if (before == null) continue; // gerade erst dazugekommen: nur merken
+            String fresh = newFlags(before, f);
+            for (int i = 0; i < fresh.length(); i++) {
+                char k = fresh.charAt(i);
+                if (k == 'k' && goneExpected(n, now)) continue; // Serverwechsel oder ausgeloggt
+                warnOnce(mc, n, k, now);
+            }
+        }
+        for (var it = watch.keySet().iterator(); it.hasNext();) {
+            String n = it.next();
+            if (names.contains(n)) continue;
+            it.remove();
+            if (!goneExpected(n, now)) warnOnce(mc, n, 'g', now);
+        }
+        goneOk.values().removeIf(t -> t <= now);
+    }
+
+    private static void warnOnce(Minecraft mc, String name, char kind, long now) {
+        String key = name + "|" + kind;
+        Long last = warnedAt.get(key);
+        if (last != null && now - last < 60_000L) return;
+        warnedAt.put(key, now);
+        String text = warnText(kind, name);
+        // "Bot ist weg" steht dann schon im Chat (Melden, wenn Bots kommen oder gehen): nur Hinweis und Ton
+        boolean chat = kind != 'g' || !announce;
+        if (chat && mc.player != null) mc.player.sendSystemMessage(Lang.literal("§e1912: ⚠ " + text));
+        Keybinds.message("⚠ " + text, "Bots");
+        if (warnSound) {
+            mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                    net.minecraft.sounds.SoundEvents.NOTE_BLOCK_PLING, 0.6f));
+        }
     }
 
     private static void toggleFarm(String name) {
@@ -2881,7 +3428,7 @@ final class Bots {
         f.toggle("TPA-Menü selbst bestätigen", () -> MiscMods.tpaConfirm, v -> MiscMods.tpaConfirm = v, true);
         f.section("Bewegungen");
         f.toggle("Weiche Bewegungen", () -> smoothMoves, v -> smoothMoves = v, true);
-        f.slider("Drehtempo (°/Tick)", 3, 30, () -> smoothSpeed, v -> smoothSpeed = v, 12);
+        f.slider("Drehtempo (°/Tick)", 3, 180, () -> smoothSpeed, v -> smoothSpeed = v, 12);
         f.sectionClosed("Was das macht");
         f.note("Leistungsmodus: Sichtweite 2, 10 FPS, kein Ton. Beim Ausschalten kommt alles zurück.");
         f.note("Bild aus: Ist das Fenster hinten, zeichnet der Bot nichts. Klickst du hinein, ist das Bild sofort da.");
@@ -2973,12 +3520,15 @@ final class Bots {
                 panelSay(Swarm.stopAll(), "Angehalten");
             }
         }, new java.util.function.BooleanSupplier[] {null, () -> MiscMods.swarmFollow, null});
+        f.toggle("Beim Folgen fliegen", () -> followFly, v -> followFly = v, false);
         f.buttonRow(new String[] {"TPA zu mir", "Auf den Server", "Ausloggen"}, new Runnable[] {
             () -> panelSay(Swarm.tpaAll(mc), "TPA kommt gleich"),
             () -> panelSay(Swarm.joinAll(mc), "Die Bots kommen nacheinander auf den Server"),
             () -> panelSay(Swarm.leaveAll(), "Ausgeloggt")
         }, null);
         f.note(TPA_NOTE);
+        f.note("Beim Folgen fliegen: Die Bots schalten Flight an und fliegen dir hinterher. Hörst du auf, landen sie "
+                + "und Flight geht wieder aus.");
         List<java.util.function.Supplier<String>> last = List.of(() -> "Springen", () -> "Dauerspringen",
                 () -> quitAllArmed() ? "Sicher?" : "Alle beenden");
         f.buttonRowStyled(last, new Runnable[] {
@@ -3003,6 +3553,7 @@ final class Bots {
         int follow = 0;
         int tpa = 0;
         long ram = 0;
+        long rate = 0;
         for (String n : names) {
             Swarm.BotState st = Swarm.state(n);
             if (st == null) continue;
@@ -3012,6 +3563,8 @@ final class Bots {
             if (st.memTotal() > 0) ram += st.memTotal();
             if (cardStatus(st, now) == 1 && "folgt".equals(st.act())) follow++;
             if (cardStatus(st, now) == 1 && "tpa".equals(st.act())) tpa++;
+            long r = cardStatus(st, now) == 1 ? perHour(st) : -1;
+            if (r > 0) rate += r;
         }
         boolean on = MiscMods.swarm && SwarmNet.hosting();
         int color = !on ? Ui.BAD_RED : names.isEmpty() || late > 0 ? Ui.WARN_YELLOW : Ui.OK_GREEN;
@@ -3037,6 +3590,7 @@ final class Bots {
             if (farm > 0) sub += " · " + farm + " " + Lang.t(farm == 1 ? "farmt" : "farmen");
             if (follow > 0) sub += " · " + follow + " " + Lang.t(follow == 1 ? "folgt dir" : "folgen dir");
             if (tpa > 0) sub += " · " + tpa + " " + Lang.t(tpa == 1 ? "wartet auf TPA" : "warten auf TPA");
+            if (rate > 0) sub += " · " + Lang.t("zusammen") + " " + InfoHud.num(rate) + "/h";
             int wait = Swarm.queued();
             if (wait > 0) sub += " · " + wait + " " + Lang.t(wait == 1 ? "wartet auf den Server" : "warten auf den Server");
             if (late > 0) sub += " · " + late + " " + Lang.t(late == 1 ? "antwortet nicht" : "antworten nicht");
@@ -3097,6 +3651,8 @@ final class Bots {
         int right = x + w - 7;
         // auf dem Server: was er gerade wirklich macht (meldet er selbst), sonst, wo er ist
         String act = status == 1 ? actLabel(st.act()) : "";
+        long rate = status == 1 ? perHour(st) : -1;
+        if (!act.isEmpty() && rate >= 0) act = Lang.t(act) + " · " + InfoHud.num(rate) + "/h"; // Ausbeute beim Farmen
         if (!act.isEmpty()) {
             right -= Ui.pillRight(g, font, act, right, y + 4, actColor(st.act())) + 4;
         } else {
@@ -3140,6 +3696,7 @@ final class Bots {
         if (farmKind == 0) {
             f.wideButton(Lang.t("Abbauen") + ": " + farmBlocksLabel(), false, () -> pickFarmBlocks(mc), true);
             f.choice("Abgeben", UNLOADS, () -> farmUnload, v -> farmUnload = v, 0);
+            farmWayRows(f, mc);
         }
         f.buttonRow(new String[] {"Alle farmen lassen", "Farmen stoppen"}, new Runnable[] {
             () -> {
@@ -3161,6 +3718,11 @@ final class Bots {
         if (!names.isEmpty()) f.note("Klick auf einen Namen: nur dieser Bot fängt an oder hört auf.");
         if (farmKind != 0) {
             f.note("Die Bots farmen mit ihren eigenen Einstellungen.");
+        } else if (farmTravel == 1) {
+            f.note(farmUnload == 1
+                    ? "Ist das Inventar voll, läuft der Bot zu dir, wirft alles vor dir ab und läuft zurück."
+                    : "Ist das Inventar voll, läuft der Bot zum Lager-Platz, lagert ein und läuft zurück. Stell dich "
+                            + "an die Kisten und drück „Hier“.");
         } else if (farmUnload == 1) {
             f.note("Ist das Inventar voll, kommt der Bot per TPA zu dir, wirft alles vor dir ab und fährt mit "
                     + "„Zurück zur Farm“ wieder hin.");
@@ -3168,7 +3730,7 @@ final class Bots {
             f.note("Ist das Inventar voll, lagert der Bot mit „Zum Lager“ ein. Jeder Bot braucht dafür sein eigenes "
                     + "Home „lager“ an den Kisten.");
         }
-        if (farmKind == 0) {
+        if (farmKind == 0 && farmTravel == 0) {
             f.section("Befehle der Farm");
             f.text("Zum Lager", () -> farmToStorage, v -> farmToStorage = v, KiesFarm.DEF_TO_STORAGE, 256,
                     () -> KiesFarm.DEF_TO_STORAGE);
@@ -3212,6 +3774,18 @@ final class Bots {
                 () -> "");
         f.toggle("Neue Bots automatisch auf den Server schicken", () -> autoJoin, v -> autoJoin = v, true);
         f.toggle("Melden, wenn Bots kommen oder gehen", () -> announce, v -> announce = v, true);
+        f.section("Anzeige und Warnungen");
+        f.toggle("Bot-Liste im HUD", () -> hud, v -> hud = v, true);
+        f.toggle("Warnen, wenn ein Bot Probleme hat", () -> warn, v -> warn = v, true);
+        f.toggle("Mit Ton", () -> warnSound, v -> warnSound = v, true);
+        f.toggle("Nach dem Tod die Sachen holen", () -> collectAfterDeath, v -> {
+            collectAfterDeath = v;
+            Swarm.sendCollect();
+        }, true);
+        f.note("Bot-Liste: was jeder Bot gerade macht und wie viel er pro Stunde farmt. Verschieben wie die anderen Anzeigen.");
+        f.note("Warnung, wenn ein Bot stirbt, feststeckt, kein Werkzeug oder keinen Platz im Lager hat, vom Server fliegt "
+                + "oder nicht mehr antwortet.");
+        f.note("Nach dem Tod läuft der Bot zur Todesstelle (bis 10.000 Blöcke weit) und sammelt seine Sachen ein.");
         f.section("Leistung der Bots");
         f.toggle("Bild aus, wenn ihr Fenster hinten ist", () -> hideView, v -> {
             hideView = v;
@@ -3229,7 +3803,7 @@ final class Bots {
             packMode = v;
             Swarm.sendPack();
         }, 1);
-        f.slider("Abstand beim Betreten (Sek.)", 0, 30, () -> joinGap, v -> joinGap = v, 6);
+        f.slider("Abstand beim Betreten (Sek.)", 0, 300, () -> joinGap, v -> joinGap = v, 6);
         f.note("Ohne das Paket lädt ein Bot nach dem Betreten nichts neu und fragt auch nicht nach.");
         f.note("Die Bots betreten den Server nacheinander. Sonst wirft er sie wegen zu vieler Verbindungen raus.");
         f.note("Jeder Account merkt sich, ob er ein Bot ist. Nach dem Start musst du nichts mehr auswählen.");
@@ -3239,7 +3813,7 @@ final class Bots {
             smoothMoves = v;
             Swarm.sendSmooth();
         }, true);
-        f.slider("Drehtempo (°/Tick)", 3, 30, () -> smoothSpeed, v -> {
+        f.slider("Drehtempo (°/Tick)", 3, 180, () -> smoothSpeed, v -> {
             smoothSpeed = v;
             Swarm.sendSmooth();
         }, 12);

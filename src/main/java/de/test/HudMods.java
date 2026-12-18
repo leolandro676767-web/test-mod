@@ -160,8 +160,8 @@ public final class HudMods {
                 f.description("Liste der Spieler in deiner Nähe - mit Entfernung, Leben und einem Pfeil in ihre "
                         + "Richtung.");
                 f.wideButton("Auf dem Bildschirm verschieben", false, () -> HudPos.edit(f), true);
-                f.slider("Höchstens (Spieler)", 1, 20, () -> radarMax, v -> radarMax = v, 8);
-                f.slider("Bis (Blöcke, 0 = alle)", 0, 500, () -> radarRange, v -> radarRange = v, 0);
+                f.slider("Höchstens (Spieler)", 1, 100, () -> radarMax, v -> radarMax = v, 8);
+                f.slider("Bis (Blöcke, 0 = alle)", 0, 5000, () -> radarRange, v -> radarRange = v, 0);
                 f.toggle("Leben zeigen", () -> radarHealth, v -> radarHealth = v, true);
                 f.toggle("Pfeil in ihre Richtung", () -> radarArrow, v -> radarArrow = v, true);
                 f.note("Man sieht nur Spieler, die dein Spiel geladen hat (meist bis etwa 100 Blöcke). Freunde "

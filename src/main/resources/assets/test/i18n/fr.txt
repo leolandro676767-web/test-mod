@@ -2398,3 +2398,55 @@
 2576	saute
 2577	arrivé
 2578	télécommandé
+2579	Ces réglages valent pour tout ce qui marche (aussi Ferme à ressources et Suivre un joueur). La touche « Stop / Auto Walk » l'arrête.
+2580	Marche tout seul jusqu'aux coordonnées saisies – avec recherche de chemin : saute, nage et ne casse ou ne pose des blocs que si tu l'autorises en dessous. Une fois arrivé, il s'éteint tout seul.
+2581	Marche vers
+2582	marche vers la cible
+2583	Le lieu de minage est dans un autre monde – il ne peut pas y aller à pied
+2584	L'entrepôt est dans un autre monde – il ne peut pas y aller à pied
+2585	Indique d'abord l'entrepôt (« Ici » près des coffres)
+2586	Indique d'abord l'entrepôt (« Ici » près des coffres) – Ferme à ressources arrêtée
+2587	Pour les serveurs sans /home ni /tpa : quand l'inventaire est plein, il marche jusqu'à l'entrepôt, range tout et revient à pied là où il minait. Mets-toi près des coffres et appuie sur « Ici ». Autour de l'entrepôt, il ne casse ni ne pose aucun bloc.
+2588	Quand l'inventaire est plein, le bot marche jusqu'à toi, jette tout devant toi et revient.
+2589	Quand l'inventaire est plein, le bot marche jusqu'à l'entrepôt, range tout et revient. Mets-toi près des coffres et appuie sur « Ici ».
+2590	Entrepôt
+2591	Marche vers l'entrepôt
+2592	Marche vers le compte principal
+2593	Retourne à pied miner
+2594	Avec des commandes
+2595	Attend la position du compte principal
+2596	Chemin vers l'entrepôt
+2597	Vers moi et jeter
+2598	# ne répond plus
+2599	# est mort
+2600	# est bloqué
+2601	# a été déconnecté du serveur
+2602	Affichage et alertes
+2603	Voler en suivant
+2604	Voler en suivant : les bots activent Flight et volent derrière toi. Quand tu arrêtes, ils atterrissent et Flight se désactive.
+2605	Liste des bots
+2606	Liste des bots dans le HUD
+2607	Liste des bots : ce que fait chaque bot en ce moment et combien il farme par heure. Se déplace comme les autres affichages.
+2608	Récupère ses affaires là où il est mort
+2609	Entrepôt plein : # ne trouve aucun coffre avec de la place
+2610	Marche vers ses affaires
+2611	Avec son
+2612	Récupérer les affaires après la mort
+2613	Après sa mort, le bot retourne à pied là où il est mort (jusqu'à 300 blocs) et ramasse ses affaires.
+2614	Ramasse ses affaires
+2615	Connexion avec # perdue
+2616	Alerter quand un bot a un problème
+2617	Alerte quand un bot meurt, est bloqué, n'a plus de place dans l'entrepôt, est expulsé du serveur ou ne répond plus.
+2618	Total
+2619	vole derrière toi
+2620	récupère ses affaires
+2621	ramasse
+2622	plane près de toi
+2623	total
+2624	{main} = ton compte principal, {bot} = nom du bot. Si le serveur ouvre un menu, le mod clique sur la vitre ou la laine verte.
+2625	# n'a pas d'outil adapté
+2626	Alerte quand un bot meurt, est bloqué, n'a plus d'outil ou de place dans l'entrepôt, est expulsé du serveur ou ne répond plus.
+2627	Après sa mort, le bot retourne à pied là où il est mort (jusqu'à 10 000 blocs) et ramasse ses affaires.
+2628	Trop grand (max. 500000 blocs)
+2629	 blocs (max. 500000)
+2630	À partir de 24000, tu fixes aussi la phase de la lune : une phase de plus tous les 24000 (24000 à 47999 = pleine lune).

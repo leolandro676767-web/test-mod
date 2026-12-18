@@ -2578,3 +2578,55 @@
 2576	springt
 2577	angekommen
 2578	ferngesteuert
+2579	Diese Einstellungen gelten für alles, was läuft (auch Rohstoff-Farm und Spieler folgen). Die Taste „Stopp / Auto Walk“ hält ihn an.
+2580	Läuft selbst zu den eingetragenen Koordinaten – mit der Wegsuche: springt, schwimmt und baut nur ab oder setzt Blöcke, wenn du es unten erlaubst. Angekommen, schaltet es sich aus.
+2581	Läuft zu
+2582	läuft zum Ziel
+2583	Der Abbau ist in einer anderen Welt – dorthin kann er nicht laufen
+2584	Der Lager-Platz ist in einer anderen Welt – dorthin kann er nicht laufen
+2585	Erst den Lager-Platz eintragen („Hier“ an den Kisten)
+2586	Erst den Lager-Platz eintragen („Hier“ an den Kisten) – Rohstoff-Farm aus
+2587	Für Server ohne /home und /tpa: Ist das Inventar voll, läuft er zum Lager-Platz, lagert ein und läuft zurück dorthin, wo er abgebaut hat. Stell dich an die Kisten und drück „Hier“. Rund ums Lager baut er nichts ab und setzt nichts.
+2588	Ist das Inventar voll, läuft der Bot zu dir, wirft alles vor dir ab und läuft zurück.
+2589	Ist das Inventar voll, läuft der Bot zum Lager-Platz, lagert ein und läuft zurück. Stell dich an die Kisten und drück „Hier“.
+2590	Lager-Platz
+2591	Läuft ins Lager
+2592	Läuft zum Hauptaccount
+2593	Läuft zurück zum Abbau
+2594	Mit Befehlen
+2595	Wartet auf die Position des Hauptaccounts
+2596	Weg zum Lager
+2597	Zu mir und abwerfen
+2598	# antwortet nicht mehr
+2599	# ist gestorben
+2600	# steckt fest
+2601	# wurde vom Server getrennt
+2602	Anzeige und Warnungen
+2603	Beim Folgen fliegen
+2604	Beim Folgen fliegen: Die Bots schalten Flight an und fliegen dir hinterher. Hörst du auf, landen sie und Flight geht wieder aus.
+2605	Bot-Liste
+2606	Bot-Liste im HUD
+2607	Bot-Liste: was jeder Bot gerade macht und wie viel er pro Stunde farmt. Verschieben wie die anderen Anzeigen.
+2608	Holt seine Sachen von der Todesstelle
+2609	Lager voll: # findet keine Kiste mit Platz
+2610	Läuft zu seinen Sachen
+2611	Mit Ton
+2612	Nach dem Tod die Sachen holen
+2613	Nach dem Tod läuft der Bot zur Todesstelle (bis 300 Blöcke weit) und sammelt seine Sachen ein.
+2614	Sammelt seine Sachen ein
+2615	Verbindung zu # verloren
+2616	Warnen, wenn ein Bot Probleme hat
+2617	Warnung, wenn ein Bot stirbt, feststeckt, kein Platz im Lager hat, vom Server fliegt oder nicht mehr antwortet.
+2618	Zusammen
+2619	fliegt hinterher
+2620	holt seine Sachen
+2621	sammelt ein
+2622	schwebt bei dir
+2623	zusammen
+2624	{main} = dein Hauptaccount, {bot} = Name des Bots. Öffnet der Server ein Menü, klickt die Mod die grüne Scheibe oder Wolle an.
+2625	# hat kein passendes Werkzeug
+2626	Warnung, wenn ein Bot stirbt, feststeckt, kein Werkzeug oder keinen Platz im Lager hat, vom Server fliegt oder nicht mehr antwortet.
+2627	Nach dem Tod läuft der Bot zur Todesstelle (bis 10.000 Blöcke weit) und sammelt seine Sachen ein.
+2628	Zu groß (max. 500000 Blöcke)
+2629	~ Blöcke (max. 500000)
+2630	Ab 24000 legst du auch die Mondphase fest: je 24000 eine weiter (24000 bis 47999 = Vollmond).

@@ -1180,7 +1180,7 @@ public final class ShopScanner {
                 f.wideButton("Item suchen", true, () -> Minecraft.getInstance().gui.setScreen(new ShopScreen(parent)));
             }
             f.section("Suchen");
-            f.slider("Tempo (Chunks pro Tick)", 1, 32, () -> speed, v -> speed = v, 4);
+            f.slider("Tempo (Chunks pro Tick)", 1, 128, () -> speed, v -> speed = v, 4);
             f.toggle("Nur Schilder an Kisten, Fässern und Shulker-Kisten", () -> onlyChests, v -> {
                 onlyChests = v;
                 rescan();
@@ -1188,7 +1188,7 @@ public final class ShopScanner {
             f.toggle("Gefundene Shops pro Server merken", () -> remember, v -> remember = v, true);
             f.wideButton("Gemerkte Shops dieser Welt vergessen", false, ShopScanner::forget, true);
             f.section("Vergleich");
-            f.slider("Reichweite (Blöcke, 0 = alle gefundenen)", 0, 5000, () -> range, v -> {
+            f.slider("Reichweite (Blöcke, 0 = alle gefundenen)", 0, 50000, () -> range, v -> {
                 range = v;
                 viewDirty = true;
             }, 0);
@@ -1198,7 +1198,7 @@ public final class ShopScanner {
             }, true);
             f.section("Anzeige");
             f.toggle("Kästen um die besten Shops", () -> boxes, v -> boxes = v, true);
-            f.slider("So viele Shops je Seite markieren", 1, 10, () -> marks, v -> marks = v, 3);
+            f.slider("So viele Shops je Seite markieren", 1, 50, () -> marks, v -> marks = v, 3);
             f.toggle("Preis über den Shops", () -> labels, v -> labels = v, true);
             f.toggle("Linie zum günstigsten und zum teuersten Shop", () -> tracer, v -> tracer = v, true);
             f.toggle("Feld mit den besten Preisen", () -> panel, v -> panel = v, true);

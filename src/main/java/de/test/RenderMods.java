@@ -241,7 +241,7 @@ public final class RenderMods {
     private static final int C_MARK = 0xFFB794F6;
     private static final int C_TRAIL = 0xFF8CF0B4;
 
-    private static final int MAX_DRAW = 400;
+    private static final int MAX_DRAW = 2000;
     private static final int SCAN_INTERVAL = 10;
 
     // Gesammelte Positionen (im Tick gefuellt)
@@ -381,9 +381,15 @@ public final class RenderMods {
 
     // ---------- Time Changer (Reflection: in 26.2 gibt es Level.setDayTime nicht mehr) ----------
 
-    /** Time Changer (fuer ClockMixin): gewaehlte Tageszeit, der Tag selbst (Mondphase) bleibt wie vom Server. */
+    /**
+     * Time Changer (fuer ClockMixin): gewaehlte Tageszeit. Bis 23999 bleibt der Tag (Mondphase) wie vom Server, ab
+     * 24000 legt der Wert auch die Mondphase fest (24000 bis 47999 = Vollmond, jede weiteren 24000 eine Phase weiter).
+     */
     public static long changedClock(long serverTicks) {
         if (!timeChanger) return serverTicks;
+        if (timeChangerValue >= 24000) {
+            return Math.floorDiv(serverTicks, 192000L) * 192000L + Math.floorMod(timeChangerValue - 24000, 192000);
+        }
         return Math.floorDiv(serverTicks, 24000L) * 24000L + Math.floorMod(timeChangerValue, 24000);
     }
 

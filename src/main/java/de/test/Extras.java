@@ -596,7 +596,7 @@ public final class Extras {
             });
             case "Haltbarkeit" -> new ModuleScreen(parent, module, f -> {
                 f.description("Warnt, bevor Werkzeug, Waffe oder Rüstung kaputtgeht (auch die Elytra).");
-                f.slider("Warnen bei (% Haltbarkeit)", 1, 50, () -> durPercent, v -> durPercent = v, 10);
+                f.slider("Warnen bei (% Haltbarkeit)", 1, 99, () -> durPercent, v -> durPercent = v, 10);
                 f.toggle("Ton abspielen", () -> durSound, v -> durSound = v, true);
                 f.toggle("Groß auf dem Bildschirm", () -> durScreen, v -> durScreen = v, true);
                 f.note("Kurz vor dem Zerbrechen warnt er ein zweites Mal. Nach dem Reparieren ist alles wieder "
@@ -606,8 +606,8 @@ public final class Extras {
             case "Boat Fly" -> new ModuleScreen(parent, module, f -> {
                 f.description("Mit dem Boot fliegen: Springen = hoch, Sprinten (Strg) = runter. Das Boot fährt "
                         + "in deine Blickrichtung.");
-                f.slider("Tempo (Blöcke/s)", 2, 60, () -> boatSpeed, v -> boatSpeed = v, 20);
-                f.slider("Hoch/Runter (Blöcke/s)", 2, 30, () -> boatVertical, v -> boatVertical = v, 8);
+                f.slider("Tempo (Blöcke/s)", 2, 300, () -> boatSpeed, v -> boatSpeed = v, 20);
+                f.slider("Hoch/Runter (Blöcke/s)", 2, 150, () -> boatVertical, v -> boatVertical = v, 8);
                 f.toggle("Boot dreht sich mit deinem Blick", () -> boatFollowLook, v -> boatFollowLook = v, true);
                 f.toggle("Anti-Kick", () -> boatAntiKick, v -> boatAntiKick = v, true);
                 f.note("Anti-Kick lässt das Boot alle zwei Sekunden kurz sinken - sonst werfen viele Server dich "
@@ -618,9 +618,9 @@ public final class Extras {
                 f.description("Ein eigenes Fadenkreuz statt dem von Minecraft.");
                 f.choice("Form", CH_SHAPES, () -> chShape, v -> chShape = v, 1);
                 f.choice("Farbe", CH_COLORS, () -> chColor, v -> chColor = v, 0);
-                f.slider("Länge", 1, 12, () -> chSize, v -> chSize = v, 5);
-                f.slider("Dicke", 1, 4, () -> chThick, v -> chThick = v, 1);
-                f.slider("Lücke in der Mitte", 0, 8, () -> chGap, v -> chGap = v, 2);
+                f.slider("Länge", 1, 60, () -> chSize, v -> chSize = v, 5);
+                f.slider("Dicke", 1, 20, () -> chThick, v -> chThick = v, 1);
+                f.slider("Lücke in der Mitte", 0, 40, () -> chGap, v -> chGap = v, 2);
                 f.toggle("Dunkler Rand", () -> chOutline, v -> chOutline = v, true);
                 f.toggle("Rot, wenn du auf einen Gegner zielst", () -> chTarget, v -> chTarget = v, true);
                 f.toggle("Abklingzeit darunter anzeigen", () -> chAttack, v -> chAttack = v, true);

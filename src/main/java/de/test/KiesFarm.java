@@ -95,7 +95,7 @@ public final class KiesFarm {
 
     // ---------- Zustand ----------
 
-    private enum Phase { FARM, TO_STORAGE, WAIT_STORAGE, SCAN, DEPOSIT, DROP, TO_FARM, WAIT_FARM, DEAD }
+    private enum Phase { FARM, TO_STORAGE, WAIT_STORAGE, SCAN, DEPOSIT, DROP, TO_FARM, WAIT_FARM, DEAD, COLLECT }
 
     // ---------- Bots: statt ins Lager per TPA zum Hauptaccount und dort abwerfen ----------
 
@@ -105,6 +105,13 @@ public final class KiesFarm {
     public static int unload = UNLOAD_STORAGE;
     /** TPA-Befehl fuers Abgeben (Vorlage wie im Bots-Menue, siehe Swarm.tpaChat). */
     public static String dropTpa = "/tpa";
+    // Weg zum Lager: 0 = mit Befehlen (Teleport), 1 = laufen (fuer Server ohne /home und /tpa)
+    public static int travel = 0;
+    public static int storeX = 0;                       // Lager-Platz zum Hinlaufen
+    public static int storeY = 64;
+    public static int storeZ = 0;
+    public static String storeDim = "";                // Welt des Lager-Platzes ("" = noch nicht eingetragen)
+    static final String[] TRAVELS = {"Mit Befehlen", "Laufen"};
     private static int dropTicks;
     private static boolean dropTrip;          // diese Fahrt geht zum Hauptaccount (nicht ins Lager)
 
@@ -250,6 +257,7 @@ public final class KiesFarm {
     private static int gotoFails;
     private static BlockPos gotoAt;
     private static String status = "";
+    private static long statusSince;                    // seit wann dieser Stand gilt
     private static int statusTicks;
 
     // Befehle und Teleport
@@ -267,6 +275,15 @@ public final class KiesFarm {
     private static boolean tpSaid;
     // muss der Teleport klappen? (vom Lager oder nach dem Tod: ja - sonst wuerde er dort graben)
     private static boolean mustTeleport = true;
+    // zu Fuss statt mit Befehlen
+    private static boolean walkTrip;                    // diese Fahrt wird gelaufen
+    private static BlockPos walkGoal;                   // wohin (beim Abgeben: laufend der Hauptaccount)
+    private static BlockPos returnPos;                  // dort hat er vor der Fahrt abgebaut
+    private static String returnDim = "";
+    private static BlockPos collectFrom;                // von hier zu den Sachen gelaufen (danach zurueck)
+    private static BlockPos baseAt;                     // dort hat er zuletzt eingelagert (in der Naehe: vorsichtig)
+    private static int walkWait;
+    private static int walkFails;
 
     // Fortschritt (Neustart, wenn er haengt)
     private static int lastGravel = -1;
@@ -349,7 +366,8 @@ public final class KiesFarm {
 
     /** Aus Pickup: ein eigenes Item ist beim Abbau von source aufgetaucht. */
     static void learnDrop(Block source, ItemStack st) {
-        if (source == null || st == null || st.isEmpty()) return;
+        // Werkzeug, Waffen und Ruestung faellt nie aus einem Block (z.B. beim Tod neben dem Abbau)
+        if (source == null || st == null || st.isEmpty() || st.isDamageableItem()) return;
         if (curMode() == AREA) {
             // Bereich: alles, was beim Abbauen herausfaellt, wird eingelagert
             if (areaItems.add(st.getItem())) TestConfig.save();
@@ -669,6 +687,9 @@ public final class KiesFarm {
         Walker.stop(mc);
         TestClient.releaseKeys(mc);
         if (mc.player != null && containerOpen(mc)) mc.player.closeContainer();
+        walkTrip = false;
+        Pickup.Loot.stop(mc); // Sachen holen gehoert zur Farm
+        collectFrom = null;
         phase = Phase.FARM;
         chest = null;
         scanning = false;
@@ -681,6 +702,7 @@ public final class KiesFarm {
     }
 
     private static void setStatus(Minecraft mc, String text) {
+        if (!text.equals(status)) statusSince = System.currentTimeMillis();
         status = text;
         if (++statusTicks >= 10) {
             statusTicks = 0;
@@ -722,12 +744,16 @@ public final class KiesFarm {
 
         switch (phase) {
             case FARM -> farm(mc, p);
-            case TO_STORAGE, TO_FARM -> sendCommands(mc, p);
+            case TO_STORAGE, TO_FARM -> {
+                if (walkTrip) walkTrip(mc, p);
+                else sendCommands(mc, p);
+            }
             case WAIT_STORAGE, WAIT_FARM -> waitTeleport(mc, p);
             case SCAN -> scan(mc, p, level);
             case DEPOSIT -> deposit(mc, p, level);
             case DROP -> drop(mc, p);
             case DEAD -> dead(mc, p);
+            case COLLECT -> collect(mc, p);
         }
     }
 
@@ -1060,7 +1086,7 @@ public final class KiesFarm {
         }
         markProgress(p);
         closeForeignScreen(mc, p);
-        if (++stuckCount >= 3 && runMode == BLOCKS && !cmdsOf(toFarm).isEmpty()) {
+        if (++stuckCount >= 3 && runMode == BLOCKS && !walking() && !cmdsOf(toFarm).isEmpty()) {
             stuckCount = 0;
             TestClient.stopFarm(mc);
             say(mc, "Hängt immer wieder fest – fährt zurück zum Farm-Home");
@@ -1094,6 +1120,11 @@ public final class KiesFarm {
     }
 
     private static void startCommands(Minecraft mc, LocalPlayer p, String raw, Phase next) {
+        if (walking()) {
+            startWalk(mc, p, next);
+            return;
+        }
+        walkTrip = false;
         cmds.clear();
         cmds.addAll(cmdsOf(raw));
         cmdIndex = 0;
@@ -1158,26 +1189,7 @@ public final class KiesFarm {
             if (++settleTicks < 30) return;
             tpTries = 0;
             tpSaid = false;
-            if (phase == Phase.WAIT_STORAGE && dropTrip) {
-                phase = Phase.DROP; // beim Hauptaccount: abwerfen
-                dropTicks = 0;
-                markProgress(p);
-                return;
-            }
-            if (phase == Phase.WAIT_STORAGE) {
-                Walker.noGrief = true; // im Lager nichts abbauen und nichts setzen
-                if (!rememberFull) badChests.clear();
-                // erst alle Kisten durchzaehlen (beim ersten Mal und auf Wunsch), dann einlagern
-                if ((countStorage && !stockKnown || rescanWanted) && mc.level != null) {
-                    startScan(mc, p, mc.level);
-                } else {
-                    enterDeposit(p);
-                }
-            } else {
-                phase = Phase.FARM;
-                Walker.noGrief = false;
-            }
-            markProgress(p);
+            arrived(mc, p, phase == Phase.WAIT_STORAGE);
             return;
         }
         settleTicks = 0;
@@ -1214,6 +1226,165 @@ public final class KiesFarm {
         cmdFrom = from; // Teleport-Erkennung bezieht sich weiter auf den Ort vor dem ersten Versuch
         cmdDim = fromDim;
         cmdWait = tpTries > 2 ? 60 * 20 : 10; // spaeter nur noch einmal pro Minute
+    }
+
+    /** Angekommen (Teleport oder zu Fuss): im Lager einlagern bzw. beim Hauptaccount abwerfen, sonst weiter abbauen. */
+    private static void arrived(Minecraft mc, LocalPlayer p, boolean storage) {
+        walkTrip = false;
+        if (storage) baseAt = p.blockPosition();
+        if (storage && dropTrip) {
+            phase = Phase.DROP; // beim Hauptaccount: abwerfen
+            dropTicks = 0;
+            markProgress(p);
+            return;
+        }
+        if (storage) {
+            Walker.noGrief = true; // im Lager nichts abbauen und nichts setzen
+            if (!rememberFull) badChests.clear();
+            // erst alle Kisten durchzaehlen (beim ersten Mal und auf Wunsch), dann einlagern
+            if ((countStorage && !stockKnown || rescanWanted) && mc.level != null) {
+                startScan(mc, p, mc.level);
+            } else {
+                enterDeposit(p);
+            }
+        } else if (!startCollect(mc, p)) {
+            phase = Phase.FARM;
+            Walker.noGrief = false;
+            status = ""; // "Baut ab" statt noch "Läuft zurück zum Abbau"
+        }
+        markProgress(p);
+    }
+
+    // ---------- Zu Fuss (Server ohne /home und /tpa) ----------
+
+    /** Laeuft er zum Lager, statt Befehle zu schicken? */
+    static boolean walking() {
+        return travel == 1;
+    }
+
+    /** Welt fuer den Lager-Platz (wie beim Laufen verglichen). */
+    static String dimOf(Minecraft mc) {
+        return dim(mc);
+    }
+
+    /** Fahrt zu Fuss beginnen: zum Lager (oder zum Hauptaccount) und danach zurueck dorthin, wo er abgebaut hat. */
+    private static void startWalk(Minecraft mc, LocalPlayer p, Phase next) {
+        walkTrip = true;
+        walkFails = 0;
+        walkWait = 10; // erst kurz stillstehen
+        phase = next;
+        Walker.stop(mc);
+        TestClient.releaseKeys(mc);
+        dropTrip = next == Phase.TO_STORAGE && dropping();
+        if (next == Phase.TO_STORAGE) {
+            returnPos = p.blockPosition();
+            returnDim = dim(mc);
+            walkGoal = dropTrip ? null : storeDim.isEmpty() ? null : new BlockPos(storeX, storeY, storeZ);
+            if (!dropTrip && walkGoal == null) {
+                finish(mc, "Erst den Lager-Platz eintragen („Hier“ an den Kisten) – Rohstoff-Farm aus");
+            }
+        } else {
+            walkGoal = returnPos;
+        }
+        gotoAt = null;
+        TestClient.gotoResult = null;
+    }
+
+    /** Fahrt zu Fuss: mit der Wegsuche hin. Angekommen geht es weiter wie nach einem Teleport. */
+    private static void walkTrip(Minecraft mc, LocalPlayer p) {
+        boolean storage = phase == Phase.TO_STORAGE;
+        boolean toMain = storage && dropTrip;
+        BlockPos goal = toMain ? dropGoal(mc, p) : walkGoal;
+        boolean going = TestClient.areaActive && TestClient.gotoMode;
+        setStatus(mc, !storage ? "Läuft zurück zum Abbau" : toMain ? "Läuft zum Hauptaccount" : "Läuft ins Lager");
+        if (goal == null) {
+            if (going) TestClient.stopArea(mc, null);
+            if (toMain) {
+                if (!TestClient.minerGuard(mc, p)) TestClient.releaseKeys(mc);
+                setStatus(mc, "Wartet auf die Position des Hauptaccounts");
+                return;
+            }
+            arrived(mc, p, storage); // kein Ziel (z.B. noch nirgends abgebaut): gleich hier weiter
+            return;
+        }
+        String want = toMain ? "" : storage ? storeDim : returnDim;
+        if (!want.isEmpty() && !want.equals(dim(mc))) {
+            if (going) TestClient.stopArea(mc, null);
+            finish(mc, storage ? "Der Lager-Platz ist in einer anderen Welt – dorthin kann er nicht laufen"
+                    : "Der Abbau ist in einer anderen Welt – dorthin kann er nicht laufen");
+            return;
+        }
+        int reach = toMain ? 3 : 2;
+        // zurueck zum Abbau: steht er ueber seinem Loch, ist er da (hinunter kaeme er oft nur fallend)
+        if (near(p, goal, reach) || !storage && hnear(p, goal, 2)) {
+            if (going) TestClient.stopArea(mc, null);
+            arrived(mc, p, storage);
+            return;
+        }
+        // beim Lager und beim Hauptaccount nichts abbauen und nichts setzen (sonst graebt er sich durch die Basis)
+        BlockPos base = storage ? goal : baseAt;
+        boolean careful = base != null && near(p, base, chestRange + 12);
+        if (going) {
+            if (careful != Walker.noGrief || gotoAt == null || goal.distManhattan(gotoAt) > 3) {
+                Walker.noGrief = careful;
+                gotoAt = goal; // neu planen (Hauptaccount weitergelaufen oder jetzt in der Naehe der Basis)
+                Walker.retarget(goal.getX(), goal.getY(), goal.getZ());
+            }
+            return;
+        }
+        String result = TestClient.gotoResult;
+        TestClient.gotoResult = null;
+        if (result != null && gotoAt != null) {
+            if (Walker.ARRIVED.equals(result) && near(p, goal, reach + 2)) {
+                arrived(mc, p, storage);
+                return;
+            }
+            if (!storage && hnear(p, goal, 6)) {
+                arrived(mc, p, false); // kein Weg hinunter in sein Loch: hier weiter abbauen
+                return;
+            }
+            walkFails++;
+            walkWait = 100;
+            if (walkFails == 1 || walkFails % 10 == 0) {
+                say(mc, Lang.t(result) + " – " + Lang.t("versucht es gleich noch einmal"));
+            }
+        }
+        if (walkWait > 0) {
+            walkWait--;
+            if (!TestClient.minerGuard(mc, p)) TestClient.releaseKeys(mc);
+            return;
+        }
+        if (TestClient.minerGuard(mc, p)) return;
+        Walker.noGrief = careful;
+        gotoAt = goal;
+        if (TestClient.beginGotoTo(mc, goal.getX(), goal.getY(), goal.getZ()) != null) walkWait = 100;
+    }
+
+    /** Waagrecht hoechstens r Bloecke weg (egal wie hoch oder tief)? */
+    static boolean hnear(LocalPlayer p, BlockPos goal, int r) {
+        BlockPos b = p.blockPosition();
+        long dx = b.getX() - goal.getX();
+        long dz = b.getZ() - goal.getZ();
+        return dx * dx + dz * dz <= (long) r * r;
+    }
+
+    /** Waagrecht hoechstens r Bloecke weg (und nicht viel hoeher oder tiefer)? */
+    static boolean near(LocalPlayer p, BlockPos goal, int r) {
+        BlockPos b = p.blockPosition();
+        long dx = b.getX() - goal.getX();
+        long dz = b.getZ() - goal.getZ();
+        return dx * dx + dz * dz <= (long) r * r && Math.abs(b.getY() - goal.getY()) <= 4;
+    }
+
+    /** Beim Abgeben zu Fuss: der Hauptaccount (sichtbar genau, sonst seine zuletzt gemeldete Stelle), null = unbekannt. */
+    private static BlockPos dropGoal(Minecraft mc, LocalPlayer p) {
+        String target = dropTarget();
+        if (target != null && mc.level != null) {
+            for (var o : mc.level.players()) {
+                if (o != p && o.getGameProfile().name().equalsIgnoreCase(target)) return o.blockPosition();
+            }
+        }
+        return Swarm.hostSpot(mc);
     }
 
     // ---------- Lager ----------
@@ -1882,11 +2053,68 @@ public final class KiesFarm {
         return empty;
     }
 
+    // ---------- Warnungen und Sachen von der Todesstelle ----------
+
+    /** Fuer die Warnung beim Hauptaccount: zweimal hintereinander ohne Fortschritt, oder zu Fuss kein Weg. */
+    static boolean stuckFlag() {
+        return running && (stuckCount >= 2 || walkTrip && walkFails >= 3);
+    }
+
+    /** Fuer die Warnung beim Hauptaccount: wartet schon 20 Sekunden auf ein passendes Werkzeug. */
+    static boolean toolFlag() {
+        return running && phase == Phase.FARM && "Wartet auf ein passendes Werkzeug".equals(status)
+                && System.currentTimeMillis() - statusSince > 20_000L;
+    }
+
+    /** Fuer die Warnung beim Hauptaccount: im Lager ist keine Kiste mit Platz. */
+    static boolean fullFlag() {
+        return running && phase == Phase.DEPOSIT && storageFullSaid;
+    }
+
+    /** Zurueck am Abbau: liegen noch Sachen von einem Tod in der Naehe? Dann erst die holen. */
+    private static boolean startCollect(Minecraft mc, LocalPlayer p) {
+        if (!Bots.collectAfterDeath || Pickup.Loot.spot == null || !Pickup.Loot.start(mc, p, dim(mc))) return false;
+        phase = Phase.COLLECT;
+        collectFrom = p.blockPosition();
+        say(mc, "Holt seine Sachen von der Todesstelle");
+        return true;
+    }
+
+    private static void collect(Minecraft mc, LocalPlayer p) {
+        markProgress(p); // Hinlaufen und Einsammeln ist kein Feststecken
+        setStatus(mc, Pickup.Loot.collecting() ? "Sammelt seine Sachen ein" : "Läuft zu seinen Sachen");
+        if (Pickup.Loot.tick(mc, p)) return;
+        BlockPos from = collectFrom;
+        collectFrom = null;
+        if (from != null && !hnear(p, from, 16)) {
+            // weiter weg: zurueck zum Abbau (zu Fuss oder mit den Befehlen der Farm)
+            if (walking()) {
+                returnPos = from;
+                returnDim = dim(mc);
+                startWalk(mc, p, Phase.TO_FARM);
+            } else {
+                startCommands(mc, p, toFarm, Phase.TO_FARM);
+            }
+            return;
+        }
+        phase = Phase.FARM;
+        Walker.noGrief = false;
+        status = "";
+        markProgress(p);
+    }
+
     // ---------- Tod ----------
 
     /** Vom Abbauen oder aus dem eigenen Tick: gestorben. */
     static void died(Minecraft mc) {
         if (!running || phase == Phase.DEAD) return;
+        // die Sachen liegen jetzt dort: nach dem Aufstehen holen (Bots-Menue: "Nach dem Tod die Sachen holen")
+        if (runMode != GOTO && mc.player != null) Pickup.Loot.died(mc.player.blockPosition(), dim(mc));
+        if (walking() && phase == Phase.FARM && mc.player != null) {
+            returnPos = mc.player.blockPosition(); // nach dem Aufstehen dorthin zuruecklaufen
+            returnDim = dim(mc);
+        }
+        walkTrip = false;
         phase = Phase.DEAD;
         deadTicks = 0;
         aliveTicks = 0;
@@ -1976,8 +2204,8 @@ public final class KiesFarm {
                 }, true);
                 f.toggle("Erze auch als Tiefenschiefer-Erz (und umgekehrt)", () -> TestClient.minerVariant,
                         v -> TestClient.minerVariant = v, true);
-                f.slider("Reichweite (Chunks)", 1, 12, () -> TestClient.searchChunks, v -> TestClient.searchChunks = v, 6);
-                f.slider("Höhe (Blöcke)", 2, 64, () -> TestClient.searchHeight, v -> TestClient.searchHeight = v, 12);
+                f.slider("Reichweite (Chunks)", 1, 32, () -> TestClient.searchChunks, v -> TestClient.searchChunks = v, 6);
+                f.slider("Höhe (Blöcke)", 2, 384, () -> TestClient.searchHeight, v -> TestClient.searchHeight = v, 12);
                 f.note("Er baut alle gewählten Blöcke ab, den nächsten zuerst – lieber unter der Erde und nichts an "
                         + "Wasser. Braucht einer ein Werkzeug (z.B. eine Spitzhacke für Stein), baut er ihn nur ab, "
                         + "solange eins da ist. Findet er nichts mehr, gräbt er unter der Erde weiter, bis er wieder "
@@ -1998,7 +2226,7 @@ public final class KiesFarm {
                     long dy = Math.abs((long) TestClient.ay2 - TestClient.ay1) + 1;
                     long dz = Math.abs((long) TestClient.az2 - TestClient.az1) + 1;
                     return Lang.t("Größe: ") + dx + " x " + dy + " x " + dz + " = " + (dx * dy * dz)
-                            + Lang.t(" Blöcke (max. 50000)");
+                            + Lang.t(" Blöcke (max. 500000)");
                 });
                 f.toggle("Gestein und Erde wegwerfen", () -> throwStone, v -> throwStone = v, false);
                 f.toggle("Bereichsrahmen", () -> RenderMods.miningShowArea, v -> RenderMods.miningShowArea = v, true);
@@ -2039,26 +2267,40 @@ public final class KiesFarm {
                     f.note("Im Bereich lagert er alles ein, was beim Abbauen herausfällt (das lernt er selbst), "
                             + "dazu alles von der Einlager-Liste. Werkzeug, Waffen, Rüstung und Fackeln nie.");
                 }
-                f.section("Befehle");
-                f.text("Zum Lager", () -> toStorage, v -> toStorage = v, DEF_TO_STORAGE, 256, () -> DEF_TO_STORAGE);
-                f.text("Zurück zum Abbau", () -> toFarm, v -> toFarm = v, DEF_TO_FARM, 256, () -> DEF_TO_FARM);
-                f.note("Mehrere Befehle mit ; trennen, sie gehen nacheinander raus. Beispiel zum Lager: altes Home "
-                        + "löschen, neues Home setzen, zum Lager teleportieren.");
-                f.slider("Pause zwischen Befehlen (Sekunden)", 1, 10, () -> cmdDelay, v -> cmdDelay = v, 2);
-                f.slider("Auf den Teleport warten (Sekunden)", 5, 60, () -> tpWait, v -> tpWait = v, 20);
-                f.note("Ohne erkannten Teleport legt er nie etwas ab: Er schickt dann den Teleport-Befehl noch einmal.");
+                f.section("Weg zum Lager");
+                f.choice("Weg", TRAVELS, () -> travel, v -> travel = v, 0);
+                if (travel == 1) {
+                    f.coords("Lager-Platz", () -> new int[] {storeX, storeY, storeZ}, v -> {
+                        storeX = v[0];
+                        storeY = v[1];
+                        storeZ = v[2];
+                        storeDim = dim(mc);
+                    });
+                    f.note("Für Server ohne /home und /tpa: Ist das Inventar voll, läuft er zum Lager-Platz, lagert "
+                            + "ein und läuft zurück dorthin, wo er abgebaut hat. Stell dich an die Kisten und drück "
+                            + "„Hier“. Rund ums Lager baut er nichts ab und setzt nichts.");
+                } else {
+                    f.text("Zum Lager", () -> toStorage, v -> toStorage = v, DEF_TO_STORAGE, 256, () -> DEF_TO_STORAGE);
+                    f.text("Zurück zum Abbau", () -> toFarm, v -> toFarm = v, DEF_TO_FARM, 256, () -> DEF_TO_FARM);
+                    f.note("Mehrere Befehle mit ; trennen, sie gehen nacheinander raus. Beispiel zum Lager: altes Home "
+                            + "löschen, neues Home setzen, zum Lager teleportieren.");
+                    f.slider("Pause zwischen Befehlen (Sekunden)", 1, 120, () -> cmdDelay, v -> cmdDelay = v, 2);
+                    f.slider("Auf den Teleport warten (Sekunden)", 5, 600, () -> tpWait, v -> tpWait = v, 20);
+                    f.note("Ohne erkannten Teleport legt er nie etwas ab: Er schickt dann den Teleport-Befehl noch "
+                            + "einmal.");
+                }
                 f.section("Lager");
-                f.slider("Kisten suchen im Umkreis (Blöcke)", 4, 32, () -> chestRange, v -> chestRange = v, 16);
+                f.slider("Kisten suchen im Umkreis (Blöcke)", 4, 64, () -> chestRange, v -> chestRange = v, 16);
                 if (m == BLOCKS) {
                     f.toggle("In jedem Inventar-Platz 1 Stück lassen", () -> keepOne, v -> keepOne = v, true);
                 }
                 f.toggle("Volle Kisten merken", () -> rememberFull, v -> rememberFull = v, true);
-                f.slider("Pause zwischen Klicks in der Kiste (Ticks)", 0, 5, () -> clickPause, v -> clickPause = v, 1);
+                f.slider("Pause zwischen Klicks in der Kiste (Ticks)", 0, 40, () -> clickPause, v -> clickPause = v, 1);
                 f.note("Er legt nur in leere Kisten, Fässer oder Kisten, in denen nur Sachen von seiner Einlager-Liste "
                         + "liegen. Kisten mit anderen Sachen lässt er in Ruhe. Im Lager baut er nichts ab und setzt "
                         + "nichts. Volle Kisten öffnet er bei den nächsten Fahrten nicht noch einmal (30 Minuten lang).");
                 f.section("Abbauen");
-                f.slider("Von vorne, wenn er so lange hängt (Sekunden)", 20, 300, () -> stuckSeconds,
+                f.slider("Von vorne, wenn er so lange hängt (Sekunden)", 20, 3600, () -> stuckSeconds,
                         v -> stuckSeconds = v, 60);
                 f.note(m == BLOCKS
                         ? "Gräbt sich direkt zum nächsten Block. Hängt er dreimal hintereinander fest, fährt er mit "
@@ -2080,7 +2322,7 @@ public final class KiesFarm {
                     + "nach unten geradeaus und nimmt beide, ohne die Maus zu bewegen. „Immer in diesem Winkel "
                     + "bleiben“: auch beim Laufen bleibt der Blick so. Die Blöcke, die er farmt, schaut er weiter "
                     + "einzeln an, sonst kommt er nicht an sie heran.");
-            f.slider("Max. Fallhöhe", 1, 10, () -> Walker.maxFall, v -> Walker.maxFall = v, 3);
+            f.slider("Max. Fallhöhe", 1, 64, () -> Walker.maxFall, v -> Walker.maxFall = v, 3);
             f.toggle("Weg anzeigen", () -> Walker.showPath, v -> Walker.showPath = v, true);
             f.toggle("Von der Seite zuschauen (Free Look)", () -> RenderMods.freeLook, v -> {
                 RenderMods.freeLook = v;

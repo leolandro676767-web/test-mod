@@ -2381,3 +2381,55 @@
 2576	jumping
 2577	arrived
 2578	remote-controlled
+2579	These settings apply to everything that walks (Resource Farm and Follow Player too). The “Stop / Auto Walk” key stops it.
+2580	Walks to the entered coordinates by itself – with pathfinding: jumps, swims and only mines or places blocks if you allow it below. Once there, it turns itself off.
+2581	Walking to
+2582	walking to the target
+2583	The mining spot is in another world – he can't walk there
+2584	The storage spot is in another world – he can't walk there
+2585	Set the storage spot first (“Here” at the chests)
+2586	Set the storage spot first (“Here” at the chests) – Resource Farm off
+2587	For servers without /home and /tpa: when the inventory is full, he walks to the storage spot, stores everything and walks back to where he was mining. Stand at the chests and press “Here”. Around the storage he never mines or places blocks.
+2588	When the inventory is full, the bot walks to you, drops everything in front of you and walks back.
+2589	When the inventory is full, the bot walks to the storage spot, stores everything and walks back. Stand at the chests and press “Here”.
+2590	Storage spot
+2591	Walking to the storage
+2592	Walking to the main account
+2593	Walking back to mining
+2594	With commands
+2595	Waiting for the main account's position
+2596	Way to the storage
+2597	To me and drop
+2598	# is not responding anymore
+2599	# died
+2600	# is stuck
+2601	# was disconnected from the server
+2602	Display and warnings
+2603	Fly while following
+2604	Fly while following: the bots turn on Flight and fly after you. When you stop, they land and Flight turns off again.
+2605	Bot list
+2606	Bot list in the HUD
+2607	Bot list: what each bot is doing right now and how much it farms per hour. Move it like the other displays.
+2608	Getting his stuff back from where he died
+2609	Storage full: # can't find a chest with space
+2610	Walking to his stuff
+2611	With sound
+2612	Get items back after death
+2613	After dying, the bot walks back to where it died (up to 300 blocks away) and picks up its stuff.
+2614	Picking up his stuff
+2615	Lost connection to #
+2616	Warn when a bot has problems
+2617	Warns when a bot dies, gets stuck, has no room in storage, gets kicked from the server or stops responding.
+2618	Total
+2619	flying after you
+2620	getting his stuff
+2621	picking up
+2622	hovering next to you
+2623	total
+2624	{main} = your main account, {bot} = the bot's name. If the server opens a menu, the mod clicks the green pane or wool.
+2625	# has no suitable tool
+2626	Warns when a bot dies, gets stuck, has no tool or no room in storage, gets kicked from the server or stops responding.
+2627	After dying, the bot walks back to where it died (up to 10,000 blocks away) and picks up its stuff.
+2628	Too large (max. 500000 blocks)
+2629	 blocks (max. 500000)
+2630	From 24000 on you also set the moon phase: one phase further every 24000 (24000 to 47999 = full moon).

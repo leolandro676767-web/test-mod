@@ -2402,3 +2402,55 @@
 2576	saltando
 2577	llegó
 2578	controlado a distancia
+2579	Estos ajustes valen para todo lo que camina (también Granja de recursos y Seguir jugador). La tecla “Parar / Auto Walk” lo detiene.
+2580	Camina solo hasta las coordenadas indicadas – con búsqueda de ruta: salta, nada y solo rompe o coloca bloques si lo permites abajo. Al llegar, se apaga solo.
+2581	Caminando a
+2582	va hacia el destino
+2583	El lugar de minado está en otro mundo – no puede ir caminando
+2584	El almacén está en otro mundo – no puede ir caminando
+2585	Primero indica el almacén (“Aquí” junto a los cofres)
+2586	Primero indica el almacén (“Aquí” junto a los cofres) – Granja de recursos apagada
+2587	Para servidores sin /home ni /tpa: con el inventario lleno camina al almacén, guarda todo y vuelve caminando a donde estaba minando. Ponte junto a los cofres y pulsa “Aquí”. Cerca del almacén no rompe ni coloca bloques.
+2588	Con el inventario lleno, el bot camina hasta ti, tira todo delante de ti y vuelve.
+2589	Con el inventario lleno, el bot camina al almacén, guarda todo y vuelve. Ponte junto a los cofres y pulsa “Aquí”.
+2590	Almacén
+2591	Camina al almacén
+2592	Camina hacia la cuenta principal
+2593	Vuelve caminando a minar
+2594	Con comandos
+2595	Esperando la posición de la cuenta principal
+2596	Camino al almacén
+2597	A mí y tirar
+2598	# ya no responde
+2599	# ha muerto
+2600	# está atascado
+2601	# se desconectó del servidor
+2602	Pantalla y avisos
+2603	Volar al seguir
+2604	Volar al seguir: los bots activan Flight y vuelan detrás de ti. Cuando paras, aterrizan y Flight se vuelve a apagar.
+2605	Lista de bots
+2606	Lista de bots en el HUD
+2607	Lista de bots: qué hace cada bot ahora mismo y cuánto farmea por hora. Se mueve como las demás pantallas.
+2608	Recupera sus cosas del lugar donde murió
+2609	Almacén lleno: # no encuentra ningún cofre con espacio
+2610	Camina hacia sus cosas
+2611	Con sonido
+2612	Recuperar las cosas tras morir
+2613	Tras morir, el bot camina hasta donde murió (hasta 300 bloques) y recoge sus cosas.
+2614	Recoge sus cosas
+2615	Conexión con # perdida
+2616	Avisar cuando un bot tenga problemas
+2617	Avisa cuando un bot muere, se atasca, no tiene espacio en el almacén, es expulsado del servidor o deja de responder.
+2618	Total
+2619	vuela detrás de ti
+2620	recupera sus cosas
+2621	recogiendo
+2622	flota junto a ti
+2623	total
+2624	{main} = tu cuenta principal, {bot} = nombre del bot. Si el servidor abre un menú, el mod pulsa el panel o la lana verde.
+2625	# no tiene una herramienta adecuada
+2626	Avisa cuando un bot muere, se atasca, no tiene herramienta o espacio en el almacén, es expulsado del servidor o deja de responder.
+2627	Tras morir, el bot camina hasta donde murió (hasta 10.000 bloques) y recoge sus cosas.
+2628	Demasiado grande (máx. 500000 bloques)
+2629	 bloques (máx. 500000)
+2630	Desde 24000 también fijas la fase lunar: una fase más cada 24000 (24000 a 47999 = luna llena).
