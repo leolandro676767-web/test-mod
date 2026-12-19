@@ -248,6 +248,24 @@ public final class MiscMods {
         return Bots.viewHidden(Minecraft.getInstance());
     }
 
+    /** Fuer Mixins: Bot, dessen Fenster hinten oder minimiert ist: kein Bild an Windows abgeben. */
+    public static boolean botNoFrame(boolean minimized) {
+        return Bots.noFrame(Minecraft.getInstance(), minimized);
+    }
+
+    /**
+     * Fuer Mixins: Angriffstaste gilt auch ohne gefangene Maus (Fenster hinten), wenn ein Bot oder die Rohstoff-Farm
+     * sie haelt.
+     */
+    public static boolean backgroundAttack(Minecraft mc) {
+        return (swarm && Bots.bot || TestClient.areaActive) && mc.options.keyAttack.isDown();
+    }
+
+    /** Fuer Mixins: laeuft dieses Spiel als Bot? */
+    public static boolean botRunning() {
+        return swarm && Bots.bot;
+    }
+
     /** Fuer Mixins: statt Welt und Anzeigen den Hinweis des Bots zeichnen. */
     public static void drawBotHidden(net.minecraft.client.gui.GuiGraphicsExtractor g) {
         Bots.drawHidden(g);

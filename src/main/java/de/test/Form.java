@@ -96,6 +96,7 @@ abstract class Form extends Screen {
     private static final int STEP_W = 16;
     /** Hoechster Wert fuer −/+ (so viel passt auch ins Zahlenfeld). */
     private static final int STEP_LIMIT = 9_999_999;
+    private static final int COORD_STEP = 68;  // Koordinaten-Feld (64 breit: "-29999999" passt ganz) plus Abstand
 
     /** Zahlenfeld oder Regler, der auf das Mausrad hoert, solange er angeklickt ist. */
     private record Wheel(AbstractWidget box, AbstractWidget slide, IntConsumer step) {
@@ -976,14 +977,14 @@ abstract class Form extends Screen {
     protected void coords(String rawName, Supplier<int[]> get, Consumer<int[]> set) {
         String name = Lang.t(rawName);
         int hereW = Math.max(34, Ui.buttonWidth(this.font, "Hier"));
-        if (measureRow(name, 3 * 44 + hereW - 4 - RESET_W)) return;
+        if (measureRow(name, 3 * COORD_STEP + hereW - 4 - RESET_W)) return;
         int y = beginRow(name);
         int[] cur = get.get();
         String[] hints = {"X", "Y", "Z"};
         EditBox[] fs = new EditBox[3];
         for (int i = 0; i < 3; i++) {
-            EditBox b = new EditBox(this.font, 0, 0, 40, 20, Component.literal(hints[i]));
-            b.setMaxLength(8);
+            EditBox b = new EditBox(this.font, 0, 0, COORD_STEP - 4, 20, Component.literal(hints[i]));
+            b.setMaxLength(9); // bis zum Weltrand: -29999999
             b.setHint(Component.literal(hints[i]));
             b.setValue(Integer.toString(cur[i]));
             fs[i] = b;
@@ -1000,13 +1001,15 @@ abstract class Form extends Screen {
                 }
                 try {
                     int[] v = new int[3];
-                    for (int k = 0; k < 3; k++) v[k] = Integer.parseInt(fs[k].getValue());
+                    for (int k = 0; k < 3; k++) {
+                        v[k] = Math.max(-30_000_000, Math.min(30_000_000, Integer.parseInt(fs[k].getValue())));
+                    }
                     set.accept(v);
                 } catch (NumberFormatException e) {
                     // unvollstaendig: nichts uebernehmen
                 }
             });
-            placeBox(b, ctrlX + i * 44, y);
+            placeBox(b, ctrlX + i * COORD_STEP, y);
         }
         Button here = place(Button.builder(Component.literal("Hier"), x -> {
             if (this.minecraft == null || this.minecraft.player == null) return;
@@ -1015,7 +1018,7 @@ abstract class Form extends Screen {
             fs[1].setValue(Integer.toString(p.getY()));
             fs[2].setValue(Integer.toString(p.getZ()));
             TestConfig.save();
-        }).bounds(0, 0, hereW, 20).build(), ctrlX + 3 * 44, y);
+        }).bounds(0, 0, hereW, 20).build(), ctrlX + 3 * COORD_STEP, y);
         addDraw((g, ox, oy, mx, my) -> {
             label(g, ox, oy, y, name);
             Ui.button(g, this.font, here, mx, my, Ui.STYLE_NORMAL);

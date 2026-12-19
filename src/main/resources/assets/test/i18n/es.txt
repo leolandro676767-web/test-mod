@@ -2454,3 +2454,19 @@
 2628	Demasiado grande (máx. 500000 bloques)
 2629	 bloques (máx. 500000)
 2630	Desde 24000 también fijas la fase lunar: una fase más cada 24000 (24000 a 47999 = luna llena).
+2631	Enorme
+2632	Muy lejos
+2633	Webhook de Discord
+2634	Pega la URL del webhook de Discord
+2635	Enviar prueba a Discord
+2636	1912: Prueba, así llegarán los avisos de los bots
+2637	Enviado a Discord
+2638	Discord respondió con el error #
+2639	No se puede conectar con Discord
+2640	No es una URL de webhook de Discord válida
+2641	Con un webhook, los avisos también llegan a Discord. Para crearlo en Discord: Ajustes del servidor, Integraciones, Webhooks, Nuevo webhook, luego copia la URL del webhook y pégala aquí. Para que suene el móvil, pon el canal de Discord en Todos los mensajes.
+2642	# ticks por segundo
+2643	# va muy lento (¿PC sobrecargado?)
+2644	Avisa cuando un bot muere, se atasca, no tiene herramienta o espacio en el almacén, es expulsado del servidor, deja de responder o va muy lento.
+2645	Los bloques minados siempre vuelven – probablemente no puede minar aquí (¿zona protegida? Dale permiso al bot, p. ej. /trust, o farmea en otro sitio)
+2646	# probablemente no puede minar aquí (¿zona protegida?)

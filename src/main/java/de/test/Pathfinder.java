@@ -1,9 +1,12 @@
 package de.test;
 
+import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.PriorityQueue;
@@ -57,6 +60,11 @@ final class Pathfinder {
 
     interface World {
         int cell(int x, int y, int z);
+
+        /** Kann in der Naehe von (x,y,z) ueberhaupt Lava sein? false = sicher nicht (dann spart lavaRisk alles). */
+        default boolean lavaPossible(int x, int y, int z) {
+            return true;
+        }
 
         /** Geschaetzte Ticks zum Abbauen mit dem besten Werkzeug (nur fuer BREAKABLE gefragt). */
         double breakTicks(int x, int y, int z);
@@ -186,7 +194,11 @@ final class Pathfinder {
             this.o = o;
         }
 
-        private final HashMap<Long, Double> lavaCache = new HashMap<>();
+        private final Long2DoubleOpenHashMap lavaCache = new Long2DoubleOpenHashMap();
+
+        {
+            lavaCache.defaultReturnValue(-1.0);
+        }
 
         /** Lava (auch fliessend) in dieser Zelle? */
         boolean lava(int x, int y, int z) {
@@ -199,9 +211,10 @@ final class Pathfinder {
          * Stufe tiefer oder in einem Loch daneben. 0 = keine Lava nah.
          */
         double lavaRisk(int x, int y, int z) {
+            if (!w.lavaPossible(x, y, z)) return 0; // in der ganzen Gegend keine Lava: nichts zu pruefen
             long k = key(x, y, z);
-            Double cached = lavaCache.get(k);
-            if (cached != null) return cached;
+            double cached = lavaCache.get(k);
+            if (cached >= 0) return cached;
             double risk = 0;
             for (int[] d : CARDINAL) {
                 int nx = x + d[0];
@@ -531,7 +544,7 @@ final class Pathfinder {
         private final Mover mover;
         private final Options opt;
         private final PriorityQueue<Node> open = new PriorityQueue<>();
-        private final HashMap<Long, Node> nodes = new HashMap<>();
+        private final Long2ObjectOpenHashMap<Node> nodes = new Long2ObjectOpenHashMap<>();
         private Node best;
         private int bestAt;
         private int expanded;
@@ -611,7 +624,8 @@ final class Pathfinder {
                 if (expanded >= opt.maxNodes) break;
                 final Node from = n;
                 mover.neighbours(n.x, n.y, n.z, n.ownFloor, (x, y, z, m, cost) -> {
-                    if (opt.blockedEdges.contains(edgeKey(from.x, from.y, from.z, x, y, z))) return;
+                    if (!opt.blockedEdges.isEmpty()
+                            && opt.blockedEdges.contains(edgeKey(from.x, from.y, from.z, x, y, z))) return;
                     double g = from.g + cost;
                     long k = key(x, y, z);
                     Node t = nodes.get(k);
@@ -683,9 +697,15 @@ final class PathWorld implements Pathfinder.World {
     private static Set<Block> danger;
     private static Set<Block> hotFloor;
 
-    private final HashMap<Long, Integer> cache = new HashMap<>();
+    private final Long2IntOpenHashMap cache = new Long2IntOpenHashMap();
     /** Chunks, die bei dieser Suche nicht geladen waren: bleiben fuer die ganze Suche "ungeladen". */
-    private final HashSet<Long> unloadedChunks = new HashSet<>();
+    private final LongOpenHashSet unloadedChunks = new LongOpenHashSet();
+    /** Je Abschnitt (16x16x16): 1 = sicher ohne Lava, 2 = vielleicht mit (0 = noch nicht nachgesehen). */
+    private final Long2ByteOpenHashMap lavaSections = new Long2ByteOpenHashMap();
+
+    {
+        cache.defaultReturnValue(-1);
+    }
     private final IdentityHashMap<BlockState, Double> times = new IdentityHashMap<>();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
     private Level level;
@@ -705,6 +725,7 @@ final class PathWorld implements Pathfinder.World {
         this.refY = player != null ? (int) Math.floor(player.getY()) : 0;
         cache.clear();
         unloadedChunks.clear();
+        lavaSections.clear();
         times.clear();
         sawUnloaded = false;
     }
@@ -728,13 +749,13 @@ final class PathWorld implements Pathfinder.World {
         // Waehrend der Suche laedt das Spiel weiter Chunks nach. Damit die Suche ein stimmiges Bild
         // hat, bleibt ein Chunk, der einmal als ungeladen gesehen wurde, fuer diese Suche ungeladen.
         long chunk = ((long) (x >> 4) << 32) ^ ((z >> 4) & 0xFFFFFFFFL);
-        if (unloadedChunks.contains(chunk)) {
+        if (!unloadedChunks.isEmpty() && unloadedChunks.contains(chunk)) {
             sawUnloaded = true;
             return Pathfinder.UNLOADED;
         }
         long k = Pathfinder.key(x, y, z);
-        Integer c = cache.get(k);
-        if (c == null) {
+        int c = cache.get(k);
+        if (c < 0) {
             c = compute(x, y, z);
             cache.put(k, c);
         }
@@ -743,6 +764,42 @@ final class PathWorld implements Pathfinder.World {
             if (Math.abs(y - refY) <= 48) unloadedChunks.add(chunk);
         }
         return c;
+    }
+
+    @Override
+    public boolean lavaPossible(int x, int y, int z) {
+        for (int sx = (x - 1) >> 4; sx <= (x + 1) >> 4; sx++) {
+            for (int sz = (z - 1) >> 4; sz <= (z + 1) >> 4; sz++) {
+                for (int sy = (y - 3) >> 4; sy <= (y + 1) >> 4; sy++) {
+                    if (sectionMayHaveLava(sx, sy, sz)) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Laut Palette des Abschnitts vielleicht Lava (oder ein gefaehrlicher Fluessigkeitsblock) darin? */
+    private boolean sectionMayHaveLava(int sx, int sy, int sz) {
+        long k = net.minecraft.core.SectionPos.asLong(sx, sy, sz);
+        byte v = lavaSections.get(k);
+        if (v == 0) {
+            v = sectionLava(sx, sy, sz) ? (byte) 2 : (byte) 1;
+            lavaSections.put(k, v);
+        }
+        return v == 2;
+    }
+
+    private boolean sectionLava(int sx, int sy, int sz) {
+        if (level == null) return true;
+        var ch = level.getChunkSource().getChunk(sx, sz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false);
+        if (ch == null) return true; // nicht geladen: lieber genau pruefen
+        int idx = ch.getSectionIndexFromSectionY(sy);
+        var secs = ch.getSections();
+        if (idx < 0 || idx >= secs.length) return false; // ausserhalb der Welt
+        var s = secs[idx];
+        if (s == null || s.hasOnlyAir()) return false;
+        initSets();
+        return s.maybeHas(st -> st.is(Blocks.LAVA) || !st.getFluidState().isEmpty() && danger.contains(st.getBlock()));
     }
 
     private int compute(int x, int y, int z) {

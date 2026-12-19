@@ -560,7 +560,9 @@ public final class RenderMods {
         miningBlocks.clear();
         Level level = mc.level;
         BlockPos c = self.blockPosition();
-        if (miningHighlight && TestClient.blockMode && !TestClient.targetSet.isEmpty()) scanMining(level);
+        if (miningHighlight && TestClient.blockMode && !TestClient.targetSet.isEmpty() && !MiscMods.botViewHidden()) {
+            scanMining(level);
+        }
     }
 
     private static boolean isStorage(BlockState s) {
@@ -800,22 +802,14 @@ public final class RenderMods {
         }
     }
 
-    /** Alle Bloecke der gewaehlten Typen im Suchbereich des Block-Modus (fuer die Anzeige). */
+    /**
+     * Die gewaehlten Bloecke im Suchbereich des Block-Modus (fuer die Anzeige): aus der Hintergrund-Suche des Abbauens
+     * (die naechsten zuerst), statt jedes Mal den ganzen Bereich Block fuer Block abzulaufen.
+     */
     private static void scanMining(Level level) {
-        int[] b = TestClient.miningBounds();
-        if (b == null) return;
-        Set<Block> want = Set.copyOf(TestClient.targetSet);
-        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        for (int x = b[0]; x <= b[3]; x++) {
-            for (int y = b[1]; y <= b[4]; y++) {
-                for (int z = b[2]; z <= b[5]; z++) {
-                    m.set(x, y, z);
-                    if (want.contains(level.getBlockState(m).getBlock())) {
-                        miningBlocks.add(m.immutable());
-                        if (miningBlocks.size() >= MAX_DRAW) return;
-                    }
-                }
-            }
+        for (BlockPos p : TestClient.foundBlocks()) {
+            miningBlocks.add(p);
+            if (miningBlocks.size() >= MAX_DRAW) return;
         }
     }
 

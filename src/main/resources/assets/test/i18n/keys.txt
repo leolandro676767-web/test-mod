@@ -2630,3 +2630,19 @@
 2628	Zu groß (max. 500000 Blöcke)
 2629	~ Blöcke (max. 500000)
 2630	Ab 24000 legst du auch die Mondphase fest: je 24000 eine weiter (24000 bis 47999 = Vollmond).
+2631	Riesig
+2632	Sehr weit
+2633	Discord-Webhook
+2634	Webhook-Adresse aus Discord einfügen
+2635	Test an Discord senden
+2636	1912: Test, so kommen die Bot-Warnungen an
+2637	An Discord gesendet
+2638	Discord antwortet mit Fehler #
+2639	Discord nicht erreichbar
+2640	Keine gültige Discord-Webhook-Adresse
+2641	Mit Webhook gehen die Warnungen auch an Discord. Anlegen in Discord: Servereinstellungen, Integrationen, Webhooks, neuer Webhook, dann die Webhook-URL kopieren und hier einfügen. Damit das Handy klingelt, den Kanal in Discord auf Alle Nachrichten stellen.
+2642	# Takte pro Sekunde
+2643	# läuft gerade sehr langsam (PC ausgelastet?)
+2644	Warnung, wenn ein Bot stirbt, feststeckt, kein Werkzeug oder keinen Platz im Lager hat, vom Server fliegt, nicht mehr antwortet oder sehr langsam läuft.
+2645	Abgebaute Blöcke kommen immer wieder – hier darf er wohl nicht abbauen (geschütztes Gebiet? Bot dort berechtigen, z.B. /trust, oder woanders farmen)
+2646	# darf hier wohl nicht abbauen (geschütztes Gebiet?)

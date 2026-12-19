@@ -2433,3 +2433,19 @@
 2628	Too large (max. 500000 blocks)
 2629	 blocks (max. 500000)
 2630	From 24000 on you also set the moon phase: one phase further every 24000 (24000 to 47999 = full moon).
+2631	Huge
+2632	Very far
+2633	Discord webhook
+2634	Paste the webhook URL from Discord
+2635	Send a test to Discord
+2636	1912: Test, this is how bot warnings will arrive
+2637	Sent to Discord
+2638	Discord replied with error #
+2639	Can't reach Discord
+2640	Not a valid Discord webhook URL
+2641	With a webhook, warnings also go to Discord. To create one in Discord: Server Settings, Integrations, Webhooks, New Webhook, then copy the webhook URL and paste it here. To get notified on your phone, set the channel in Discord to All Messages.
+2642	# ticks per second
+2643	# is running very slowly (PC overloaded?)
+2644	Warns when a bot dies, gets stuck, has no tool or no room in storage, gets kicked from the server, stops responding or runs very slowly.
+2645	Mined blocks keep coming back – he's probably not allowed to mine here (protected area? Give the bot permission there, e.g. /trust, or farm somewhere else)
+2646	# is probably not allowed to mine here (protected area?)

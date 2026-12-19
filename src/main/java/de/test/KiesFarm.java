@@ -1100,7 +1100,7 @@ public final class KiesFarm {
         if (runMode == AREA) {
             TestClient.startFarmArea(mc);
         } else if (!active.isEmpty()) {
-            TestClient.startFarm(mc, active);
+            TestClient.restartFarm(mc, active);
         }
     }
 

@@ -1737,7 +1737,8 @@ final class Swarm {
      */
     static String actToken(long now) {
         String f = (loopJump ? "j" : "") + (diedAt > 0L && now - diedAt < 15_000L ? "t" : "")
-                + (KiesFarm.stuckFlag() ? "s" : "") + (KiesFarm.fullFlag() ? "v" : "") + (KiesFarm.toolFlag() ? "w" : "");
+                + (KiesFarm.stuckFlag() ? "s" : "") + (KiesFarm.fullFlag() ? "v" : "") + (KiesFarm.toolFlag() ? "w" : "")
+                + (Bots.slowFlag() ? "z" : "") + (TestClient.protectedArea() ? "p" : "");
         return activityCode(now) + (f.isEmpty() ? "" : "." + f);
     }
 
@@ -2010,6 +2011,7 @@ final class Bots {
     public static boolean warnSound = true;           // ... mit Ton
     public static boolean collectAfterDeath = true;   // Bots holen nach dem Tod ihre Sachen
     public static boolean followFly = false;          // beim Folgen fliegen (Flight)
+    public static String webhook = "";                // Hauptaccount: Warnungen auch an diesen Discord-Webhook
     private static int ramTicks;
     private static int ramDue = 400;                  // erstes Aufraeumen 20 Sekunden nach dem Start
     private static boolean wasInWorld;
@@ -2345,6 +2347,7 @@ final class Bots {
                     "Bot-Werte aus deinen Minecraft-Einstellungen entfernt: Sichtweite 12, 120 FPS, Ton an.")));
         }
         TpaConfirm.tick(mc);
+        taktTick(mc);
         // RAM sparen: Java soll freien Speicher an Windows zurueckgeben (sonst fuellen 6 Spiele den RAM und Windows
         // lagert auf die SSD aus, dann stocken alle Bots). Kurz nach dem Start, nach dem Betreten, dann alle 90 Sekunden.
         boolean saving = MiscMods.swarm && bot && ramSaver;
@@ -2454,6 +2457,60 @@ final class Bots {
                 && !mc.isWindowActive();
     }
 
+    /** Kein Bild an Windows abgeben: Bot mit Fenster hinten (Bild aus) oder minimiert. */
+    static boolean noFrame(Minecraft mc, boolean minimized) {
+        return MiscMods.swarm && bot && mc.level != null && mc.isGameLoadFinished() && (minimized || viewHidden(mc));
+    }
+
+    // ---------- Takt: wie fluessig der Bot laeuft ----------
+
+    private static long taktStart;
+    private static int taktTicks;
+    private static long lastTickAt;
+    private static long maxGap;          // laengste Pause zwischen zwei Takten im Messfenster (ms)
+    static int tps = 20;                 // zuletzt gemessen: Takte pro Sekunde (normal 20)
+    private static long slowSince;       // seit wann er zu langsam laeuft (0 = laeuft normal)
+    private static long taktLogAt;
+
+    /** Jeden Takt (nur als Bot in einer Welt): Takte pro Sekunde messen, ab und zu ins Log schreiben. */
+    static void taktTick(Minecraft mc) {
+        long now = System.currentTimeMillis();
+        if (!(MiscMods.swarm && bot) || mc.level == null) {
+            taktStart = 0L;
+            lastTickAt = 0L;
+            slowSince = 0L;
+            tps = 20;
+            return;
+        }
+        if (lastTickAt > 0L) maxGap = Math.max(maxGap, now - lastTickAt);
+        lastTickAt = now;
+        if (taktStart == 0L) {
+            taktStart = now;
+            taktTicks = 0;
+            maxGap = 0L;
+        }
+        taktTicks++;
+        long span = now - taktStart;
+        if (span < 5000L) return;
+        tps = (int) Math.round(taktTicks * 1000.0 / span);
+        slowSince = tps >= 15 ? 0L : slowSince > 0L ? slowSince : now;
+        if (now - taktLogAt >= 60_000L || tps < 15 && now - taktLogAt >= 15_000L) {
+            taktLogAt = now;
+            Runtime rt = Runtime.getRuntime();
+            System.out.println("[1912] Bot-Takt " + mc.getUser().getName() + ": " + tps + " Takte/s, " + mc.getFps()
+                    + " Bilder/s, laengste Pause " + maxGap + " ms, RAM " + ((rt.totalMemory() - rt.freeMemory()) >> 20)
+                    + "/" + (rt.maxMemory() >> 20) + " MB");
+        }
+        taktStart = now;
+        taktTicks = 0;
+        maxGap = 0L;
+    }
+
+    /** Laeuft der Bot seit 10 Sekunden zu langsam (unter 15 Takten pro Sekunde)? */
+    static boolean slowFlag() {
+        return slowSince > 0L && System.currentTimeMillis() - slowSince >= 10_000L;
+    }
+
     /** Statt Welt und Anzeigen: ein ruhiges Bild mit einem Hinweis. */
     static void drawHidden(net.minecraft.client.gui.GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
@@ -2466,7 +2523,7 @@ final class Bots {
             var font = mc.font;
             String title = Lang.t("Bot läuft, Bild aus");
             String sub = Lang.t("Spart Arbeitsspeicher und Grafikkarte. Zum Anzeigen ins Fenster klicken.");
-            String ram = "RAM " + ownRam();
+            String ram = "RAM " + ownRam() + " · " + Lang.t("# Takte pro Sekunde").replace("#", Integer.toString(tps));
             long now = System.currentTimeMillis();
             String code = Swarm.activityCode(now);
             String detail = Swarm.activityDetail(mc, code, now);
@@ -3258,8 +3315,13 @@ final class Bots {
                 v = Lang.t(act);
                 c = actColor(st.act());
                 long r = perHour(st);
-                if (r >= 0) {
+                String doing = r <= 0 && "farm".equals(st.act()) ? farmAction(st.detail()) : "";
+                if (!doing.isEmpty()) {
+                    v += " · " + doing; // bringt (noch) nichts: lieber zeigen, was er gerade macht
+                } else if (r >= 0) {
                     v += " · " + InfoHud.num(r) + "/h";
+                }
+                if (r >= 0) {
                     sum += r;
                     farming++;
                 }
@@ -3272,6 +3334,15 @@ final class Bots {
             colors.add(0xFFFFFFFF);
         }
         return lines;
+    }
+
+    /** Aus der Statuszeile der Farm ("Rohstoff-Farm · Läuft hin · 12 in der Nähe ..."): nur, was er gerade tut. */
+    static String farmAction(String detail) {
+        if (detail == null || detail.isBlank()) return "";
+        String[] parts = detail.split(" · ");
+        int i = parts.length > 1 && parts[0].trim().equals(Lang.t("Rohstoff-Farm")) ? 1 : 0;
+        String a = parts[i].trim();
+        return a.length() > 28 ? a.substring(0, 28) : a;
     }
 
     /** Gefarmte Items pro Stunde, -1 = unbekannt (farmt nicht oder noch keine Minute). */
@@ -3305,7 +3376,7 @@ final class Bots {
     static String watchFlags(Swarm.BotState st, long now) {
         if (st == null) return "";
         StringBuilder b = new StringBuilder();
-        for (char c : new char[] {'t', 's', 'v', 'w', 'k'}) {
+        for (char c : new char[] {'t', 's', 'v', 'w', 'k', 'z', 'p'}) {
             if (st.flags().indexOf(c) >= 0) b.append(c);
         }
         if (cardStatus(st, now) == 3) b.append('l');
@@ -3328,6 +3399,8 @@ final class Bots {
             case 's' -> "# steckt fest";
             case 'v' -> "Lager voll: # findet keine Kiste mit Platz";
             case 'w' -> "# hat kein passendes Werkzeug";
+            case 'z' -> "# läuft gerade sehr langsam (PC ausgelastet?)";
+            case 'p' -> "# darf hier wohl nicht abbauen (geschütztes Gebiet?)";
             case 'k' -> "# wurde vom Server getrennt";
             case 'l' -> "# antwortet nicht mehr";
             default -> "Verbindung zu # verloren";
@@ -3379,6 +3452,147 @@ final class Bots {
             mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
                     net.minecraft.sounds.SoundEvents.NOTE_BLOCK_PLING, 0.6f));
         }
+        webhookSend("⚠ " + text, null); // auch an Discord, wenn ein Webhook eingetragen ist
+    }
+
+    // ---------- Warnungen an Discord (Webhook) ----------
+
+    private static java.util.concurrent.ExecutorService hookPool;
+    private static final java.util.concurrent.ConcurrentLinkedQueue<String> hookQueue =
+            new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private static final java.util.concurrent.atomic.AtomicBoolean hookPending =
+            new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** Nur echte Discord-Webhook-Adressen: dorthin und nirgends sonst wird gesendet. */
+    static boolean webhookValid(String url) {
+        return url != null && url.trim().matches("https://(?:(?:ptb|canary)\\.)?discord(?:app)?\\.com/api/(?:v\\d{1,2}/)?"
+                + "webhooks/\\d{5,30}/[A-Za-z0-9_-]{20,120}");
+    }
+
+    /** Text als JSON-Zeichenkette (mit Anfuehrungszeichen). */
+    static String jsonString(String s) {
+        StringBuilder b = new StringBuilder("\"");
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '"' -> b.append("\\\"");
+                case '\\' -> b.append("\\\\");
+                case '\n' -> b.append("\\n");
+                case '\r' -> b.append("\\r");
+                case '\t' -> b.append("\\t");
+                default -> {
+                    if (c < 0x20) b.append(String.format("\\u%04x", (int) c));
+                    else b.append(c);
+                }
+            }
+        }
+        return b.append('"').toString();
+    }
+
+    /** Die Nachricht fuer Discord: ohne Erwaehnungen (niemand wird angepingt), Absender "1912 Bots". */
+    static String webhookBody(String text) {
+        String t = text.length() > 1900 ? text.substring(0, 1900) : text;
+        t = t.replaceAll("([\\\\*_~`|>])", "\\\\$1"); // Namen wie a__b nicht als Formatierung lesen
+        return "{\"username\":\"1912 Bots\",\"allowed_mentions\":{\"parse\":[]},\"content\":" + jsonString(t) + "}";
+    }
+
+    /** JSON per POST senden; Antwort-Code (wirft bei Netzfehlern). */
+    static int postJson(String url, byte[] body) throws java.io.IOException {
+        var c = (java.net.HttpURLConnection) java.net.URI.create(url).toURL().openConnection();
+        try {
+            c.setRequestMethod("POST");
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(8000);
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "application/json");
+            c.setRequestProperty("User-Agent", "1912-Utilities");
+            try (var o = c.getOutputStream()) {
+                o.write(body);
+            }
+            return c.getResponseCode();
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    /** Senden mit bis zu zwei neuen Versuchen, wenn Discord "zu viele" meldet (429); -1 = nicht erreichbar. */
+    private static int postRetry(String url, String text) {
+        byte[] body = webhookBody(text).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        for (int i = 0; ; i++) {
+            int code;
+            try {
+                code = postJson(url, body);
+            } catch (java.io.IOException | RuntimeException e) {
+                code = -1;
+            }
+            if (code != 429 || i >= 2) return code;
+            try {
+                Thread.sleep(2500);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return code;
+            }
+        }
+    }
+
+    /** Was in kurzer Zeit zusammenkommt (z.B. alle Bots auf einmal getrennt), geht als eine Nachricht raus. */
+    static java.util.List<String> joinLines(java.util.List<String> lines, int max) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        StringBuilder b = new StringBuilder();
+        for (String s : lines) {
+            if (b.length() > 0 && b.length() + 1 + s.length() > max) {
+                out.add(b.toString());
+                b.setLength(0);
+            }
+            if (b.length() > 0) b.append('\n');
+            b.append(s);
+        }
+        if (b.length() > 0) out.add(b.toString());
+        return out;
+    }
+
+    private static void flushHooks(String url) {
+        try {
+            Thread.sleep(1500);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        hookPending.set(false);
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        for (String s; (s = hookQueue.poll()) != null; ) lines.add(s);
+        for (String msg : joinLines(lines, 1900)) postRetry(url, msg);
+    }
+
+    /**
+     * Im Hintergrund an den eingetragenen Webhook senden. done (darf null sein) bekommt im Spiel-Thread null, wenn es
+     * geklappt hat, sonst den Grund. Ohne done (Warnungen) wird kurz gesammelt und gebuendelt gesendet.
+     */
+    static void webhookSend(String text, java.util.function.Consumer<String> done) {
+        String url = webhook == null ? "" : webhook.trim();
+        if (url.isEmpty() && done == null) return;
+        if (!webhookValid(url)) {
+            if (done != null) done.accept(Lang.t("Keine gültige Discord-Webhook-Adresse"));
+            return;
+        }
+        if (hookPool == null) {
+            hookPool = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "1912 Discord");
+                t.setDaemon(true);
+                return t;
+            });
+        }
+        if (done == null) {
+            hookQueue.add(text);
+            if (hookPending.compareAndSet(false, true)) hookPool.execute(() -> flushHooks(url));
+            return;
+        }
+        hookPool.execute(() -> {
+            int c = postRetry(url, text);
+            Minecraft.getInstance().execute(() -> done.accept(c >= 200 && c < 300 ? null
+                    : c < 0 ? Lang.t("Discord nicht erreichbar")
+                    : Lang.t("Discord antwortet mit Fehler #").replace("#", Integer.toString(c))));
+        });
     }
 
     private static void toggleFarm(String name) {
@@ -3783,9 +3997,16 @@ final class Bots {
             Swarm.sendCollect();
         }, true);
         f.note("Bot-Liste: was jeder Bot gerade macht und wie viel er pro Stunde farmt. Verschieben wie die anderen Anzeigen.");
-        f.note("Warnung, wenn ein Bot stirbt, feststeckt, kein Werkzeug oder keinen Platz im Lager hat, vom Server fliegt "
-                + "oder nicht mehr antwortet.");
+        f.note("Warnung, wenn ein Bot stirbt, feststeckt, kein Werkzeug oder keinen Platz im Lager hat, vom Server fliegt, "
+                + "nicht mehr antwortet oder sehr langsam läuft.");
         f.note("Nach dem Tod läuft der Bot zur Todesstelle (bis 10.000 Blöcke weit) und sammelt seine Sachen ein.");
+        f.text("Discord-Webhook", () -> webhook, v -> webhook = v.trim(), "", 200,
+                () -> Lang.t("Webhook-Adresse aus Discord einfügen"));
+        f.wideButton("Test an Discord senden", false, () -> webhookSend(Lang.t("1912: Test, so kommen die Bot-Warnungen an"),
+                r -> Form.toast(r == null ? Lang.t("An Discord gesendet") : r, r != null)), true);
+        f.note("Mit Webhook gehen die Warnungen auch an Discord. Anlegen in Discord: Servereinstellungen, Integrationen, "
+                + "Webhooks, neuer Webhook, dann die Webhook-URL kopieren und hier einfügen. Damit das Handy klingelt, "
+                + "den Kanal in Discord auf Alle Nachrichten stellen.");
         f.section("Leistung der Bots");
         f.toggle("Bild aus, wenn ihr Fenster hinten ist", () -> hideView, v -> {
             hideView = v;

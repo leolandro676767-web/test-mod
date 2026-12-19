@@ -621,6 +621,46 @@ public class TestClient implements ClientModInitializer {
      */
     static final Set<Block> targetSet = new LinkedHashSet<>();
 
+    // ---------- Geschuetztes Gebiet: abgebaute Bloecke kommen wieder ----------
+
+    private static int protectedHits;
+    private static boolean protectedSaid;
+
+    /** Ein Block kam zum dritten Mal wieder. Bei zwei solchen Bloecken: Bescheid sagen (einmal je Farm-Start). */
+    private static void protectedHit(Minecraft mc) {
+        if (++protectedHits == 2 && !protectedSaid) {
+            protectedSaid = true;
+            say(mc, "Abgebaute Blöcke kommen immer wieder – hier darf er wohl nicht abbauen (geschütztes Gebiet? "
+                    + "Bot dort berechtigen, z.B. /trust, oder woanders farmen)");
+        }
+    }
+
+    /** Farm baut gerade in einem geschuetzten Gebiet (Bloecke kommen immer wieder)? */
+    static boolean protectedArea() {
+        return farmMode && protectedHits >= 2;
+    }
+
+    /**
+     * Neuanfang wegen Feststecken: wie startFarm, aber was sich nicht abbauen liess, bleibt ausgelassen (sonst
+     * versucht er alle 20 Sekunden wieder dieselben geschuetzten Bloecke).
+     */
+    static void restartFarm(Minecraft mc, Set<Block> blocks) {
+        java.util.List<Long> keep = new java.util.ArrayList<>(hopeless);
+        java.util.Map<Long, Integer> counts = new java.util.HashMap<>(minedCount);
+        int hits = protectedHits;
+        boolean said = protectedSaid;
+        startFarm(mc, blocks);
+        hopeless.addAll(keep);
+        minedCount.putAll(counts);
+        protectedHits = hits;
+        protectedSaid = said;
+    }
+
+    /** Was die Hintergrund-Suche zuletzt gefunden hat, die naechsten zuerst (nur lesen). */
+    static List<BlockPos> foundBlocks() {
+        return mineFound;
+    }
+
     /** Rohstoff-Farm: "Bloecke suchen" mit diesen Bloecken starten (gefunden oder erkundet wird im Lauf). */
     static void startFarm(Minecraft mc, Set<Block> blocks) {
         if (mc.player == null || mc.level == null || blocks.isEmpty()) return;
@@ -642,6 +682,8 @@ public class TestClient implements ClientModInitializer {
         noBlocksWarned = false;
         retried = false;
         collecting = false;
+        protectedHits = 0;
+        protectedSaid = false;
         setTarget(null);
         walking = false;
         gotoMode = false;
@@ -913,6 +955,19 @@ public class TestClient implements ClientModInitializer {
         aimTicks = 0;
     }
 
+    /**
+     * Ziel ueber ihm nicht erreichbar (z.B. weiter oben im Baum): die gefundenen Bloecke genau darueber auch auslassen,
+     * statt fuer jeden einzeln vergeblich einen Weg zu suchen. Beim zweiten Durchgang kommen sie wieder dran.
+     */
+    private static void skipAbove(Entity p) {
+        if (areaTarget == null || p == null || areaTarget.getY() <= p.getBlockY() + 1) return;
+        for (BlockPos q : mineFound) {
+            if (q.getX() == areaTarget.getX() && q.getZ() == areaTarget.getZ() && q.getY() > areaTarget.getY()) {
+                skipped.add(q.asLong());
+            }
+        }
+    }
+
     private static void skipTarget(Minecraft mc) {
         if (areaTarget != null) skipped.add(areaTarget.asLong());
         setTarget(null);
@@ -1049,7 +1104,10 @@ public class TestClient implements ClientModInitializer {
                                 new net.minecraft.world.phys.AABB(areaTarget).expandTowards(0, 3, 0)).isEmpty();
                 if (!refill) {
                     int n = minedCount.merge(areaTarget.asLong(), 1, Integer::sum);
-                    if (n >= 3) hopeless.add(areaTarget.asLong()); // kommt immer wieder: geschuetzter Bereich
+                    if (n >= 3) {
+                        hopeless.add(areaTarget.asLong()); // kommt immer wieder: geschuetzter Bereich
+                        if (n == 3 && farmMode) protectedHit(mc);
+                    }
                 } else {
                     // wie ein Spieler: auf der Stelle bleiben, bis der naechste Kies nachgerutscht ist
                     refillPos = areaTarget;
@@ -1385,7 +1443,10 @@ public class TestClient implements ClientModInitializer {
             // angekommen und der Block ist zu sehen: im naechsten Tick wird er abgebaut
             boolean arrived = Walker.ARRIVED.equals(done) && areaTarget != null
                     && visiblePoint(level, mc.player, areaTarget) != null && safeHere(level, mc.player, areaTarget);
-            if (!arrived) skipTarget(mc); // wird spaeter noch einmal versucht, wenn ringsum abgebaut ist
+            if (!arrived) {
+                skipAbove(mc.player); // kommt er nicht hin, dann auch nicht an die Bloecke genau darueber
+                skipTarget(mc); // wird spaeter noch einmal versucht, wenn ringsum abgebaut ist
+            }
         }
     }
 

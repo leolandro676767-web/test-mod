@@ -557,7 +557,8 @@ public final class Walker {
         o.placeAvailable = TestClient.findBuildSlot(mc) >= 0;
         o.allowParkour = allowParkour;
         o.maxFall = Math.max(1, Math.min(64, maxFall));
-        o.maxNodes = 40_000;
+        // Abbau-Ziele liegen nah (die naechsten zuerst): findet er nach 15.000 Schritten keinen Weg, gibt es keinen
+        o.maxNodes = miningMode ? 15_000 : 40_000;
         o.blockedEdges = blocked;
         return o;
     }

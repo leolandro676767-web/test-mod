@@ -35,8 +35,8 @@ public final class Extras {
 
     // --- Minimap ---
     public static boolean minimap = false;
-    public static int mapSize = 1;             // 0 klein, 1 mittel, 2 gross
-    public static int mapZoom = 1;             // 0 nah (1 Block je Feld), 1 mittel (2), 2 weit (4)
+    public static int mapSize = 1;             // 0 klein, 1 mittel, 2 gross, 3 riesig
+    public static int mapZoom = 1;             // 0 nah (1 Block je Feld), 1 mittel (2), 2 weit (4), 3 sehr weit (8)
     public static int mapCorner = 1; // Ecke, solange nicht frei verschoben (HudPos)
     public static boolean mapCoords = true;
     public static boolean mapWaypoints = true;
@@ -46,7 +46,7 @@ public final class Extras {
     // --- Tasten-Anzeige ---
     public static boolean keys = false;
     public static int keysCorner = 3;
-    public static int keysSize = 1;            // 0 klein, 1 normal, 2 gross
+    public static int keysSize = 1;            // 0 klein, 1 normal, 2 gross, 3 riesig
     public static boolean keysMouse = true;
     public static boolean keysCps = true;
     public static boolean keysSpace = true;
@@ -80,8 +80,9 @@ public final class Extras {
     static final String[] CH_COLORS = {"Weiß", "Grün", "Cyan", "Gelb", "Pink", "Rot", "Designfarbe"};
     private static final int[] CH_RGB = {0xFFFFFFFF, 0xFF5CFF7A, 0xFF4DE6FF, 0xFFFFE04D, 0xFFFF6BD5, 0xFFFF4D4D, 0};
 
-    static final String[] SIZES = {"Klein", "Mittel", "Groß"};
-    static final String[] MAP_ZOOMS = {"Nah", "Mittel", "Weit"};
+    static final String[] SIZES = {"Klein", "Mittel", "Groß", "Riesig"};
+    static final String[] MAP_ZOOMS = {"Nah", "Mittel", "Weit", "Sehr weit"};
+    private static final float[] KEYS_SCALE = {0.75f, 1f, 1.3f, 1.7f};
 
     static void register() {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("test", "extras"), Safe.hud("Extras", Extras::render));
@@ -110,8 +111,8 @@ public final class Extras {
     // Minimap
     // =====================================================================================
 
-    private static final int[] SIZE_PX = {64, 96, 128};
-    private static final int[] PER_CELL = {1, 2, 4};
+    private static final int[] SIZE_PX = {64, 96, 128, 192};
+    private static final int[] PER_CELL = {1, 2, 4, 8};
 
     // fertige Karte (wird angezeigt) und die, die gerade berechnet wird
     private static int[] shown = new int[0];
@@ -137,11 +138,11 @@ public final class Extras {
             buildRow = -1;
             return;
         }
-        int n = SIZE_PX[Math.max(0, Math.min(2, mapSize))] / 2;
+        int n = SIZE_PX[Math.max(0, Math.min(SIZE_PX.length - 1, mapSize))] / 2;
         if (buildRow < 0) {
             // neuen Durchlauf beginnen: Mitte und Art festhalten
             buildN = n;
-            buildPer = PER_CELL[Math.max(0, Math.min(2, mapZoom))];
+            buildPer = PER_CELL[Math.max(0, Math.min(PER_CELL.length - 1, mapZoom))];
             buildX = p.getBlockX();
             buildZ = p.getBlockZ();
             buildY = p.getBlockY();
@@ -361,7 +362,7 @@ public final class Extras {
     }
 
     private static int keysBlockH() {
-        float scale = new float[] {0.75f, 1f, 1.3f}[Math.max(0, Math.min(2, keysSize))];
+        float scale = KEYS_SCALE[Math.max(0, Math.min(KEYS_SCALE.length - 1, keysSize))];
         int h = 2 * 20 + 2 + (keysMouse ? 22 : 0) + (keysSpace ? 12 : 0);
         return Math.round(h * scale) + 4;
     }
@@ -423,7 +424,7 @@ public final class Extras {
             float target = down[i] ? 1f : 0f;
             glow[i] += (target - glow[i]) * Math.min(1f, dt * 18f);
         }
-        float scale = new float[] {0.75f, 1f, 1.3f}[Math.max(0, Math.min(2, keysSize))];
+        float scale = KEYS_SCALE[Math.max(0, Math.min(KEYS_SCALE.length - 1, keysSize))];
         int u = 20;
         int gap = 2;
         int w = 3 * u + 2 * gap;
