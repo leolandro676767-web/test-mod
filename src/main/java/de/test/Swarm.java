@@ -452,7 +452,24 @@ final class Swarm {
             lines.add("FARMCFG store " + (Bots.farmStoreDim.isEmpty() ? "-" : Bots.farmStoreX + " " + Bots.farmStoreY
                     + " " + Bots.farmStoreZ + " " + Bots.farmStoreDim));
             lines.add("FARMCFG tpa " + enc(template(MiscMods.swarmTpaCmd, "/tpa")));
+            if (Bots.farmWhat == 1) {
+                String err = Bots.areaError();
+                if (err != null) return err;
+                lines.add("FARMCFG mode 1");
+                lines.add("FARMCFG area " + Bots.areaX1 + " " + Bots.areaY1 + " " + Bots.areaZ1 + " " + Bots.areaX2
+                        + " " + Bots.areaY2 + " " + Bots.areaZ2);
+                lines.add("FARMCFG topdown " + (TestClient.areaTopDown ? "1" : "0"));
+            }
             for (String l : lines) send(to(only, l));
+            if (Bots.farmWhat == 1) {
+                // jeder Bot bekommt seinen eigenen Streifen des Bereichs
+                List<String> names = SwarmNet.workerNames();
+                for (int i = 0; i < names.size(); i++) {
+                    if (only == null || only.equals(names.get(i))) {
+                        send(to(names.get(i), "FARMCFG share " + i + " " + names.size()));
+                    }
+                }
+            }
         }
         send(to(only, "MODULE on " + name));
         Bots.farming = true;
@@ -999,7 +1016,12 @@ final class Swarm {
     /** Eine Farm-Einstellung vom Host uebernehmen; Unbekanntes und Kaputtes wird ignoriert. */
     static void applyFarmCfg(String key, String value) {
         switch (key) {
-            case "mode" -> KiesFarm.mode = KiesFarm.BLOCKS; // Bots suchen immer Bloecke in ihrer Naehe
+            case "mode" -> KiesFarm.mode = value.equals("1") ? KiesFarm.AREA : KiesFarm.BLOCKS; // 1 = Bereich
+            case "area" -> applyArea(value);
+            case "topdown" -> {
+                if (value.equals("0") || value.equals("1")) TestClient.areaTopDown = value.equals("1");
+            }
+            case "share" -> applyShare(value);
             case "blocks", "blocks+" -> applyIds(value, net.minecraft.core.registries.BuiltInRegistries.BLOCK,
                     KiesFarm.farmBlocks, key.equals("blocks"));
             case "items", "items+" -> applyIds(value, net.minecraft.core.registries.BuiltInRegistries.ITEM,
@@ -1032,6 +1054,43 @@ final class Swarm {
     }
 
     private static boolean farmDirty;
+
+    /** "x1 y1 z1 x2 y2 z2" vom Host: der Bereich, den die Bots abbauen. */
+    static void applyArea(String value) {
+        String[] v = value.trim().split(" ");
+        if (v.length != 6) return;
+        int[] n = new int[6];
+        try {
+            for (int i = 0; i < 6; i++) {
+                n[i] = Integer.parseInt(v[i]);
+                boolean y = i == 1 || i == 4;
+                if (Math.abs(n[i]) > (y ? 4096 : 30_000_000)) return;
+            }
+        } catch (NumberFormatException e) {
+            return;
+        }
+        TestClient.ax1 = n[0];
+        TestClient.ay1 = n[1];
+        TestClient.az1 = n[2];
+        TestClient.ax2 = n[3];
+        TestClient.ay2 = n[4];
+        TestClient.az2 = n[5];
+    }
+
+    /** "i n" vom Host: dieser Bot ist Nummer i von n und baut zuerst seinen eigenen Streifen ab. */
+    static void applyShare(String value) {
+        String[] v = value.trim().split(" ");
+        if (v.length != 2) return;
+        try {
+            int i = Integer.parseInt(v[0]);
+            int n = Integer.parseInt(v[1]);
+            if (n < 1 || n > 64 || i < 0 || i >= n) return;
+            TestClient.shareIndex = i;
+            TestClient.shareCount = n;
+        } catch (NumberFormatException e) {
+            // kaputte Zeile: nichts aendern
+        }
+    }
 
     /** "x y z welt" vom Host (oder "-" = kein Lager-Platz): dorthin laufen die Bots zum Einlagern. */
     static void applyStore(String value) {
@@ -2032,6 +2091,54 @@ final class Bots {
     /** Was die Bots bei der Rohstoff-Farm abbauen (leer = wie die eigene Rohstoff-Farm). */
     public static final java.util.Set<net.minecraft.world.level.block.Block> farmBlocks = new java.util.LinkedHashSet<>();
     static final String[] UNLOADS = {"Ins Lager", "Zu mir und abwerfen"};
+    public static int farmWhat = 0;                   // Rohstoff-Farm der Bots: 0 = bestimmte Bloecke, 1 = Bereich
+    public static int areaX1 = 0;                     // Bereich der Bots: zwei Ecken
+    public static int areaY1 = 64;
+    public static int areaZ1 = 0;
+    public static int areaX2 = 0;
+    public static int areaY2 = 64;
+    public static int areaZ2 = 0;
+    static final String[] WHATS = {"Bestimmte Blöcke", "Einen Bereich"};
+
+    /** Was die Bots abbauen: bestimmte Bloecke (Auswahl) oder alles in einem Bereich. */
+    private static void farmWhatRows(ModuleScreen f, Minecraft mc) {
+        f.choice("Was abbauen", WHATS, () -> farmWhat, v -> farmWhat = v, 0);
+        if (farmWhat == 0) {
+            f.wideButton(Lang.t("Abbauen") + ": " + farmBlocksLabel(), false, () -> pickFarmBlocks(mc), true);
+            return;
+        }
+        f.coords("Ecke 1", () -> new int[] {areaX1, areaY1, areaZ1}, v -> {
+            areaX1 = v[0];
+            areaY1 = v[1];
+            areaZ1 = v[2];
+        });
+        f.coords("Ecke 2", () -> new int[] {areaX2, areaY2, areaZ2}, v -> {
+            areaX2 = v[0];
+            areaY2 = v[1];
+            areaZ2 = v[2];
+        });
+        f.note(() -> Lang.t("Größe: ") + (Math.abs((long) areaX2 - areaX1) + 1) + " x "
+                + (Math.abs((long) areaY2 - areaY1) + 1) + " x " + (Math.abs((long) areaZ2 - areaZ1) + 1) + " = "
+                + areaVolume() + Lang.t(" Blöcke (max. 500000)"));
+        f.toggle("Von oben nach unten (Schicht für Schicht)", () -> TestClient.areaTopDown,
+                v -> TestClient.areaTopDown = v, true);
+        f.note("Jeder Bot bekommt einen eigenen Streifen des Bereichs. Wer mit seinem fertig ist, hilft den anderen. "
+                + "Kisten und andere Behälter bauen sie nie ab.");
+    }
+
+    static long areaVolume() {
+        return (Math.abs((long) areaX2 - areaX1) + 1) * (Math.abs((long) areaY2 - areaY1) + 1)
+                * (Math.abs((long) areaZ2 - areaZ1) + 1);
+    }
+
+    /** Fehler beim Bereich der Bots oder null. */
+    static String areaError() {
+        if (areaX1 == areaX2 && areaY1 == areaY2 && areaZ1 == areaZ2) {
+            return "Erst die zwei Ecken des Bereichs setzen (Knopf „Hier“)";
+        }
+        if (areaVolume() > 500_000L) return "Zu groß (max. 500000 Blöcke)";
+        return null;
+    }
 
     /** Rohstoff-Farm der Bots: wie sie ins Lager kommen (Befehle oder laufen) und wo das Lager ist. */
     private static void farmWayRows(ModuleScreen f, Minecraft mc) {
@@ -3038,7 +3145,7 @@ final class Bots {
             f.section("Farmen");
             f.choice("Farm", Swarm.FARMS, () -> farmKind, v -> farmKind = v, 0);
             if (farmKind == 0) {
-                f.wideButton(Lang.t("Abbauen") + ": " + farmBlocksLabel(), false, () -> pickFarmBlocks(mc), true);
+                farmWhatRows(f, mc);
                 f.choice("Abgeben", UNLOADS, () -> farmUnload, v -> farmUnload = v, 0);
                 farmWayRows(f, mc);
             }
@@ -3450,7 +3557,7 @@ final class Bots {
         Keybinds.message("⚠ " + text, "Bots");
         if (warnSound) {
             mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                    net.minecraft.sounds.SoundEvents.NOTE_BLOCK_PLING, 0.6f));
+                    net.minecraft.sounds.SoundEvents.NOTE_BLOCK_PLING, 0.6f, 0.25f));
         }
         webhookSend("⚠ " + text, null); // auch an Discord, wenn ein Webhook eingetragen ist
     }
@@ -3908,7 +4015,7 @@ final class Bots {
         f.section("Farm");
         f.choice("Farm", Swarm.FARMS, () -> farmKind, v -> farmKind = v, 0);
         if (farmKind == 0) {
-            f.wideButton(Lang.t("Abbauen") + ": " + farmBlocksLabel(), false, () -> pickFarmBlocks(mc), true);
+            farmWhatRows(f, mc);
             f.choice("Abgeben", UNLOADS, () -> farmUnload, v -> farmUnload = v, 0);
             farmWayRows(f, mc);
         }

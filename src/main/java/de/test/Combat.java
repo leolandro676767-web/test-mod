@@ -18,9 +18,9 @@ final class Combat {
 
     /** Abstand vom Auge zum naechsten Punkt der Hitbox (so misst auch Minecraft die Reichweite). */
     static double distance(Vec3 eye, AABB bb) {
-        double x = Mth.clamp(eye.x, bb.minX, bb.maxX);
-        double y = Mth.clamp(eye.y, bb.minY, bb.maxY);
-        double z = Mth.clamp(eye.z, bb.minZ, bb.maxZ);
+        double x = Ui.clamp(eye.x, bb.minX, bb.maxX);
+        double y = Ui.clamp(eye.y, bb.minY, bb.maxY);
+        double z = Ui.clamp(eye.z, bb.minZ, bb.maxZ);
         return eye.distanceTo(new Vec3(x, y, z));
     }
 
@@ -28,8 +28,8 @@ final class Combat {
     static Vec3 aimPoint(LocalPlayer p, LivingEntity le) {
         AABB bb = le.getBoundingBox().deflate(0.1);
         Vec3 eye = p.getEyePosition();
-        return new Vec3(Mth.clamp(eye.x, bb.minX, bb.maxX), Mth.clamp(eye.y, bb.minY, bb.maxY),
-                Mth.clamp(eye.z, bb.minZ, bb.maxZ));
+        return new Vec3(Ui.clamp(eye.x, bb.minX, bb.maxX), Ui.clamp(eye.y, bb.minY, bb.maxY),
+                Ui.clamp(eye.z, bb.minZ, bb.maxZ));
     }
 
     static float[] rotationTo(LocalPlayer p, Vec3 point) {
@@ -39,15 +39,15 @@ final class Combat {
         double horiz = Math.sqrt(dx * dx + dz * dz);
         float yaw = horiz < 1.0E-4 ? p.getYRot() : (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
         float pitch = (float) -Math.toDegrees(Math.atan2(dy, horiz));
-        return new float[] {yaw, Mth.clamp(pitch, -90f, 90f)};
+        return new float[] {yaw, Ui.clamp(pitch, -90f, 90f)};
     }
 
     /** Dreht den Blick hoechstens speed Grad pro Tick in Richtung rot. */
     static void turn(LocalPlayer p, float[] rot, float speed) {
         float dy = Mth.wrapDegrees(rot[0] - p.getYRot());
         float dp = rot[1] - p.getXRot();
-        p.setYRot(p.getYRot() + Mth.clamp(dy, -speed, speed));
-        p.setXRot(Mth.clamp(p.getXRot() + Mth.clamp(dp, -speed, speed), -90f, 90f));
+        p.setYRot(p.getYRot() + Ui.clamp(dy, -speed, speed));
+        p.setXRot(Ui.clamp(p.getXRot() + Ui.clamp(dp, -speed, speed), -90f, 90f));
     }
 
     /** Liegt das Ziel unter dem Fadenkreuz? */

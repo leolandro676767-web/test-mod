@@ -2449,3 +2449,8 @@
 2644	Warns when a bot dies, gets stuck, has no tool or no room in storage, gets kicked from the server, stops responding or runs very slowly.
 2645	Mined blocks keep coming back – he's probably not allowed to mine here (protected area? Give the bot permission there, e.g. /trust, or farm somewhere else)
 2646	# is probably not allowed to mine here (protected area?)
+2647	Specific blocks
+2648	An area
+2649	Each bot gets its own strip of the area. Whoever finishes theirs helps the others. They never mine chests or other containers.
+2650	Top to bottom (layer by layer)
+2651	What to mine

@@ -541,7 +541,7 @@ public final class Extras {
                 : name + Lang.t(": noch ") + left + Lang.t(" Haltbarkeit (") + pct + " %)";
         p.sendSystemMessage(Lang.literal((critical ? "§c" : "§e") + "1912: " + msg));
         if (durSound) {
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, critical ? 0.5f : 0.8f));
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, critical ? 0.5f : 0.8f, 0.25f));
         }
         bigText = (critical ? "§c" : "§e") + msg;
         bigAt = System.currentTimeMillis();

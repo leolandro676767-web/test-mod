@@ -2646,3 +2646,8 @@
 2644	Warnung, wenn ein Bot stirbt, feststeckt, kein Werkzeug oder keinen Platz im Lager hat, vom Server fliegt, nicht mehr antwortet oder sehr langsam läuft.
 2645	Abgebaute Blöcke kommen immer wieder – hier darf er wohl nicht abbauen (geschütztes Gebiet? Bot dort berechtigen, z.B. /trust, oder woanders farmen)
 2646	# darf hier wohl nicht abbauen (geschütztes Gebiet?)
+2647	Bestimmte Blöcke
+2648	Einen Bereich
+2649	Jeder Bot bekommt einen eigenen Streifen des Bereichs. Wer mit seinem fertig ist, hilft den anderen. Kisten und andere Behälter bauen sie nie ab.
+2650	Von oben nach unten (Schicht für Schicht)
+2651	Was abbauen

@@ -271,8 +271,8 @@ public final class CombatMods {
 
     /** Dreht den Blick hoechstens maxStep Grad weiter (wie eine Mausbewegung, ohne Ruckeln). */
     private static void turnToward(LocalPlayer p, float[] rot, float maxStep, boolean vertical) {
-        float dy = Mth.clamp(Mth.wrapDegrees(rot[0] - p.getYRot()), -maxStep, maxStep);
-        float dp = vertical ? Mth.clamp(rot[1] - p.getXRot(), -maxStep, maxStep) : 0f;
+        float dy = Ui.clamp(Mth.wrapDegrees(rot[0] - p.getYRot()), -maxStep, maxStep);
+        float dp = vertical ? Ui.clamp(rot[1] - p.getXRot(), -maxStep, maxStep) : 0f;
         if (Math.abs(dy) < 0.001f && Math.abs(dp) < 0.001f) return;
         p.turn(dy / 0.15, dp / 0.15);
     }
@@ -755,7 +755,7 @@ public final class CombatMods {
         float dmg = (float) ((impact * impact + impact) / 2.0 * 7.0 * 12.0 + 1.0);
         float armor = e.getArmorValue();
         float tough = (float) e.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
-        float eff = Mth.clamp(armor - dmg / (2.0f + tough / 4.0f), armor * 0.2f, 20.0f);
+        float eff = Ui.clamp(armor - dmg / (2.0f + tough / 4.0f), armor * 0.2f, 20.0f);
         return Math.max(0f, dmg * (1.0f - eff / 25.0f));
     }
 

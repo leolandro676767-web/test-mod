@@ -94,6 +94,7 @@ public final class TestConfig {
         TestClient.minerEat = bool(p, "minerEat", TestClient.minerEat);
         TestClient.minerTorches = bool(p, "minerTorches", TestClient.minerTorches);
         TestClient.minerVariant = bool(p, "minerVariant", TestClient.minerVariant);
+        TestClient.areaTopDown = bool(p, "areaTopDown", TestClient.areaTopDown);
         TestClient.minerStatus = bool(p, "minerStatus", TestClient.minerStatus);
         TestClient.blockCollectRadius = Math.max(2, Math.min(64, num(p, "blockCollectRadius",
                 TestClient.blockCollectRadius)));
@@ -412,6 +413,7 @@ public final class TestConfig {
         p.setProperty("minerEat", Boolean.toString(TestClient.minerEat));
         p.setProperty("minerTorches", Boolean.toString(TestClient.minerTorches));
         p.setProperty("minerVariant", Boolean.toString(TestClient.minerVariant));
+        p.setProperty("areaTopDown", Boolean.toString(TestClient.areaTopDown));
         p.setProperty("minerStatus", Boolean.toString(TestClient.minerStatus));
         p.setProperty("blockCollectRadius", Integer.toString(TestClient.blockCollectRadius));
         p.setProperty("themeScheme", Integer.toString(Theme.scheme));

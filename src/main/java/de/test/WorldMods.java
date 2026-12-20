@@ -1156,7 +1156,7 @@ public final class WorldMods {
                         Keybinds.message(Lang.t("Gefunden: ") + found, "");
                         p.sendSystemMessage(Lang.literal("§a1912: " + Lang.t("Villager Roller: gefunden nach ")
                                 + (rollTries + 1) + Lang.t(" Versuchen: ") + found));
-                        mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, 1.0f));
+                        mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, 1.0f, 0.25f));
                         return false;
                     }
                 }

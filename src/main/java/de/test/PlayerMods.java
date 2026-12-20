@@ -232,7 +232,7 @@ public final class PlayerMods {
         if (!nameProtect || !containsOwnName(message)) return message;
         String name = ownName();
         MutableComponent out = Component.empty();
-        message.visit((Style style, String part) -> {
+        message.visitWithoutResult((Style style, String part) -> {
             out.append(Component.literal(part.replace(name, nameProtectAlias)).setStyle(style));
             return Optional.empty();
         }, Style.EMPTY);
@@ -421,6 +421,7 @@ public final class PlayerMods {
     private static int toolPrevSlot = -1;
     private static int expTicks = 0;
     private static RemotePlayer fake = null;
+    private static int fakeIds;
 
     /** Ist das der eigene Fake Player (kein echter Spieler)? */
     static boolean isFake(Object e) {
@@ -1403,6 +1404,8 @@ public final class PlayerMods {
                 AttributeInstance maxHp = fake.getAttribute(Attributes.MAX_HEALTH);
                 if (maxHp != null && hp > maxHp.getBaseValue()) maxHp.setBaseValue(hp);
                 fake.setHealth(hp);
+                // eigene, negative ID: 26.3 vergibt keine mehr von selbst (ohne ID stuerzt addEntity ab)
+                fake.setId(-1913000 - (++fakeIds % 1000));
                 mc.level.addEntity(fake);
             } catch (RuntimeException e) {
                 fake = null;
@@ -1499,9 +1502,15 @@ public final class PlayerMods {
 
     /** No Mining Trace: vom GameRendererMixin nach dem Zielen aufgerufen. */
     public static void afterPick(Minecraft mc) {
-        if (!noMiningTrace || mc.player == null || !(mc.hitResult instanceof EntityHitResult)) return;
-        if (noMiningTraceTools && mc.player.getMainHandItem().getDestroySpeed(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()) <= 1f) {
-            return;
+        if (mc.player == null || !(mc.hitResult instanceof EntityHitResult hit)) return;
+        // Farm oder Walker bauen ab: andere Spieler (z.B. Bots, die ohne Schubsen ineinander stehen) sind kein Ziel
+        boolean autoMine = (TestClient.areaActive || Walker.forceAttack())
+                && hit.getEntity() instanceof net.minecraft.world.entity.player.Player;
+        if (!autoMine) {
+            if (!noMiningTrace) return;
+            if (noMiningTraceTools && mc.player.getMainHandItem().getDestroySpeed(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()) <= 1f) {
+                return;
+            }
         }
         double range = mc.player.blockInteractionRange();
         HitResult block = mc.player.pick(range, 1f, false);

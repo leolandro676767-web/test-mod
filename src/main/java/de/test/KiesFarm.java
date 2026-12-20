@@ -2228,6 +2228,8 @@ public final class KiesFarm {
                     return Lang.t("Größe: ") + dx + " x " + dy + " x " + dz + " = " + (dx * dy * dz)
                             + Lang.t(" Blöcke (max. 500000)");
                 });
+                f.toggle("Von oben nach unten (Schicht für Schicht)", () -> TestClient.areaTopDown,
+                        v -> TestClient.areaTopDown = v, true);
                 f.toggle("Gestein und Erde wegwerfen", () -> throwStone, v -> throwStone = v, false);
                 f.toggle("Bereichsrahmen", () -> RenderMods.miningShowArea, v -> RenderMods.miningShowArea = v, true);
                 f.note("Baut alles zwischen den beiden Ecken ab und lagert ein, was herausfällt. Ist alles abgebaut, "

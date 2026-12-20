@@ -63,11 +63,11 @@ public final class Safe {
 
     /** HUD-Element, das bei einem Fehler nicht das ganze Spiel mitreisst. */
     public static HudElement hud(String part, Draw inner) {
-        return (g, delta) -> {
+        return g -> {
             var pose = g.pose();
             pose.pushMatrix();
             try {
-                inner.draw(g, delta);
+                inner.draw(g, g.deltaTracker());
             } catch (RuntimeException | LinkageError e) {
                 report(part, e);
             } finally {

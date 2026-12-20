@@ -109,11 +109,11 @@ public abstract class ClientPacketListenerMixin {
     private void test$takeItem(ClientboundTakeItemEntityPacket packet, CallbackInfo ci) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || !mc.isSameThread()) return;
-        if (packet.getPlayerId() != mc.player.getId()) return;
+        if (packet.playerId() != mc.player.getId()) return;
         Safe.run("Auto Fish", () -> {
-            if (mc.level.getEntity(packet.getItemId()) instanceof ItemEntity item) {
-                PlayerMods.onPickup(item.getItem(), packet.getAmount());
-                KiesFarm.onPickup(item.getItem(), packet.getAmount()); // Rohstoff-Farm: gefarmt
+            if (mc.level.getEntity(packet.itemId()) instanceof ItemEntity item) {
+                PlayerMods.onPickup(item.getItem(), packet.amount());
+                KiesFarm.onPickup(item.getItem(), packet.amount()); // Rohstoff-Farm: gefarmt
             }
         });
     }

@@ -455,7 +455,8 @@ public class PickerScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY();
         Ui.beginFrame();
         long nowMs = System.currentTimeMillis();
         float closeProgress = 0f;
@@ -474,7 +475,7 @@ public class PickerScreen extends Screen {
         }
         searchBox.setAlpha(ga);
         // Minecraft zeichnet hier nichts selbst: das Suchfeld kommt unten, ueber dem Panel
-        super.extractRenderState(g, mouseX, mouseY, delta);
+        super.extractRenderState(g);
 
         Ui.alpha = 1f;
         Fx.backdrop(g, this.width, this.height, mouseX, mouseY);
@@ -485,7 +486,7 @@ public class PickerScreen extends Screen {
         Ui.panel(g, this.font, px, py + d, pw, ph, this.title.getString(), 0);
         Fx.openFlash(g, px, py + d, pw, ph, ease);
 
-        searchBox.extractRenderState(g, mouseX, mouseY, delta);
+        searchBox.extractRenderState(g);
         Ui.field(g, searchBox);
 
         // Ueberschriften der beiden Listen

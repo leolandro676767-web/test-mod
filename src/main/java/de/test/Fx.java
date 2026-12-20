@@ -1,7 +1,7 @@
 package de.test;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -40,7 +40,7 @@ public final class Fx {
         pose.pushMatrix();
         pose.translate(x, y);
         pose.scale(w / sw, h / sh);
-        g.blit(RenderPipelines.GUI_TEXTURED, id, 0, 0, (float) u, (float) v, sw, sh, size, size, color);
+        g.blit(GuiPipeline.TEXTURED, id, 0, 0, (float) u, (float) v, sw, sh, size, size, color);
         pose.popMatrix();
     }
 

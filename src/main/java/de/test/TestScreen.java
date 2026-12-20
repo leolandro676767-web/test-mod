@@ -1337,7 +1337,8 @@ public class TestScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY();
         if (waiting != null) pollBind();
         if (!firstFrameFix) { // die GUI-Skalierung wurde beim Oeffnen umgestellt: Klickflaechen einmal nachziehen
             firstFrameFix = true;
@@ -1358,7 +1359,7 @@ public class TestScreen extends Screen {
         }
         if (bindBtn != null) bindBtn.setY(searchY + dy);
         // Minecraft zeichnet hier nichts selbst: das Suchfeld kommt unten, ueber dem Hintergrund
-        super.extractRenderState(g, mouseX, mouseY, delta);
+        super.extractRenderState(g);
 
         Ui.alpha = 1f;
         Fx.backdrop(g, this.width, this.height, mouseX, mouseY);
@@ -1378,7 +1379,7 @@ public class TestScreen extends Screen {
             float f = Ui.ease("menuSearch", 0, searchBox.isFocused() ? 1f : 0f, 0.25f);
             Fx.soft(g, searchBox.getX(), searchBox.getY(), searchBox.getWidth(), SEARCH_H, 7f,
                     Fx.withAlpha(Theme.accent(), Math.round(0x18 + 0x48 * f)));
-            searchBox.extractRenderState(g, mouseX, mouseY, delta);
+            searchBox.extractRenderState(g);
             Ui.field(g, searchBox);
         }
         if (bindBtn != null) {

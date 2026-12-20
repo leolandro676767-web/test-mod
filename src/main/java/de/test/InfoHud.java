@@ -764,8 +764,8 @@ class HudEditScreen extends Screen {
 
     /** Kein Abdunkeln: die Anzeigen sollen zu sehen sein (ohne Welt der normale Hintergrund). */
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        if (this.minecraft.level == null) super.extractBackground(g, mouseX, mouseY, delta);
+    public void extractBackground(GuiGraphicsExtractor g) {
+        if (this.minecraft.level == null) super.extractBackground(g);
     }
 
     /** Anzeige unter der Maus (null = keine). Liegen mehrere uebereinander, die kleinste: die grosse greift man daneben. */
@@ -793,7 +793,8 @@ class HudEditScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY();
         float oldAlpha = Ui.alpha;
         Ui.alpha = 1f;
         try {

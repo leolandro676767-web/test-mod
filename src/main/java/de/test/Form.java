@@ -420,7 +420,7 @@ abstract class Form extends Screen {
             if (!COLLAPSED.remove(key)) COLLAPSED.add(key);
         }).bounds(0, 0, pw - 2 * PAD, SEC_H).build(), PAD, y);
         addDraw((g, ox, oy, mx, my) -> {
-            boolean over = b.visible && mx >= b.getX() && mx < b.getX() + b.getWidth()
+            boolean over = b.isVisible() && mx >= b.getX() && mx < b.getX() + b.getWidth()
                     && my >= b.getY() && my < b.getY() + SEC_H;
             float hv = Ui.ease(b, 0, over ? 1f : 0f, 0.3f);
             float t = Ui.ease(key, 0, isCollapsed(key) ? 1f : 0f, 0.25f);
@@ -488,7 +488,7 @@ abstract class Form extends Screen {
                 Button b = bs.get(i);
                 int bx = b.getX();
                 int by = b.getY();
-                boolean over = b.visible && mx >= bx && mx < bx + sw && my >= by && my < by + 20;
+                boolean over = b.isVisible() && mx >= bx && mx < bx + sw && my >= by && my < by + 20;
                 if (over) hovered = i;
                 float hv = Ui.ease(b, 0, over ? 1f : 0f, 0.3f);
                 float sel = Ui.ease(b, 1, i == cur ? 1f : 0f, 0.3f);
@@ -757,7 +757,7 @@ abstract class Form extends Screen {
             int x2 = slide.getX() + slide.getWidth() - 5;
             int ty = slide.getY() + 9;
             int hx = x1 + Math.round((float) slide.shownFraction() * (x2 - x1));
-            boolean over = slide.visible && mx >= slide.getX() && mx < slide.getX() + slide.getWidth()
+            boolean over = slide.isVisible() && mx >= slide.getX() && mx < slide.getX() + slide.getWidth()
                     && my >= slide.getY() && my < slide.getY() + 20;
             float hv = Ui.ease(slide, 0, over || slide.isFocused() ? 1f : 0f, 0.3f);
             // Spur: links gefuellt (weicher Verlauf), rechts ruhig
@@ -1385,7 +1385,8 @@ abstract class Form extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY();
         if (pendingRebuild) {
             pendingRebuild = false;
             boolean focused = searchBox != null && searchBox.isFocused();
@@ -1449,7 +1450,7 @@ abstract class Form extends Screen {
             int wy = bodyTop + p.ry() + Math.round(shift(p.ry(), p.sec(), open)) - sc;
             p.w().setY(wy);
             boolean show = v > 0.03f && wy >= bodyTop - 2 && wy + p.w().getHeight() <= bodyBottom + 2;
-            p.w().visible = show;
+            p.w().setVisible(show);
             p.w().active = show;
         }
         boolean search = searchable && searchBox != null;
@@ -1459,7 +1460,7 @@ abstract class Form extends Screen {
             searchBox.setAlpha(ga);
         }
         // Minecraft zeichnet hier nichts mehr selbst: alle Felder kommen unten, ueber dem Panel
-        super.extractRenderState(g, mouseX, mouseY, delta);
+        super.extractRenderState(g);
 
         Ui.alpha = 1f;
         Fx.backdrop(g, this.width, this.height, mouseX, mouseY);
@@ -1484,12 +1485,13 @@ abstract class Form extends Screen {
             it.d().draw(g, px, oy, bmx, bmy);
         }
         for (Placed p : boxes) {
-            if (p.foot() || !p.w().visible) continue;
+            if (p.foot() || !p.w().isVisible()) continue;
             float a = ga * rowAlpha(now, p.row()) * (p.sec() >= 0 ? open[p.sec()] : 1f);
             EditBox eb = (EditBox) p.w();
             eb.setAlpha(a);
             Ui.alpha = a;
-            eb.extractRenderState(g, bmx, bmy, delta);
+            if (inView) eb.extractRenderState(g);
+            else g.extractWithoutMouse(() -> eb.extractRenderState(g));
             Ui.field(g, eb);
             Supplier<String> hint = hints.get(eb);
             if (hint != null && eb.getValue().isEmpty() && !eb.isFocused()) {
@@ -1540,7 +1542,7 @@ abstract class Form extends Screen {
         // Suchfeld in der Kopfzeile
         if (search) {
             Ui.alpha = ga;
-            searchBox.extractRenderState(g, mouseX, mouseY, delta);
+            searchBox.extractRenderState(g);
             Ui.field(g, searchBox);
         }
         Ui.alpha = 1f;

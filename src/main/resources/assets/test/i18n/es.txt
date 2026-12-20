@@ -2470,3 +2470,8 @@
 2644	Avisa cuando un bot muere, se atasca, no tiene herramienta o espacio en el almacén, es expulsado del servidor, deja de responder o va muy lento.
 2645	Los bloques minados siempre vuelven – probablemente no puede minar aquí (¿zona protegida? Dale permiso al bot, p. ej. /trust, o farmea en otro sitio)
 2646	# probablemente no puede minar aquí (¿zona protegida?)
+2647	Bloques concretos
+2648	Una zona
+2649	Cada bot recibe su propia franja de la zona. Quien termina la suya ayuda a los demás. Nunca minan cofres ni otros contenedores.
+2650	De arriba abajo (capa por capa)
+2651	Qué minar

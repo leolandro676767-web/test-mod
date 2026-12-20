@@ -115,6 +115,19 @@ final class Ui {
         return (Math.max(0, Math.min(255, a)) << 24) | (color & 0xFFFFFF);
     }
 
+    /** Begrenzt v auf lo..hi (wie frueher Mth.clamp: wirft auch bei lo > hi nie). */
+    static float clamp(float v, float lo, float hi) {
+        return v < lo ? lo : Math.min(v, hi);
+    }
+
+    static double clamp(double v, double lo, double hi) {
+        return v < lo ? lo : Math.min(v, hi);
+    }
+
+    static int clamp(int v, int lo, int hi) {
+        return Math.min(Math.max(v, lo), hi);
+    }
+
     static int lerp(int a, int b, float t) {
         t = Math.max(0f, Math.min(1f, t));
         int ar = a >>> 24, r1 = (a >> 16) & 255, g1 = (a >> 8) & 255, b1 = a & 255;

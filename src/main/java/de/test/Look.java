@@ -79,7 +79,7 @@ final class Look {
         velYaw = approach(velYaw, dy, capY, Math.max(0.8f, capY * 0.25f));
         velPitch = approach(velPitch, dp, capP, Math.max(0.6f, capP * 0.25f));
         p.setYRot(p.getYRot() + velYaw);
-        p.setXRot(Mth.clamp(p.getXRot() + velPitch, -90.0f, 90.0f));
+        p.setXRot(Ui.clamp(p.getXRot() + velPitch, -90.0f, 90.0f));
         return Math.abs(dy - velYaw) < tol && Math.abs(dp - velPitch) < tol;
     }
 
@@ -93,7 +93,7 @@ final class Look {
         // groesstes Tempo, mit dem er in ganzen Ticks (v, v-acc, v-2acc, ...) noch vor dem Ziel zum Stehen kommt
         float brake = (float) (Math.sqrt(2.0 * acc * Math.abs(remaining) + acc * acc / 4.0) - acc / 2.0);
         float want = Math.signum(remaining) * Math.min(cap, brake);
-        float v = vel + Mth.clamp(want - vel, -acc, acc);
+        float v = vel + Ui.clamp(want - vel, -acc, acc);
         if (Math.signum(v) == Math.signum(remaining) && Math.abs(v) > Math.abs(remaining)) v = remaining;
         return v;
     }
@@ -138,8 +138,8 @@ final class Look {
                 // langsam wandernde Abweichung von hoechstens etwa einem halben Grad
                 driftYaw = driftYaw * 0.85f + (RNG.nextFloat() - 0.5f) * 0.12f;
                 driftPitch = driftPitch * 0.85f + (RNG.nextFloat() - 0.5f) * 0.08f;
-                noiseYaw = Mth.clamp(noiseYaw + driftYaw, -0.7f, 0.7f);
-                noisePitch = Mth.clamp(noisePitch + driftPitch, -0.45f, 0.45f);
+                noiseYaw = Ui.clamp(noiseYaw + driftYaw, -0.7f, 0.7f);
+                noisePitch = Ui.clamp(noisePitch + driftPitch, -0.45f, 0.45f);
             }
             yaw += noiseYaw;
             pitch += noisePitch;
@@ -151,10 +151,10 @@ final class Look {
         float dy = Mth.wrapDegrees(yaw - cy);
         float dp = pitch - cp;
         float near = human ? 0.5f : 1.0f; // letzte Grade: gleich hin bzw. (menschlich) halb hin
-        float sy = Math.abs(dy) < 1.0f ? dy * near : Mth.clamp(dy * k, -maxYaw, maxYaw);
-        float sp = Math.abs(dp) < 1.0f ? dp * near : Mth.clamp(dp * k, -maxPitch, maxPitch);
+        float sy = Math.abs(dy) < 1.0f ? dy * near : Ui.clamp(dy * k, -maxYaw, maxYaw);
+        float sp = Math.abs(dp) < 1.0f ? dp * near : Ui.clamp(dp * k, -maxPitch, maxPitch);
         p.setYRot(cy + sy);
-        p.setXRot(Mth.clamp(cp + sp, -90.0f, 90.0f));
+        p.setXRot(Ui.clamp(cp + sp, -90.0f, 90.0f));
         return Math.abs(dy - sy) < tol && Math.abs(dp - sp) < tol;
     }
 
@@ -198,8 +198,8 @@ final class Look {
         // gedaempfte Zufallsbewegung, die immer wieder zur Mitte zurueckfindet
         wanderVelYaw = wanderVelYaw * 0.92f + (RNG.nextFloat() - 0.5f) * 0.35f - wanderYaw * 0.006f;
         wanderVelPitch = wanderVelPitch * 0.92f + (RNG.nextFloat() - 0.5f) * 0.3f - wanderPitch * 0.008f;
-        wanderYaw = Mth.clamp(wanderYaw + wanderVelYaw, -6f, 6f);
-        wanderPitch = Mth.clamp(wanderPitch + wanderVelPitch, -9f, 9f);
+        wanderYaw = Ui.clamp(wanderYaw + wanderVelYaw, -6f, 6f);
+        wanderPitch = Ui.clamp(wanderPitch + wanderVelPitch, -9f, 9f);
         return new float[] {wanderYaw, wanderPitch};
     }
 

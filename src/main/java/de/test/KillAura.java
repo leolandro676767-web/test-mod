@@ -295,11 +295,11 @@ public final class KillAura {
         int bx = x + 8;
         int bw = w - 16;
         Ui.fill(g, bx, y + 17, bx + bw, y + 20, 0x60FFFFFF);
-        int fill = Math.round(bw * Mth.clamp(hp / max, 0f, 1f));
+        int fill = Math.round(bw * Ui.clamp(hp / max, 0f, 1f));
         int c = hp / max > 0.5f ? 0xFF5CFF7A : hp / max > 0.25f ? 0xFFFFC94D : 0xFFFF4D4D;
         if (fill > 0) Ui.fill(g, bx, y + 17, bx + fill, y + 20, c);
         if (abs > 0) {
-            int af = Math.round(bw * Mth.clamp(abs / max, 0f, 1f));
+            int af = Math.round(bw * Ui.clamp(abs / max, 0f, 1f));
             Ui.fill(g, bx, y + 20, bx + af, y + 21, 0xFFFFD84D);
         }
     }

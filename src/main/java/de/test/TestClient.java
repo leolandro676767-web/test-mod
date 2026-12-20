@@ -104,6 +104,13 @@ public class TestClient implements ClientModInitializer {
     public static int blockCollectRadius = 8;      // Items einsammeln in diesem Umkreis (Bloecke)
     // Rohstoff-Farm "Bereich": alles zwischen zwei Ecken
     public static int ax1 = 0, ay1 = 0, az1 = 0, ax2 = 0, ay2 = 0, az2 = 0;
+    /** Bereich: Schicht fuer Schicht von oben nach unten abbauen (sonst den naechsten Block zuerst). */
+    public static boolean areaTopDown = true;
+    /** Bereich aufteilen (Bots): dieser ist Nummer shareIndex von shareCount, jeder bekommt einen Streifen. */
+    static int shareIndex = 0, shareCount = 1;
+    private static boolean shareDone;                  // eigener Streifen fertig: hilft im ganzen Bereich
+    private static int layerTop = Integer.MIN_VALUE;   // oberste Schicht, an der gerade gearbeitet wird
+    private static int sMinX, sMaxX, sMinZ, sMaxZ;     // eigener Streifen
     /** Bereich: so viele Bloecke sind noch abzubauen (-1 = noch nicht gezaehlt). */
     static int areaLeft = -1;
     private static int areaCountTicks;
@@ -419,6 +426,62 @@ public class TestClient implements ClientModInitializer {
         return null;
     }
 
+    /**
+     * Streifen i von n eines Bereichs von min bis max (beide eingeschlossen): {von, bis}. Ist er schmaler als die Zahl
+     * der Bots, wird nicht geteilt.
+     */
+    static int[] shareRange(int min, int max, int i, int n) {
+        int len = max - min + 1;
+        if (n <= 1 || len < n) return new int[] {min, max};
+        int k = Math.floorMod(i, n);
+        return new int[] {min + (int) ((long) len * k / n), min + (int) ((long) len * (k + 1) / n) - 1};
+    }
+
+    /** Eigenen Streifen festlegen: geteilt wird entlang der laengeren Seite. */
+    private static void computeShare() {
+        sMinX = minX;
+        sMaxX = maxX;
+        sMinZ = minZ;
+        sMaxZ = maxZ;
+        if (maxX - minX >= maxZ - minZ) {
+            int[] r = shareRange(minX, maxX, shareIndex, shareCount);
+            sMinX = r[0];
+            sMaxX = r[1];
+        } else {
+            int[] r = shareRange(minZ, maxZ, shareIndex, shareCount);
+            sMinZ = r[0];
+            sMaxZ = r[1];
+        }
+    }
+
+    /** Wo er gerade sucht: im eigenen Streifen oder (allein, Streifen fertig) im ganzen Bereich. {x0, x1, z0, z1} */
+    private static int[] areaXZ() {
+        return shareCount > 1 && !shareDone ? new int[] {sMinX, sMaxX, sMinZ, sMaxZ}
+                : new int[] {minX, maxX, minZ, maxZ};
+    }
+
+    /** Hoehen, in denen er gerade abbaut: die oberste offene Schicht und die darunter (sonst alle). {y0, y1} */
+    private static int[] areaYBand() {
+        if (!areaTopDown || layerTop == Integer.MIN_VALUE) return new int[] {minY, maxY};
+        return new int[] {Math.max(minY, layerTop - 1), Math.min(maxY, layerTop)};
+    }
+
+    /** Hoechste Schicht ab fromY abwaerts, in der im Suchbereich noch etwas abzubauen ist (sonst MIN_VALUE). */
+    private static int nextTop(Level level, int[] xz, int fromY) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int y = Math.min(fromY, maxY); y >= minY; y--) {
+            for (int x = xz[0]; x <= xz[1]; x++) {
+                for (int z = xz[2]; z <= xz[3]; z++) {
+                    m.set(x, y, z);
+                    long key = m.asLong();
+                    if (skipped.contains(key) || hopeless.contains(key) || unsafe.contains(key)) continue;
+                    if (isWanted(level, m)) return y;
+                }
+            }
+        }
+        return Integer.MIN_VALUE;
+    }
+
     /** Wurden die Ecken geaendert, seit der Bereich gestartet wurde? */
     static boolean areaChanged() {
         return !areaKey.equals(Math.min(ax1, ax2) + "," + Math.min(ay1, ay2) + "," + Math.min(az1, az2) + ","
@@ -450,6 +513,9 @@ public class TestClient implements ClientModInitializer {
         minZ = Math.min(az1, az2);
         maxZ = Math.max(az1, az2);
         areaKey = minX + "," + minY + "," + minZ + "," + maxX + "," + maxY + "," + maxZ;
+        computeShare();
+        shareDone = false;
+        layerTop = areaTopDown ? maxY : Integer.MIN_VALUE; // gleich oben anfangen, auch mit dem, was in Reichweite ist
         DebrisMiner.stop(mc, null);
         TunnelMiner.stop(mc, null);
         Walker.reset();
@@ -1351,17 +1417,18 @@ public class TestClient implements ClientModInitializer {
     private static BlockPos unloadedArea(Level level, Entity p) {
         BlockPos best = null;
         double bd = Double.MAX_VALUE;
-        for (int cx = minX >> 4; cx <= maxX >> 4; cx++) {
-            for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++) {
+        int[] xz = areaXZ();
+        for (int cx = xz[0] >> 4; cx <= xz[1] >> 4; cx++) {
+            for (int cz = xz[2] >> 4; cz <= xz[3] >> 4; cz++) {
                 if (level.hasChunk(cx, cz) || doneChunks.contains(chunkKey(cx, cz))) continue;
-                int x = Mth.clamp(cx * 16 + 8, minX, maxX);
-                int z = Mth.clamp(cz * 16 + 8, minZ, maxZ);
+                int x = Ui.clamp(cx * 16 + 8, xz[0], xz[1]);
+                int z = Ui.clamp(cz * 16 + 8, xz[2], xz[3]);
                 double dx = x + 0.5 - p.getX();
                 double dz = z + 0.5 - p.getZ();
                 double d = dx * dx + dz * dz;
                 if (d < bd) {
                     bd = d;
-                    best = new BlockPos(x, Mth.clamp(p.getBlockY(), minY, maxY), z);
+                    best = new BlockPos(x, Ui.clamp(p.getBlockY(), minY, maxY), z);
                 }
             }
         }
@@ -2357,9 +2424,11 @@ public class TestClient implements ClientModInitializer {
         int r = 5;
         List<BlockPos> candidates = new ArrayList<>();
         java.util.Map<BlockPos, Double> cost = new java.util.HashMap<>();
-        for (int x = Math.max(minX, c.getX() - r); x <= Math.min(maxX, c.getX() + r); x++) {
-            for (int y = Math.max(minY, c.getY() - 4); y <= Math.min(maxY, c.getY() + 6); y++) {
-                for (int z = Math.max(minZ, c.getZ() - r); z <= Math.min(maxZ, c.getZ() + r); z++) {
+        int[] xz = blockMode ? new int[] {minX, maxX, minZ, maxZ} : areaXZ();
+        int[] yb = blockMode ? new int[] {minY, maxY} : areaYBand();
+        for (int x = Math.max(xz[0], c.getX() - r); x <= Math.min(xz[1], c.getX() + r); x++) {
+            for (int y = Math.max(yb[0], c.getY() - 4); y <= Math.min(yb[1], c.getY() + 6); y++) {
+                for (int z = Math.max(xz[2], c.getZ() - r); z <= Math.min(xz[3], c.getZ() + r); z++) {
                     BlockPos pos = new BlockPos(x, y, z);
                     long key = pos.asLong();
                     if (hopeless.contains(key) || unsafe.contains(key)) continue;
@@ -2395,23 +2464,52 @@ public class TestClient implements ClientModInitializer {
     private static BlockPos nearestOverall(Level level, Entity p) {
         // Bloecke suchen: aus der Hintergrund-Suche
         if (blockMode) return nearestFromScan(level, p);
+        int[] xz = areaXZ();
+        BlockPos best;
+        if (areaTopDown) {
+            // Schicht fuer Schicht: erst wenn oben nichts mehr geht, eine Schicht tiefer
+            if (layerTop == Integer.MIN_VALUE || layerTop > maxY) layerTop = maxY;
+            for (int guard = 0; guard < 4; guard++) {
+                best = ringSearch(level, p, xz, Math.max(minY, layerTop - 1), layerTop);
+                if (best != null) return best;
+                int t = nextTop(level, xz, layerTop - 2);
+                if (t == Integer.MIN_VALUE) break;
+                layerTop = t;
+            }
+        }
+        best = ringSearch(level, p, xz, minY, maxY);
+        if (best != null) return best;
+        if (shareCount > 1 && !shareDone && unloadedArea(level, p) == null) {
+            shareDone = true; // eigener Streifen fertig: den anderen helfen
+            layerTop = areaTopDown ? maxY : Integer.MIN_VALUE;
+            return nearestOverall(level, p);
+        }
+        return null;
+    }
+
+    /**
+     * Ringsuche im Rechteck xz (x0, x1, z0, z1) zwischen den Hoehen y0 und y1. Gesucht wird in Ringen von innen nach
+     * aussen; sobald ein Ring weiter weg ist als der beste Fund, ist Schluss.
+     */
+    private static BlockPos ringSearch(Level level, Entity p, int[] xz, int y0, int y1) {
+        int bMinX = xz[0], bMaxX = xz[1], bMinZ = xz[2], bMaxZ = xz[3];
         BlockPos best = null;
         double bestScore = Double.MAX_VALUE;
         BlockPos c = p.blockPosition();
-        int cx = Math.max(minX, Math.min(maxX, c.getX()));
-        int cz = Math.max(minZ, Math.min(maxZ, c.getZ()));
+        int cx = Math.max(bMinX, Math.min(bMaxX, c.getX()));
+        int cz = Math.max(bMinZ, Math.min(bMaxZ, c.getZ()));
         int off = Math.max(Math.abs(c.getX() - cx), Math.abs(c.getZ() - cz)); // Spieler ausserhalb des Bereichs
-        int maxD = Math.max(Math.max(cx - minX, maxX - cx), Math.max(cz - minZ, maxZ - cz));
+        int maxD = Math.max(Math.max(cx - bMinX, bMaxX - cx), Math.max(cz - bMinZ, bMaxZ - cz));
         for (int d = 0; d <= maxD; d++) {
             // alles in diesem Ring ist mindestens (d - off - 0,5) Bloecke weit weg
             if (best != null && d - off - 0.5 > bestScore) break;
             for (int x = cx - d; x <= cx + d; x++) {
-                if (x < minX || x > maxX) continue;
+                if (x < bMinX || x > bMaxX) continue;
                 boolean edge = x == cx - d || x == cx + d;
                 int step = edge ? 1 : Math.max(1, 2 * d);
                 for (int z = cz - d; z <= cz + d; z += step) {
-                    if (z < minZ || z > maxZ) continue;
-                    for (int y = minY; y <= maxY; y++) {
+                    if (z < bMinZ || z > bMaxZ) continue;
+                    for (int y = y0; y <= y1; y++) {
                         BlockPos pos = new BlockPos(x, y, z);
                         double score = Math.sqrt(Look.eyeDist2(p, pos));
                         if (score >= bestScore) continue;
@@ -2591,10 +2689,10 @@ public class TestClient implements ClientModInitializer {
         float pitch = p.getXRot();
         float dy = Mth.wrapDegrees(targetYaw - yaw);
         float dp = targetPitch - pitch;
-        yaw += Math.abs(dy) < 1.0f ? dy : Mth.clamp(dy * factor, -maxYawStep, maxYawStep);
-        pitch += Math.abs(dp) < 1.0f ? dp : Mth.clamp(dp * factor, -maxPitchStep, maxPitchStep);
+        yaw += Math.abs(dy) < 1.0f ? dy : Ui.clamp(dy * factor, -maxYawStep, maxYawStep);
+        pitch += Math.abs(dp) < 1.0f ? dp : Ui.clamp(dp * factor, -maxPitchStep, maxPitchStep);
         p.setYRot(yaw);
-        p.setXRot(Mth.clamp(pitch, -90.0f, 90.0f));
+        p.setXRot(Ui.clamp(pitch, -90.0f, 90.0f));
         return Math.abs(dy) < tolerance && Math.abs(dp) < tolerance;
     }
 }

@@ -2,9 +2,6 @@ package de.test.mixin;
 
 import de.test.RenderMods;
 import de.test.Safe;
-import net.minecraft.client.Camera;
-import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.client.renderer.fog.FogRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,8 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(FogRenderer.class)
 public abstract class FogRendererMixin {
     @Inject(method = "setupFog", at = @At("RETURN"), require = 0)
-    private void test$noFog(Camera camera, int renderDistanceInChunks, DeltaTracker deltaTracker,
-            float darkenWorldAmount, ClientLevel level, CallbackInfoReturnable<FogData> cir) {
+    private void test$noFog(CallbackInfoReturnable<FogData> cir) {
         if (!Safe.test("No Render", () -> RenderMods.noRender && RenderMods.noFog)) return;
         FogData fog = cir.getReturnValue();
         if (fog == null) return;

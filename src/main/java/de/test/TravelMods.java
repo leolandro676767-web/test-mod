@@ -122,8 +122,8 @@ public final class TravelMods {
 
     /** Blick hoechstens ein Stueck pro Tick drehen (sonst springt die Kamera). */
     private static void look(LocalPlayer p, float yaw, float pitch) {
-        float dy = Mth.clamp(Mth.wrapDegrees(yaw - p.getYRot()), -15f, 15f);
-        float dp = Mth.clamp(pitch - p.getXRot(), -8f, 8f);
+        float dy = Ui.clamp(Mth.wrapDegrees(yaw - p.getYRot()), -15f, 15f);
+        float dp = Ui.clamp(pitch - p.getXRot(), -8f, 8f);
         p.turn(dy / 0.15, dp / 0.15);
     }
 
@@ -239,7 +239,7 @@ public final class TravelMods {
             return;
         }
         double above = p.getY() - ground(level, p.getX(), p.getZ());
-        float pitch = dist > 6 ? (float) Mth.clamp(Math.toDegrees(Math.atan2(above, dist)), 10.0, 50.0) : 40f;
+        float pitch = dist > 6 ? (float) Ui.clamp(Math.toDegrees(Math.atan2(above, dist)), 10.0, 50.0) : 40f;
         if (above < 4) pitch = 5f; // flach aufsetzen
         look(p, yaw, pitch);
     }

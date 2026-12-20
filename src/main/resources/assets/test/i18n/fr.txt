@@ -2466,3 +2466,8 @@
 2644	Alerte quand un bot meurt, est bloqué, n'a pas d'outil ou plus de place dans l'entrepôt, est expulsé du serveur, ne répond plus ou tourne très lentement.
 2645	Les blocs minés reviennent sans cesse – il n'a sans doute pas le droit de miner ici (zone protégée ? Donne la permission au bot, p. ex. /trust, ou farme ailleurs)
 2646	# n'a sans doute pas le droit de miner ici (zone protégée ?)
+2647	Blocs précis
+2648	Une zone
+2649	Chaque bot reçoit sa propre bande de la zone. Celui qui a fini la sienne aide les autres. Ils ne minent jamais les coffres ni les autres conteneurs.
+2650	De haut en bas (couche par couche)
+2651	Quoi miner

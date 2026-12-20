@@ -406,7 +406,7 @@ public final class ShopScanner {
                 if (ShopText.clean(part).isEmpty()) return Optional.empty();
                 TextColor tc = style.getColor();
                 return Optional.of(tc != null ? tc.getValue() : -1);
-            }, Style.EMPTY);
+            }, -1, Style.EMPTY);
             int col = v.orElse(-1);
             if (col >= 0) return col & 0xFFFFFF;
             String raw = c.getString();
@@ -1539,7 +1539,8 @@ final class ShopScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY();
         if (System.currentTimeMillis() - refreshedAt > 1000) refresh();
         Ui.beginFrame();
         long nowMs = System.currentTimeMillis();
@@ -1556,7 +1557,7 @@ final class ShopScreen extends Screen {
         float ga = Math.max(0.06f, ease);
         for (var e : baseY.entrySet()) e.getKey().setY(e.getValue() + d);
         searchBox.setAlpha(ga);
-        super.extractRenderState(g, mouseX, mouseY, delta);
+        super.extractRenderState(g);
 
         Ui.alpha = 1f;
         Fx.backdrop(g, this.width, this.height, mouseX, mouseY);
@@ -1566,7 +1567,7 @@ final class ShopScreen extends Screen {
         Ui.panel(g, this.font, px, py + d, pw, ph, this.title.getString(), 0);
         Fx.openFlash(g, px, py + d, pw, ph, ease);
 
-        searchBox.extractRenderState(g, mouseX, mouseY, delta);
+        searchBox.extractRenderState(g);
         Ui.field(g, searchBox);
         raw(g, ShopScanner.status(), lx + 2, statusY + d, pw - 2 * PAD - 4, Ui.MUTED);
 
