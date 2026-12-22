@@ -243,6 +243,49 @@ public final class MiscMods {
         return Bots.mayWriteOptions();
     }
 
+    // ---------- Grafikschnittstelle (26.4: "Standard" ist Vulkan, das ist noch experimentell) ----------
+
+    /** Schon einmal auf OpenGL gestellt: danach bleibt deine eigene Wahl, auch Vulkan (gespeichert). */
+    public static boolean gfxOpenGlDone = false;
+    private static boolean gfxChecked;
+    static final String[] GFX_NAMES = {"Standard", "OpenGL", "Vulkan"};
+
+    /**
+     * Einmal, sobald der Hauptaccount in einer Welt ist (Bots schreiben options.txt nicht): steht Minecraft noch auf
+     * "Standard" oder Vulkan, auf OpenGL stellen. Vulkan hat mit mehreren Fenstern die Grafikkarte aufgehaengt.
+     * Gilt ab dem naechsten Start, fuer alle Accounts im Profil.
+     */
+    static void gfxTick(Minecraft mc) {
+        if (gfxChecked || mc.player == null) return;
+        gfxChecked = true;
+        if (gfxOpenGlDone || !mayWriteOptions()) return;
+        gfxOpenGlDone = true;
+        if (gfxIndex(mc) != 1) {
+            setGfx(mc, 1);
+            mc.player.sendSystemMessage(Lang.literal("§d1912: " + Lang.t("Grafik auf OpenGL umgestellt: Vulkan ist "
+                    + "in Minecraft 26.4 noch experimentell und hat deine Grafikkarte aufgehängt. Gilt ab dem nächsten "
+                    + "Start, auch für die Bots.")));
+        }
+        TestConfig.save();
+    }
+
+    /** Eingestellte Grafikschnittstelle: 0 = Standard, 1 = OpenGL, 2 = Vulkan. */
+    static int gfxIndex(Minecraft mc) {
+        return switch (mc.options.preferredGraphicsBackend().get()) {
+            case OPENGL -> 1;
+            case VULKAN -> 2;
+            default -> 0;
+        };
+    }
+
+    /** Grafikschnittstelle waehlen und options.txt speichern (wirkt ab dem naechsten Start). */
+    static void setGfx(Minecraft mc, int i) {
+        mc.options.preferredGraphicsBackend().set(i == 1 ? net.minecraft.client.PreferredGraphicsApi.OPENGL
+                : i == 2 ? net.minecraft.client.PreferredGraphicsApi.VULKAN
+                : net.minecraft.client.PreferredGraphicsApi.DEFAULT);
+        mc.options.save();
+    }
+
     /** Fuer Mixins: zeichnet dieser Bot gerade nichts (Fenster hinten)? */
     public static boolean botViewHidden() {
         return Bots.viewHidden(Minecraft.getInstance());

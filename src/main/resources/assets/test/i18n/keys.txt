@@ -2651,3 +2651,9 @@
 2649	Jeder Bot bekommt einen eigenen Streifen des Bereichs. Wer mit seinem fertig ist, hilft den anderen. Kisten und andere Behälter bauen sie nie ab.
 2650	Von oben nach unten (Schicht für Schicht)
 2651	Was abbauen
+2652	Grafik
+2653	Grafik auf OpenGL umgestellt: Vulkan ist in Minecraft 26.4 noch experimentell und hat deine Grafikkarte aufgehängt. Gilt ab dem nächsten Start, auch für die Bots.
+2654	Grafikschnittstelle (ab Neustart)
+2655	OpenGL
+2656	Vulkan
+2657	„Standard“ ist in Minecraft 26.4 Vulkan. Das ist noch experimentell und kann die Grafikkarte aufhängen, vor allem mit mehreren Fenstern. OpenGL läuft stabil.

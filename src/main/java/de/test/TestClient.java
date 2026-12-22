@@ -907,6 +907,7 @@ public class TestClient implements ClientModInitializer {
         Safe.run("Basen-Vergleich", () -> BaseCompare.tick(mc));
         Safe.run("1912-Netz", () -> Squad.tick(mc));
         Safe.run("Pearl Pull", () -> PearlPull.tick(mc));
+        Safe.run("Grafik", () -> MiscMods.gfxTick(mc));
         Safe.run("Shop Scanner", () -> ShopScanner.tick(mc));
         Safe.run("Bewegung", () -> Movement.endTick(mc));
         Safe.run("Bewegung", () -> Movement2.endTick(mc));

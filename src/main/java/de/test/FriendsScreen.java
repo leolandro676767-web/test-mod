@@ -121,6 +121,12 @@ class DesignScreen extends Form {
         note("Anfänger: nur die einfachsten Module. Standard: Anzeige und Komfort, nichts mit unfairem Vorteil. "
                 + "Experte: alle Module. Was nicht dabei ist, wird ausgeschaltet.");
 
+        section("Grafik");
+        choice("Grafikschnittstelle (ab Neustart)", MiscMods.GFX_NAMES, () -> MiscMods.gfxIndex(this.minecraft),
+                v -> MiscMods.setGfx(this.minecraft, v), 1);
+        note("„Standard“ ist in Minecraft 26.4 Vulkan. Das ist noch experimentell und kann die Grafikkarte aufhängen, "
+                + "vor allem mit mehreren Fenstern. OpenGL läuft stabil.");
+
         section("Anzeige im Spiel");
         toggle("Aktive Module anzeigen", () -> Theme.hudList, v -> Theme.hudList = v, true);
         choice("Gr\u00f6\u00dfe der Liste", Theme.HUD_SIZE_NAMES, () -> Theme.hudListSize, v -> Theme.hudListSize = v, 1);

@@ -2454,3 +2454,7 @@
 2649	Each bot gets its own strip of the area. Whoever finishes theirs helps the others. They never mine chests or other containers.
 2650	Top to bottom (layer by layer)
 2651	What to mine
+2652	Graphics
+2653	Graphics switched to OpenGL: Vulkan is still experimental in Minecraft 26.4 and froze your graphics card. Takes effect from the next start, for the bots too.
+2654	Graphics API (after restart)
+2657	"Default" is Vulkan in Minecraft 26.4. It is still experimental and can freeze the graphics card, especially with several windows. OpenGL runs stable.

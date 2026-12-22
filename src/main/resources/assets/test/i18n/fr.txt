@@ -2471,3 +2471,7 @@
 2649	Chaque bot reçoit sa propre bande de la zone. Celui qui a fini la sienne aide les autres. Ils ne minent jamais les coffres ni les autres conteneurs.
 2650	De haut en bas (couche par couche)
 2651	Quoi miner
+2652	Graphismes
+2653	Graphismes passés sur OpenGL : Vulkan est encore expérimental dans Minecraft 26.4 et a bloqué ta carte graphique. Effectif au prochain démarrage, aussi pour les bots.
+2654	API graphique (après redémarrage)
+2657	« Par défaut » correspond à Vulkan dans Minecraft 26.4. C'est encore expérimental et peut bloquer la carte graphique, surtout avec plusieurs fenêtres. OpenGL fonctionne de façon stable.
